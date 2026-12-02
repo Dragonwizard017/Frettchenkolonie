@@ -1,5 +1,20 @@
 ﻿# FrettchenKolonie - Changelog
 
+## v16.13 (Tutorial bei jeder neuen Welt + neues Pausenmenue) - 02. Dez 2026
+Vorbereitung fuer die Spiel-Vorstellung.
+- **Tutorial**: Die Grundlagen starten jetzt bei JEDER neuen Welt automatisch
+  (TutorialManager.maybe_autostart() startet immer; vorher nur beim allerersten
+  Spielstart). Beim Laden eines Spielstands startet es nicht. Ueberspringen geht weiter.
+- **Pausenmenue neu**: Hauptseite mit grossen Knoepfen (Weiterspielen, Speichern,
+  Einstellungen, Speichern unter/Exportieren, Hilfe & Tutorial, Entwickler,
+  Zum Hauptmenue) plus Unterseiten mit "Zurueck"-Knopf. Ersetzt das Akkordeon
+  (nichts klappt mehr von selbst zu, alle Optionen sofort sichtbar). Das Menue
+  oeffnet immer auf der Hauptseite. Neu: Schnell-Speichern direkt auf der Hauptseite.
+- gdparse: TutorialManager.gd, PauseMenu.gd, Main.gd ohne Befund. Nicht in der
+  Engine getestet - bitte Pausenmenue (alle Seiten, Zurueck, Lautstaerke, Speichern,
+  Export, Hauptmenue) und Tutorial-Start bei neuer Welt ausprobieren.
+- project.godot-Version 16.12 -> 16.13.
+
 ## v16.12 (Fenstermodus: Fenster frei ziehbar + Vollbild) - 25. Okt 2026
 Fenster-Update. Der eigentliche Kern ist eine Zeile in project.godot: vorher stand
 `stretch/mode` auf "canvas_items", `stretch/aspect` aber auf Godots Default "keep" -
