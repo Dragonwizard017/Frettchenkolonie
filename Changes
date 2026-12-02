@@ -1,5 +1,21 @@
 ﻿# FrettchenKolonie - Changelog
 
+## v16.15 (Tutorial-Autostart-Fix, Emoji-Fix, in der Engine getestet) - 02. Dez 2026
+- **Bugfix Tutorial-Autostart**: `find_child("Tutorial")` in Main.gd lieferte den gleichnamigen
+  Container des Pausenmenues statt des TutorialManagers - das Tutorial startete deshalb nie
+  von selbst. Jetzt werden alle Knoten dieses Namens durchsucht (der mit `maybe_autostart`
+  gewinnt). Zusammen mit v16.13 (startet bei JEDER neuen Welt, auch wenn "Grundlagen" schon
+  erledigt sind) laeuft das Tutorial bei jeder neuen Welt an.
+- **Bugfix Pausenmenue**: Emojis der Knoepfe "Speichern", "Speichern unter" und "Entwickler"
+  wurden als Zeichenmuell angezeigt (GDScript `\U` braucht 6 Hex-Stellen, nicht 8).
+- **Getestet (Godot 4.7.2, Linux, Xvfb + OpenGL, echtes Fenster)**: Fenstergroessen 1280x720,
+  1000x1000, 1800x500, 560x900 per `--resolution`: Stretch "expand" greift (virtuelle Flaeche
+  z.B. 2592x720 bzw. 1280x2057), kein schwarzer Rand, HUD an den Raendern, Menue/Spiel/Pause
+  per Screenshot geprueft; Pausenmenue Hauptseite + Einstellungen; Tutorial-Start per Test.
+  Hinweis: Runtime-Resize ohne Fenstermanager (Xvfb) kommt nicht beim Viewport an - das ist
+  eine Eigenheit der Testumgebung, nicht des Spiels.
+- project.godot-Version 16.14 -> 16.15.
+
 ## v16.14 (Fenster frei formbar) - 02. Dez 2026
 - **Mindestfenster 960x540 -> 480x320** (`GraphicsSettings.WINDOW_MIN_SIZE`): die alte
   16:9-Untergrenze verhinderte schmale/flache Fensterformen. Mit Stretch "expand" hat
