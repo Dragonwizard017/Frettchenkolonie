@@ -1,5 +1,17 @@
 ﻿# FrettchenKolonie - Changelog
 
+## v16.14 (Fenster frei formbar) - 02. Dez 2026
+- **Mindestfenster 960x540 -> 480x320** (`GraphicsSettings.WINDOW_MIN_SIZE`): die alte
+  16:9-Untergrenze verhinderte schmale/flache Fensterformen. Mit Stretch "expand" hat
+  die UI immer mindestens 1280x720 virtuelle Flaeche, das Fenster skaliert sie nur.
+- **Skalierung zusaetzlich per Code** (`_apply_window_settings`): Content-Scale-Mode
+  canvas_items, Aspect EXPAND, Basisgroesse 1280x720 und `min_size` direkt am Root-
+  Window gesetzt - unabhaengig davon, ob project.godot/Export den Wert liefert.
+- gdparse ohne Befund. Nicht in der Engine getestet - bitte Fenster in verschiedene
+  Formen ziehen (sehr breit, sehr hoch, klein) und melden, was noch abgeschnitten ist.
+  Bekannt: bei sehr hohen/schmalen Fenstern zeigt die 3D-Kamera seitlich weniger Welt.
+- project.godot-Version 16.13 -> 16.14.
+
 ## v16.13 (Tutorial bei jeder neuen Welt + neues Pausenmenue) - 02. Dez 2026
 Vorbereitung fuer die Spiel-Vorstellung.
 - **Tutorial**: Die Grundlagen starten jetzt bei JEDER neuen Welt automatisch
