@@ -184,6 +184,7 @@ func _ng_found_colony() -> void:
 	PlayerAccessories.init()  # Feature (v12.2, Phase 4)
 	DistrictSys.init()     # Feature (v11.11, Distrikt-System)
 	ColonySys.init()       # Feature (v16.0, Kolonie-Fundament)
+	GoalSys.init()         # Feature (v16.16, Ziele-Liste)
 	RailSys.init()         # Feature (v16.2, Schiene)
 	ColonySys.rename(0, current_world_name)
 	FarmSys.init()         # Feature (v14.5, Timberborn-Feld-System)

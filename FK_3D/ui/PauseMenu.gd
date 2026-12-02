@@ -9,42 +9,44 @@ var _vol_sfx: HSlider    = null
 # Der ScrollContainer kapsst die Panel-Hoehe auf die Fensterhoehe; siehe
 # Main.gd/_build_pause_menu fuer den Layout-Umbau.
 var _scroll: ScrollContainer = null
-# v16.12-Hotfix 3 (Nutzer-Idee): Akkordeon - Menue in Einklapp-Sektionen
-# geteilt, immer hoechstens EINE offen, damit die Hoehe nie aus dem Bild
-# hinauslaufen kann (auch bei sehr breiten, kurzen Fenstern).
-var _acc_bodies: Dictionary = {}   # Name des Koerpers -> Control
-var _acc_headers: Dictionary = {}  # Name des Koerpers -> Kopf-Button
+# v16.13: Seiten-Navigation statt Akkordeon. Hauptseite = grosse Knoepfe,
+# Unterseiten (Einstellungen, Speichern, Hilfe, Entwickler) mit "Zurueck".
+var _main_nodes: Array = []
+var _pages: Dictionary = {}        # Schluessel (Name des Nav-Knopfs) -> {"bodies", "title"}
+var _back_btn: Button = null
+var _page_title: Label = null
 
 ## Registrierung kommt aus Main.gd/_build_pause_menu (beim Aufbau).
-func _acc_register(header: Button, body: Control, title: String) -> void:
-	var key: String = str(body.name)
-	_acc_bodies[key] = body
-	_acc_headers[key] = header
-	header.set_meta("acc_title", title)
-	header.pressed.connect(func(): _acc_toggle(key))
-	_acc_refresh()
+func _page_register(nav: Button, bodies: Array, title: String) -> void:
+	var key: String = str(nav.name)
+	_pages[key] = {"bodies": bodies, "title": title}
+	nav.pressed.connect(func(): _show_page(key))
 
-## Wunsch-Sektion oeffnen, ALLE ANDEREN schliessen (Klick auf die offene
-## Sektion schliesst sie -> alle zu = minimale Hoehe).
-func _acc_toggle(key: String) -> void:
-	var body: Control = _acc_bodies.get(key)
-	if body == null:
-		return
-	var open: bool = not body.visible
-	for k in _acc_bodies:
-		(_acc_bodies[k] as Control).visible = false
-	body.visible = open
-	_acc_refresh()
-	# Hoehe des Scroll-Containers neu kappen (Inhalt hat sich veraendert)
+func _pm_setup(main_nodes: Array, back_btn: Button, page_title: Label) -> void:
+	_main_nodes = main_nodes
+	_back_btn = back_btn
+	_page_title = page_title
+	back_btn.pressed.connect(func(): _show_page(""))
+	_show_page("")
+
+## key "" = Hauptseite, sonst die Unterseite mit diesem Schluessel.
+func _show_page(key: String) -> void:
+	for n in _main_nodes:
+		if is_instance_valid(n):
+			(n as Control).visible = (key == "")
+	for k in _pages:
+		for b in (_pages[k] as Dictionary)["bodies"]:
+			if is_instance_valid(b):
+				(b as Control).visible = (k == key)
+	if _back_btn != null:
+		_back_btn.visible = (key != "")
+	if _page_title != null:
+		_page_title.visible = (key != "")
+		if key != "":
+			_page_title.text = str((_pages[key] as Dictionary)["title"]).to_upper()
+	if _scroll != null:
+		_scroll.scroll_vertical = 0
 	_fit_height.call_deferred()
-
-func _acc_refresh() -> void:
-	for k in _acc_headers:
-		var h: Button = _acc_headers[k]
-		if not is_instance_valid(h):
-			continue
-		var title: String = str(h.get_meta("acc_title", k))
-		h.text = ("\u25BE " if (_acc_bodies[k] as Control).visible else "\u25B8 ") + title
 
 func _ready() -> void:
 	hide()
@@ -78,11 +80,11 @@ func _ready() -> void:
 	_connect_btn("Row/Panel/Scroll/VBox/Tutorial/TutorialRow/TutBasicBtn", func(): _on_tutorial("basic"))
 	_connect_btn("Row/Panel/Scroll/VBox/Tutorial/TutorialRow/TutSystemsBtn", func(): _on_tutorial("systems"))
 	_connect_btn("Row/Panel/Scroll/VBox/Tutorial/TutorialRow/TutLogisticsBtn", func(): _on_tutorial("logistics"))
-	# Feature (v16.12-Hotfix 3): Akkordeon-Pfade - Save/Export/Hauptmenue liegen
-	# in der Sektion "Speichern & Verlassen".
+	# v16.13: Speichern unter / Export liegen auf der Unterseite "Speichern unter / Exportieren".
 	_connect_btn("Row/Panel/Scroll/VBox/Save/SaveAsRow/SaveAsBtn", func(): _on_save_as())
 	_connect_btn("Row/Panel/Scroll/VBox/Save/ExportBtn", func(): _on_export())
-	_connect_btn("Row/Panel/Scroll/VBox/Save/MenuBtn",   func(): _on_main_menu())
+	_connect_btn("Row/Panel/Scroll/VBox/QuickSaveBtn", func(): _on_save())
+	_connect_btn("Row/Panel/Scroll/VBox/QuitBtn", func(): _on_main_menu())
 	_update_dev_mode_status()
 	_scroll = get_node_or_null("Row/Panel/Scroll")
 	if _scroll:
@@ -220,6 +222,10 @@ func _on_state_changed(state: GameState.State) -> void:
 		var save_btn: Button = get_node_or_null("Row/Panel/Scroll/VBox/Save/SaveBtn")
 		if gc and save_btn:
 			save_btn.text = "Speichern: " + str(gc.current_world_name)
+		var qs_btn: Button = get_node_or_null("Row/Panel/Scroll/VBox/QuickSaveBtn")
+		if gc and qs_btn:
+			qs_btn.text = "\U01F4BE  Speichern  (" + str(gc.current_world_name) + ")"
+		_show_page("")
 		_update_dev_mode_status()
 		# Fensterhoehen-Kappe erst nach dem Layout-Lauf ansetzen
 		_fit_height.call_deferred()

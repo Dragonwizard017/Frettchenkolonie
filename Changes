@@ -1,5 +1,26 @@
 ﻿# FrettchenKolonie - Changelog
 
+## v16.16 (Spielziel + Ziele-Liste, in der Engine getestet) - 02. Dez 2026
+Vorbereitung fuer die Spiel-Vorstellung, Teil 1 von 6.
+- **Spielziel im Tutorial**: Der erste Schritt "Willkommen!" nennt jetzt klar das Ziel:
+  eine Kolonie, die alle Frettchen mit Wasser, Essen und Wohnraum versorgt und sich
+  durch die Epochen weiterentwickelt.
+- **Ziele-Liste**: kleine Karte rechts unter der HUD-Spalte mit 4 Zielen (Brunnen,
+  Beerensammler, erstes Wohnhaus, 10 Frettchen), Haekchen bei Erledigung und
+  ein-/ausklappbarer Kopfzeile. Waehrend Tutorial und offenen Menues ausgeblendet,
+  danach automatisch sichtbar; Position dynamisch unter der rechten HUD-Spalte
+  (keine Ueberlappung mit Bau-Menue/HUD).
+- **Speichern/Laden**: neues Autoload `GoalSys` mit serialize/deserialize; SaveSystem
+  schreibt den Block "goals". Alte Spielstaende ohne diesen Block bleiben ladbar,
+  bereits erfuellte Ziele werden aus dem Weltzustand nachgezogen.
+- **Getestet (Godot 4.7.2, echtes Fenster, OpenGL)**: neue Welt (0/4), Testkolonie
+  (4/4), Speichern/Laden, alter Spielstand ohne goals, offenes Menue, Tutorial-Schritt 1,
+  Ziele-Liste waehrend/nach dem Tutorial; Fenster 1280x720, 1000x1000, 1800x500,
+  560x900 per `--resolution`; keine SCRIPT ERRORs, keine Ueberlappung.
+- Hinweis: FK_3D war im Repo noch auf v16.12 (GraphicsSettings/PauseMenu); dieser
+  Commit bringt den Code auf den Stand der v16.15-ZIP.
+- project.godot-Version 16.15 -> 16.16.
+
 ## v16.15 (Tutorial-Autostart-Fix, Emoji-Fix, in der Engine getestet) - 02. Dez 2026
 - **Bugfix Tutorial-Autostart**: `find_child("Tutorial")` in Main.gd lieferte den gleichnamigen
   Container des Pausenmenues statt des TutorialManagers - das Tutorial startete deshalb nie

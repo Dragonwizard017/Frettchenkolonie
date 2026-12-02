@@ -19,7 +19,7 @@ const HUD_BTNS: String = "../HUD/RightColumn/ExtraPanel/ExtraButtons/"
 
 const STEPS_BASIC: Array = [
 	{"title": "Willkommen!",
-	 "text": "Hallo, ich bin Freddy Frettchen! Ich zeige dir Schritt für Schritt, wie deine Kolonie funktioniert. Das dauert nur ein paar Minuten."},
+	 "text": "Hallo, ich bin Freddy Frettchen! Dein Ziel: eine Kolonie, die alle Frettchen mit Wasser, Essen und Wohnraum versorgt - und sich durch die Epochen weiterentwickelt. Ich zeige dir Schritt für Schritt, wie das geht."},
 	{"title": "Kamera bewegen",
 	 "text": "Bewege die Kamera mit WASD oder den Pfeiltasten. Mit dem Mausrad zoomst du, mit gedrückter rechter Maustaste ziehst du die Ansicht."},
 	{"title": "Dein Bauhof",
@@ -182,10 +182,10 @@ static func reset_progress() -> void:
 func is_running() -> bool:
 	return visible
 
-## Startet die Grundlagen automatisch - aber nur einmal (beim allerersten Spielstart).
+## v16.13 (Vorstellung des Spiels): Die Grundlagen starten bei JEDER neuen Welt von selbst
+## (nicht nur beim allerersten Spielstart). Ueberspringen geht weiterhin jederzeit.
 func maybe_autostart() -> void:
-	if not is_done("basic"):
-		start("basic")
+	start("basic")
 
 func _ready() -> void:
 	# v16.5: das Vollbild-Control darf KEINE Klicks schlucken (vorher STOP -> Bau-Menü und

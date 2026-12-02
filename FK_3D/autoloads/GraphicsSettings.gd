@@ -18,8 +18,10 @@ const UI_SCALES: Array = [0.85, 1.0, 1.15]
 var ui_scale: float = 1.0
 ## Feature (v16.12, Fenstermodus): Vollbild? Persistiert; auch per F11/Alt+Enter umschaltbar.
 var window_fullscreen: bool = false
-## v16.12: Minimale Fenstergröße - schützt die UI vor dem Zusammenfallen.
-const WINDOW_MIN_SIZE := Vector2i(960, 540)
+## v16.12: Minimale Fenstergröße. v16.14: von 960x540 auf 480x320 gesenkt - mit Stretch
+## "expand" hat die UI immer mindestens 1280x720 virtuelle Fläche (das Fenster skaliert sie
+## nur), die alte 16:9-Untergrenze verhinderte nur schmale/flache Fensterformen.
+const WINDOW_MIN_SIZE := Vector2i(480, 320)
 ## v16.12: gemerkte windowed-Position/Größe (beim Vollbild-Wechsel gesichert,
 ## auch über Neustarts persistiert).
 ## v16.12: gemerkter windowed-Zustand - Position, Größe, maximiert?
@@ -144,6 +146,13 @@ func _apply_window_settings() -> void:
 	if not _has_window:
 		return
 	DisplayServer.window_set_min_size(WINDOW_MIN_SIZE)
+	# v16.14: Skalierung per Code absichern - Fenster frei formbar, nie schwarze Balken
+	# (unabhaengig davon, ob project.godot/Export-Preset den Wert wirklich liefert).
+	var root_win: Window = get_tree().root
+	root_win.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+	root_win.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
+	root_win.content_scale_size = Vector2i(1280, 720)
+	root_win.min_size = WINDOW_MIN_SIZE
 	_apply_window_mode()
 
 func _apply_window_mode() -> void:

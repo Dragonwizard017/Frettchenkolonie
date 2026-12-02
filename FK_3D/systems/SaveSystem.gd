@@ -62,6 +62,9 @@ func build_save_dict(slot_name: String, game_ctrl: Node) -> Dictionary:
 		"expeditions": ExpeditionSys.serialize(),
 		# Feature (v11.8, Achievement-System):
 		"achievements": AchievementSys.serialize(),
+		# Feature (v16.16, Ziele-Liste): nur der Erledigt-Zustand; alte Saves
+		# ohne diesen Block werden beim Laden aus dem Weltzustand nachgezogen.
+		"goals": GoalSys.serialize(),
 		# Feature (v11.11, Distrikt-System):
 		"districts": DistrictSys.serialize(),
 		# Feature (v16.0, Kolonie-Fundament): Kolonien (Rathaus, Gebiet, aktive Kolonie).
@@ -175,6 +178,9 @@ func _lg_restore(slot_name: String, game_ctrl: Node, data: Dictionary) -> void:
 	# Feature (v11.8, Achievement-System): "achievements" fehlt in Saves von
 	# vor diesem Feature - deserialize() fängt das per init()-Fallback ab.
 	AchievementSys.deserialize(data.get("achievements", {}))
+	# Feature (v16.16, Ziele-Liste): fehlt in aelteren Saves -> GoalSystem
+	# startet leer und uebernimmt bereits erfuellte Ziele aus der Welt.
+	GoalSys.deserialize(data.get("goals", {}))
 	# Feature (v11.11, Distrikt-System):
 	DistrictSys.deserialize(data.get("districts", {}))
 	# Feature (v16.0, Kolonie-Fundament): fehlt in Saves von vor v16.0 -> eine
