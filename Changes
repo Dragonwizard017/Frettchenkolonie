@@ -1,5 +1,16 @@
 ﻿# FrettchenKolonie - Changelog
 
+## v16.17 (Ziele-Liste + Tech-Baum mittig, zusammengefuehrt) - 04. Dez 2026
+Zusammenfuehrung von v16.16 (Spielziel im Tutorial + Ziele-Liste, Stand Repo) und dem Tech-Baum-Fix.
+- **Tech-Baum**: Das Rad wird beim Oeffnen und beim Zuruecksetzen mittig im sichtbaren Bereich
+  ausgerichtet (`TechTreePanel._center_tree()`). Vorher fester Versatz, dadurch in schmalen/hohen
+  Fenstern abgeschnitten. Die Ziele-Liste aus v16.16 ist unveraendert uebernommen.
+- Getestet (Godot 4.7.2, grafisch, Fenster 560x900, echter Startweg ueber `_on_start_game()`):
+  Import ohne Skriptfehler (nur bekannte MP3-Preload-Meldungen beim ersten Import), alle 9 Panels
+  oeffnen und schliessen sich, 0 Skriptfehler, Tech-Baum mit allen 8 Sektionen sichtbar.
+- Ersetzt die ZIP `FrettchenKolonie_Godot4_v16_16_ziele_einstieg.zip` (ist in v16.17 enthalten).
+- project.godot-Version 16.16 -> 16.17.
+
 ## v16.16 (Spielziel + Ziele-Liste, in der Engine getestet) - 02. Dez 2026
 Vorbereitung fuer die Spiel-Vorstellung, Teil 1 von 6.
 - **Spielziel im Tutorial**: Der erste Schritt "Willkommen!" nennt jetzt klar das Ziel:
@@ -19,16 +30,6 @@ Vorbereitung fuer die Spiel-Vorstellung, Teil 1 von 6.
   560x900 per `--resolution`; keine SCRIPT ERRORs, keine Ueberlappung.
 - Hinweis: FK_3D war im Repo noch auf v16.12 (GraphicsSettings/PauseMenu); dieser
   Commit bringt den Code auf den Stand der v16.15-ZIP.
-- project.godot-Version 16.15 -> 16.16.
-
-## v16.16 (Tech-Baum mittig, Panel-Test) - 03. Dez 2026
-- **Tech-Baum**: Das Rad wird beim Öffnen und beim Zurücksetzen mittig im sichtbaren Bereich
-  ausgerichtet (`TechTreePanel._center_tree()`). Vorher fester Versatz, dadurch waren in
-  schmalen/hohen Fenstern Ränder und Beschriftungen abgeschnitten.
-- Getestet (Godot 4.7.2, grafisch, Fenster 560x900, echter Startweg über `_on_start_game()`):
-  alle 9 Panels öffnen und schließen sich, 0 Skriptfehler, Tech-Baum mit allen 8 Sektionen sichtbar.
-- Hinweis: gdparse meldet bei TechTreePanel.gd eine Zeile mit einzeiliger Lambda (`if visible: _refresh()`),
-  das ist der bekannte Fehlalarm, kein Fehler.
 - project.godot-Version 16.15 -> 16.16.
 
 ## v16.15 (Tutorial-Autostart-Fix, Emoji-Fix, in der Engine getestet) - 02. Dez 2026
