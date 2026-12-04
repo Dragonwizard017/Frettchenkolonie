@@ -21,6 +21,16 @@ Vorbereitung fuer die Spiel-Vorstellung, Teil 1 von 6.
   Commit bringt den Code auf den Stand der v16.15-ZIP.
 - project.godot-Version 16.15 -> 16.16.
 
+## v16.16 (Tech-Baum mittig, Panel-Test) - 03. Dez 2026
+- **Tech-Baum**: Das Rad wird beim Öffnen und beim Zurücksetzen mittig im sichtbaren Bereich
+  ausgerichtet (`TechTreePanel._center_tree()`). Vorher fester Versatz, dadurch waren in
+  schmalen/hohen Fenstern Ränder und Beschriftungen abgeschnitten.
+- Getestet (Godot 4.7.2, grafisch, Fenster 560x900, echter Startweg über `_on_start_game()`):
+  alle 9 Panels öffnen und schließen sich, 0 Skriptfehler, Tech-Baum mit allen 8 Sektionen sichtbar.
+- Hinweis: gdparse meldet bei TechTreePanel.gd eine Zeile mit einzeiliger Lambda (`if visible: _refresh()`),
+  das ist der bekannte Fehlalarm, kein Fehler.
+- project.godot-Version 16.15 -> 16.16.
+
 ## v16.15 (Tutorial-Autostart-Fix, Emoji-Fix, in der Engine getestet) - 02. Dez 2026
 - **Bugfix Tutorial-Autostart**: `find_child("Tutorial")` in Main.gd lieferte den gleichnamigen
   Container des Pausenmenues statt des TutorialManagers - das Tutorial startete deshalb nie
