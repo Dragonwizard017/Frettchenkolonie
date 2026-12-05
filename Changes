@@ -1,5 +1,22 @@
 ﻿# FrettchenKolonie - Changelog
 
+## v16.18 (Logik-Audit: Stahl bekommt Verbraucher, Spielende-Rueckmeldung) - 04. Dez 2026
+Ergebnis des Logik-Audits (Plan Phase 3): Gebaeude, Rezepte, Ressourcenkreislauf und Tech-Baum
+geprueft. Einzige echte Sackgasse war STEEL (wurde hergestellt, aber nie verbraucht).
+- **Stahl hat jetzt Verbraucher** (passt zur Logistik-Epoche): Lokomotiven kosten `STEEL 5, TOOLS 8,
+  PLANKS 15` (vorher Eisenbarren 8), das Depot kostet `STEEL 8` statt Eisenbarren 10, und der
+  Fischerhafen (Nachbar) fragt Stahl nach. Stahl stellt der Hochofen (Epoche 4) her.
+- Texte angepasst: Depot-Erklaerung und Tutorial-Schritt zu Epoche 5 nennen jetzt den Stahl.
+- **Spielende**: zeigt jetzt die ueberlebten Tage und einen Tipp (Wasser und Essen zuerst).
+- Audit-Ergebnisse ohne Aenderung: Nahrungskette, Dynamit, Wissenspunkte, Wasser sind schluessig
+  (Verbrauch liegt im Code); alle 18 globalen Tech-Boni werden gelesen; Tech-Baum ohne Zyklen und
+  fehlende Referenzen. Offen: 7 Upgrade-Gebaeude (`*_ADV`) ohne Beschreibung.
+- Frettchen-Bedarf (zur Dokumentation): Essen sinkt 0.31/s, Wasser 0.43/s (Tag = 180 s). Gesundheit
+  sinkt erst unter Durchschnitt 12 und ab Tag 5. Ohne Versorgung sterben alle an etwa Tag 6.
+- Getestet (Godot 4.7.2): Zugkauf ohne/mit Stahl, Spielende-Text, Regression ueber den echten Startweg,
+  Langlauf ueber 148 Spieltage (ca. 10 Jahreszeiten, mehrere Duerre-Zyklen, Pause/Weiter) ohne Skriptfehler.
+- project.godot-Version 16.17 -> 16.18.
+
 ## v16.17 (Ziele-Liste + Tech-Baum mittig, zusammengefuehrt) - 04. Dez 2026
 Zusammenfuehrung von v16.16 (Spielziel im Tutorial + Ziele-Liste, Stand Repo) und dem Tech-Baum-Fix.
 - **Tech-Baum**: Das Rad wird beim Oeffnen und beim Zuruecksetzen mittig im sichtbaren Bereich
