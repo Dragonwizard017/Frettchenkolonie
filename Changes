@@ -1,5 +1,29 @@
 ﻿# FrettchenKolonie - Changelog
 
+## v16.19 (Produktions-Polish: Gebaeude-Texte, Weltkarte und Tests) - 21. Dez 2026
+- **Einheitliche Gebaeude-Beschreibungen**: `BuildingTooltip.description()` liefert jetzt fuer Tooltip
+  und Infopanel denselben Text. Umbau-Ziele verwenden ihre vorhandenen `REBUILDS`-Beschreibungen;
+  bisher leere Infopanel-Texte sind damit behoben.
+- **Vollstaendige Verarbeiter-Texte**: sechs fehlende Beschreibungen fuer Saegewerk, Werkstatt,
+  Dynamitwerkstatt, Schmelze, Maschinenfabrik und Hochofen ergaenzt.
+- **Zuverlaessiger Test**: `tools/TipDump.gd` meldet fehlende Beschreibungen und prueft `nan`/`inf`
+  nur noch als eigenstaendige Werte, nicht mehr innerhalb von Woertern wie "einfachen".
+- **Weltkarte repariert**: `WorldMapPanel` wandelt `ExploreSys.enabled` im Cache-Schluessel in `int`
+  um. Bisher erzeugte jedes Oeffnen der Karte einen String-Formatting-Fehler.
+- **Testwerkzeuge stabilisiert**: `DevTut`/`DevShot` waehlen den echten `TutorialManager` statt des
+  gleichnamigen Pausenmenue-Containers; `DevTut` prueft den Autostart bei jeder neuen Welt (v16.13);
+  `Fog` prueft den Weltkarten-Cache-Schluessel; `Ride` vermeidet parallele Engine-Updates waehrend
+  der Halt-Phase und ist damit nicht mehr vom bekannten Timing-Flaky abhaengig.
+- **Saubere Release-ZIP**: 62 nicht referenzierte Import-Artefakte (`*_atlas.png`,
+  `*_texture*.jpg`) entfernt; ZIP von 68,8 MB auf 64,8 MB reduziert.
+- **Getestet (Godot 4.7.2, frisch entpackt, headless)**: `TipDump` 59 Gebaeude, 0 auffaellig,
+  0 ohne Beschreibung; Infopanel-Audit aller 59 Gebaeude ohne fehlende Texte oder Layout-Ueberlaeufe;
+  `MainFlow` ohne Skriptfehler. Komplette Suite: `TestRunner` FERTIG; `Colony`, `Rail`, `Ride`, `Fog`,
+  `Neighbor` und `DevTut` jeweils FERTIG - 0 Fehler; keine String-Formatting-Fehler.
+- **Nicht getestet**: Touch-Bedienung, Audio und grafische Darstellung auf Zielgeraeten. Headless-Beenden
+  meldet weiterhin die bekannten Ressourcen-/ObjectDB-Aufraeumwarnungen.
+- project.godot-Version 16.18 -> 16.19.
+
 ## v16.18 (Logik-Audit: Stahl bekommt Verbraucher, Spielende-Rueckmeldung) - 04. Dez 2026
 Ergebnis des Logik-Audits (Plan Phase 3): Gebaeude, Rezepte, Ressourcenkreislauf und Tech-Baum
 geprueft. Einzige echte Sackgasse war STEEL (wurde hergestellt, aber nie verbraucht).

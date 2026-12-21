@@ -8,15 +8,19 @@ func _ready() -> void:
 	for i in 5: await get_tree().process_frame
 	main.get("_game_ctrl").call("start_new_game", "SMALL", "qa-seed", "QA")
 	for i in 5: await get_tree().process_frame
-	var bad := 0; var total := 0; var maxlen := 0
+	var bad := 0; var total := 0; var maxlen := 0; var missing := 0
+	var number_error := RegEx.new()
+	number_error.compile("(?i)\\b(nan|inf)\\b")
 	for id in BuildingData.BUILDINGS:
 		var t: String = BuildingTooltip.build(id)
 		total += 1
 		var plain := _strip(t)
 		maxlen = maxi(maxlen, plain.length())
-		if plain.length() < 40 or plain.contains("?") or plain.contains("nan") or plain.contains("inf"):
+		if BuildingTooltip.description(id) == "":
+			missing += 1; print("[TIP] OHNE BESCHREIBUNG ", id)
+		if plain.length() < 40 or plain.contains("?") or number_error.search(plain) != null:
 			bad += 1; print("[TIP] AUFFÄLLIG ", id, ": ", plain.replace("\n", " | "))
-	print("[TIP] ", total, " Gebäude, auffällig: ", bad, ", längster Text: ", maxlen, " Zeichen")
+	print("[TIP] ", total, " Gebäude, auffällig: ", bad, ", ohne Beschreibung: ", missing, ", längster Text: ", maxlen, " Zeichen")
 	for id in ["COOKHOUSE", "HOUSE", "FARMHOUSE"]:
 		print("[TIP] ==== ", id); print(_strip(BuildingTooltip.build(id)))
 	get_tree().quit()
