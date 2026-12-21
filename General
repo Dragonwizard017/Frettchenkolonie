@@ -142,9 +142,12 @@ sind aber gültiges GDScript (von Godot selbst korrekt geparst):
 - Tipp: Clips immer erst im Profil ansehen (`tools/ClipSheet`), bevor man sie zuordnet - Namen täuschen.
 
 ## Tooltips & UI-Größe (seit v15.7)
-- `ui/BuildingTooltip.gd`: `BuildingTooltip.build(id)` liefert BBCode. Spiegelt die Produktionsformeln aus `BuildingEntity`
+- `ui/BuildingTooltip.gd`: `BuildingTooltip.build(id)` liefert BBCode; `BuildingTooltip.description(id)`
+  ist die gemeinsame Beschreibungsquelle fuer Tooltip und `BuildingInfo` (Aufloesung: `DESC` ->
+  `BuildingData.desc` -> `DESC_BY_TYPE` -> Umbau-Text aus `REBUILDS`). Spiegelt die Produktionsformeln aus `BuildingEntity`
   (Sammler 0.35·Speed·Arbeiter /s, ×0.35 ohne Vorkommen, Brunnen 0.22-1.22, Verarbeiter Menge/(Zeit/Speed), Jäger 0.04, Bauernhof 12/Ernte,
-  Feld-Wachstum 200 s). Neuer Gebäudetyp -> `match t:` in `build()` ergänzen; neue Beschreibung -> `DESC`.
+  Feld-Wachstum 200 s). Neuer Gebäudetyp -> `match t:` in `build()` ergänzen; neue Beschreibung -> `DESC`
+  oder `BuildingData.desc`.
 - Anzeige: `BuildMenu._tip*` (Hover-Timer als Child-`Timer`, Panel hängt an UIRoot, `z_index 80`). Neue Menü-Einträge, die einen
   Tooltip brauchen: `mouse_entered -> _tip_request(btn, id)`, `mouse_exited -> _tip_hide`.
 - UI-Größe: `GraphicsSettings.UI_SCALES` / `set_ui_scale()`; Stretch-Modus ist `canvas_items`, daher skaliert nur die UI.
