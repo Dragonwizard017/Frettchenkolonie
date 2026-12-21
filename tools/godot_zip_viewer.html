@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Godot ZIP Viewer</title>
+<style>
+:root{color-scheme:dark;font-family:Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#0f172a;color:#e2e8f0}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(circle at top,#1e293b 0,#0f172a 55%)}
+.app{width:min(1100px,calc(100% - 32px));margin:0 auto;padding:40px 0}
+header{margin-bottom:24px}
+h1{margin:0 0 8px;font-size:clamp(28px,5vw,42px);letter-spacing:-.04em}
+header p{margin:0;color:#94a3b8;max-width:720px;line-height:1.6}
+.card{background:rgba(30,41,59,.92);border:1px solid #334155;border-radius:16px;padding:20px;margin:16px 0;box-shadow:0 18px 50px rgba(0,0,0,.18)}
+.drop{display:flex;min-height:150px;border:2px dashed #475569;border-radius:12px;align-items:center;justify-content:center;text-align:center;cursor:pointer;transition:border-color .15s,background .15s;padding:24px}
+.drop:hover,.drop:focus-within,.drop.drag{border-color:#38bdf8;background:rgba(56,189,248,.08)}
+.drop strong{display:block;font-size:20px;margin-bottom:8px}
+.drop span{color:#94a3b8;line-height:1.5}
+.status{margin-top:14px;color:#94a3b8;line-height:1.5;overflow-wrap:anywhere}
+.status.error{color:#fda4af}
+.toolbar{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:14px}
+input[type=search]{flex:1;min-width:220px;background:#0f172a;border:1px solid #475569;color:#e2e8f0;border-radius:9px;padding:11px 13px;font:inherit;outline:none}
+input[type=search]:focus{border-color:#38bdf8}
+.count{color:#94a3b8;font-size:14px}
+.table-wrap{max-height:520px;overflow:auto;border:1px solid #334155;border-radius:10px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid #273449;vertical-align:top}
+th{position:sticky;top:0;background:#1e293b;color:#94a3b8;font-size:12px;text-transform:uppercase;letter-spacing:.06em;z-index:1}
+tbody tr:hover{background:rgba(56,189,248,.06)}
+.name-button{border:0;background:none;color:#7dd3fc;padding:0;text-align:left;font:inherit;cursor:pointer;overflow-wrap:anywhere}
+.name-button:hover{text-decoration:underline}
+.muted{color:#94a3b8;white-space:nowrap}
+.preview-head{display:flex;gap:12px;align-items:center;justify-content:space-between;margin-bottom:12px}
+.preview-head strong{overflow-wrap:anywhere}
+button.action{border:0;border-radius:9px;background:#38bdf8;color:#082f49;font:inherit;font-weight:700;padding:10px 14px;cursor:pointer}
+button.action:disabled{opacity:.45;cursor:not-allowed}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:560px;overflow:auto;background:#0f172a;border:1px solid #334155;border-radius:10px;padding:16px;margin:0;color:#cbd5e1;font:13px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace}
+footer{color:#64748b;font-size:13px;line-height:1.6;padding:8px 4px 32px}
+.hidden{display:none!important}
+@media(max-width:640px){.app{padding-top:24px}.card{padding:14px}th,td{padding:8px}.table-wrap{max-height:440px}}
+</style>
+</head>
+<body>
+<main class="app">
+<header>
+<h1>Godot ZIP Viewer</h1>
+<p>Öffne eine Godot-4-ZIP direkt im Browser. Die Datei bleibt auf deinem Gerät: nichts wird hochgeladen und keine ZIP-Inhalte werden ausgeführt.</p>
+</header>
+<section class="card">
+<label class="drop" id="drop">
+<input id="file" type="file" accept=".zip,application/zip" hidden>
+<div><strong>Godot-ZIP auswählen</strong><span>ZIP hierher ziehen oder klicken · Deflate und gespeicherte Einträge</span></div>
+</label>
+<div class="status" id="status" role="status">Keine ZIP ausgewählt.</div>
+</section>
+<section class="card hidden" id="details">
+<div class="toolbar">
+<input id="search" type="search" placeholder="Dateien filtern, z. B. project.godot" aria-label="Dateien filtern">
+<span class="count" id="count"></span>
+</div>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Datei</th><th>Größe</th><th>Methode</th></tr></thead>
+<tbody id="entries"></tbody>
+</table>
+</div>
+</section>
+<section class="card hidden" id="preview">
+<div class="preview-head">
+<strong id="preview-name"></strong>
+<button class="action" id="download" type="button">Herunterladen</button>
+</div>
+<pre id="preview-text"></pre>
+</section>
+<footer>Für Deflate-Einträge werden aktuelle Chrome- oder Edge-Browser empfohlen. Textdateien lassen sich direkt ansehen; andere Dateien können einzeln heruntergeladen werden. Es werden keine Ordner auf dem Gerät geschrieben.</footer>
+</main>
+<script>
+async function findEocd(blob){
+ const tail=Math.min(blob.size,22+65535);
+ const buffer=await blob.slice(blob.size-tail).arrayBuffer();
+ const view=new DataView(buffer);
+ for(let i=view.byteLength-22;i>=0;i--){
+  if(view.getUint32(i,true)!==0x06054b50) continue;
+  const commentLength=view.getUint16(i+20,true);
+  if(i+22+commentLength===view.byteLength) return blob.size-tail+i;
+ }
+ throw new Error("Keine ZIP-Zentraldirektorie gefunden. Ist die Datei vollständig?");
+}
+async function parseZip(blob){
+ const eocdOffset=await findEocd(blob);
+ const eocd=new DataView(await blob.slice(eocdOffset,eocdOffset+22).arrayBuffer());
+ const count=eocd.getUint16(10,true);
+ const cdSize=eocd.getUint32(12,true);
+ const cdOffset=eocd.getUint32(16,true);
+ if(count===0xffff||cdSize===0xffffffff||cdOffset===0xffffffff) throw new Error("ZIP64 wird nicht unterstützt.");
+ const cdBuffer=await blob.slice(cdOffset,cdOffset+cdSize).arrayBuffer();
+ const view=new DataView(cdBuffer);
+ const decoder=new TextDecoder("utf-8");
+ const entries=[];
+ let p=0;
+ for(let i=0;i<count;i++){
+  if(p+46>view.byteLength||view.getUint32(p,true)!==0x02014b50) throw new Error("Defekte ZIP-Zentraldirektorie.");
+  const flags=view.getUint16(p+8,true);
+  const method=view.getUint16(p+10,true);
+  const compressedSize=view.getUint32(p+20,true);
+  const size=view.getUint32(p+24,true);
+  const nameLength=view.getUint16(p+28,true);
+  const extraLength=view.getUint16(p+30,true);
+  const commentLength=view.getUint16(p+32,true);
+  const localOffset=view.getUint32(p+42,true);
+  if(p+46+nameLength>view.byteLength) throw new Error("Defekter ZIP-Dateieintrag.");
+  const name=decoder.decode(new Uint8Array(cdBuffer,p+46,nameLength));
+  entries.push({name,method,compressedSize,size,localOffset,flags,directory:name.endsWith("/")});
+  p+=46+nameLength+extraLength+commentLength;
+ }
+ return {entries};
+}
+async function entryDataOffset(blob,entry){
+ const header=new DataView(await blob.slice(entry.localOffset,entry.localOffset+30).arrayBuffer());
+ if(header.getUint32(0,true)!==0x04034b50) throw new Error("Defekter lokaler ZIP-Header: "+entry.name);
+ const nameLength=header.getUint16(26,true);
+ const extraLength=header.getUint16(28,true);
+ return entry.localOffset+30+nameLength+extraLength;
+}
+async function extractEntry(blob,entry){
+ if(entry.directory) return new Uint8Array();
+ if(entry.flags&1) throw new Error("Verschlüsselte ZIP-Einträge werden nicht unterstützt.");
+ const start=await entryDataOffset(blob,entry);
+ const slice=blob.slice(start,start+entry.compressedSize);
+ let bytes;
+ if(entry.method===0){
+  bytes=new Uint8Array(await slice.arrayBuffer());
+ }else if(entry.method===8){
+  if(typeof DecompressionStream==="undefined") throw new Error("Deflate wird von diesem Browser nicht unterstützt. Bitte Chrome oder Edge verwenden.");
+  const stream=slice.stream().pipeThrough(new DecompressionStream("deflate-raw"));
+  bytes=new Uint8Array(await new Response(stream).arrayBuffer());
+ }else{
+  throw new Error("Kompressionsmethode "+entry.method+" wird nicht unterstützt: "+entry.name);
+ }
+ if(bytes.length!==entry.size) throw new Error("Größenabweichung beim Entpacken: "+entry.name);
+ return bytes;
+}
+function formatBytes(value){
+ if(value===0) return "0 B";
+ const units=["B","KB","MB","GB"];
+ const i=Math.min(Math.floor(Math.log(value)/Math.log(1024)),units.length-1);
+ return (value/1024**i).toFixed(i===0?0:1)+" "+units[i];
+}
+function isTextName(name){
+ return /\.(gd|tscn|godot|gdshader|json|cfg|import|md|txt|xml|svg|html|css|js|tres|theme|po|csv)$/i.test(name);
+}
+function baseName(name){
+ const base=name.split("/").pop()||"datei";
+ return base.replace(/[\\/:*?"<>|]/g,"_");
+}
+function init(){
+ const fileInput=document.getElementById("file");
+ const drop=document.getElementById("drop");
+ const status=document.getElementById("status");
+ const details=document.getElementById("details");
+ const search=document.getElementById("search");
+ const count=document.getElementById("count");
+ const entriesBody=document.getElementById("entries");
+ const preview=document.getElementById("preview");
+ const previewName=document.getElementById("preview-name");
+ const previewText=document.getElementById("preview-text");
+ const download=document.getElementById("download");
+ let zipBlob=null;
+ let allEntries=[];
+ let selectedEntry=null;
+ let selectedBytes=null;
+ function setStatus(message,isError=false){
+  status.textContent=message;
+  status.classList.toggle("error",isError);
+ }
+ function renderEntries(){
+  const query=search.value.trim().toLocaleLowerCase("de");
+  const filtered=allEntries.filter(entry=>entry.name.toLocaleLowerCase("de").includes(query));
+  entriesBody.replaceChildren();
+  const fragment=document.createDocumentFragment();
+  for(const entry of filtered.slice(0,1000)){
+   const row=document.createElement("tr");
+   const nameCell=document.createElement("td");
+   if(entry.directory){
+    nameCell.textContent=entry.name;
+   }else{
+    const button=document.createElement("button");
+    button.type="button";
+    button.className="name-button";
+    button.textContent=entry.name;
+    button.addEventListener("click",()=>selectEntry(entry));
+    nameCell.append(button);
+   }
+   const sizeCell=document.createElement("td");
+   sizeCell.className="muted";
+   sizeCell.textContent=entry.directory?"–":formatBytes(entry.size);
+   const methodCell=document.createElement("td");
+   methodCell.className="muted";
+   methodCell.textContent=entry.directory?"Ordner":entry.method===0?"Gespeichert":entry.method===8?"Deflate":"Methode "+entry.method;
+   row.append(nameCell,sizeCell,methodCell);
+   fragment.append(row);
+  }
+  entriesBody.append(fragment);
+  count.textContent=filtered.length+" von "+allEntries.length+" Einträgen"+(filtered.length>1000?" · erste 1000 angezeigt":"");
+ }
+ async function selectEntry(entry){
+  selectedEntry=entry;
+  selectedBytes=null;
+  preview.classList.remove("hidden");
+  previewName.textContent=entry.name;
+  previewText.textContent="Wird entpackt …";
+  download.disabled=true;
+  try{
+   const bytes=await extractEntry(zipBlob,entry);
+   selectedBytes=bytes;
+   if(isTextName(entry.name)&&bytes.length<=1024*1024){
+    previewText.textContent=new TextDecoder("utf-8").decode(bytes);
+   }else{
+    previewText.textContent="Binärdatei · "+formatBytes(bytes.length)+"\n"+entry.name;
+   }
+   download.disabled=false;
+  }catch(error){
+   previewText.textContent=error.message;
+   setStatus(error.message,true);
+  }
+ }
+ async function handleFile(file){
+  if(!file) return;
+  fileInput.disabled=true;
+  setStatus("ZIP wird gelesen … "+file.name);
+  preview.classList.add("hidden");
+  try{
+   const result=await parseZip(file);
+   zipBlob=file;
+   allEntries=result.entries;
+   search.value="";
+   details.classList.remove("hidden");
+   renderEntries();
+   setStatus(file.name+" · "+formatBytes(file.size)+" · "+allEntries.length+" Einträge");
+  }catch(error){
+   zipBlob=null;
+   allEntries=[];
+   details.classList.add("hidden");
+   setStatus(error.message,true);
+  }finally{
+   fileInput.disabled=false;
+  }
+ }
+ fileInput.addEventListener("change",()=>handleFile(fileInput.files[0]));
+ search.addEventListener("input",renderEntries);
+ drop.addEventListener("dragover",event=>{event.preventDefault();drop.classList.add("drag")});
+ drop.addEventListener("dragleave",()=>drop.classList.remove("drag"));
+ drop.addEventListener("drop",event=>{event.preventDefault();drop.classList.remove("drag");handleFile(event.dataTransfer.files[0])});
+ download.addEventListener("click",()=>{
+  if(!selectedEntry||!selectedBytes) return;
+  const url=URL.createObjectURL(new Blob([selectedBytes],{type:"application/octet-stream"}));
+  const link=document.createElement("a");
+  link.href=url;
+  link.download=baseName(selectedEntry.name);
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+ });
+}
+if(typeof document!=="undefined") init();
+</script>
+</body>
+</html>

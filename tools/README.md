@@ -1,5 +1,13 @@
 # Test- & Panorama-Werkzeuge (NICHT Teil der Spiel-ZIP)
 
+## Lokaler Godot-ZIP-Viewer
+`godot_zip_viewer.html` ist eine eigenständige HTML-Datei ohne externe Abhängigkeiten. Im Browser öffnen,
+ZIP auswählen oder per Drag & Drop ablegen. Der Viewer listet und filtert Einträge, zeigt Textdateien an
+und lädt einzelne Dateien lokal herunter. Nichts wird hochgeladen; für Deflate werden aktuelle
+Chrome-/Edge-Browser empfohlen.
+
+## Engine-Tests
+
 Alles läuft in Claudes Sandbox mit der echten Godot-Binary (siehe "General",
 Abschnitt "Echte Engine-Tests"). Zum Benutzen: Ordner in das entpackte Projekt
 nach `_t/` kopieren (`cp tools/*.{gd,tscn} proj/_t/`), `godot --headless --import`
