@@ -28,6 +28,10 @@ func click(pos: Vector2) -> void:
 	await get_tree().process_frame
 func ui(path: String) -> Node:
 	return main.find_child(path, true, false)
+func tutorial_node() -> Control:
+	for n in main.find_children("Tutorial", "Control", true, false):
+		if n.has_method("maybe_autostart"): return n as Control
+	return null
 ## Oberstes Control an `pos`, das Mausereignisse annimmt (mouse_filter != IGNORE) - bildet Godots Routing nach.
 func topmost_at(node: Node, pos: Vector2) -> Control:
 	var kids: Array = node.get_children()
@@ -54,7 +58,7 @@ func _ready() -> void:
 	gc.call("start_new_game", "SMALL", "qa-seed", "QA")
 	check(RailSys.world.size() == gc.world.size() and gc.world.size() > 0, "RailSys kennt die Welt direkt nach dem Neustart (%d von %d)" % [RailSys.world.size(), gc.world.size()])
 	await sim(60, 0.1)
-	tut = ui("Tutorial") as Control
+	tut = tutorial_node()
 	check(tut != null, "Tutorial-Knoten existiert")
 	check(tut._game_ctrl != null and tut._game_ctrl.has_method("set_simulation_paused"), "Tutorial findet den GameController")
 
@@ -167,7 +171,8 @@ func _ready() -> void:
 	tut.call("_on_skip"); await frames(2)
 	check(TutorialManager.is_done("basic"), "Überspringen zählt als erledigt")
 	tut.call("maybe_autostart"); await frames(2)
-	check(not tut.visible, "danach kein erneuter Autostart")
+	check(tut.visible, "neue Welt: Autostart auch nach erledigten Grundlagen")
+	tut.call("_on_skip"); await frames(2)
 
 	_log("── 5. Dev-Fenster: Aufbau und Überlappung")
 	var dt: PanelContainer = ui("DevToolsPanel") as PanelContainer

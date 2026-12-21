@@ -2,6 +2,10 @@ extends Node
 # Screenshots: Dev-Fenster (Reiter), Tutorial mit Markierung, Pause-Menü. Nutzung: ... -- /pfad/praefix
 func frames(n: int) -> void:
 	for i in n: await get_tree().process_frame
+func tutorial_node(main: Node) -> Control:
+	for n in main.find_children("Tutorial", "Control", true, false):
+		if n.has_method("maybe_autostart"): return n as Control
+	return null
 func _ready() -> void:
 	var out: String = OS.get_cmdline_user_args()[0] if OS.get_cmdline_user_args().size() > 0 else "/home/claude/devshot"
 	GraphicsSettings.set_realistic(false)
@@ -23,7 +27,7 @@ func _ready() -> void:
 	dt._tabs.current_tab = 3
 	await frames(5)
 	get_viewport().get_texture().get_image().save_png(out + "_2_schiene.png")
-	var tut: Control = main.find_child("Tutorial", true, false)
+	var tut: Control = tutorial_node(main)
 	tut.call("start", "logistics")
 	for i in 2: tut.call("_on_next")
 	await frames(6)

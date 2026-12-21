@@ -227,6 +227,7 @@ func _ready() -> void:
 	check(wm != null, "WorldMapPanel existiert")
 	if wm != null:
 		wm.call("open"); await frames(3)
+		check(wm._base_key != "", "Weltkarte-Cache-Schluessel erzeugt")
 		check(wm.visible and wm._rect.texture != null, "Weltkarte zeigt ein Bild")
 		var img: Image = (wm._rect.texture as Texture2D).get_image()
 		check(img.get_width() == 120 * wm._scale, "Kartenbild %dx%d (Maßstab %d)" % [img.get_width(), img.get_height(), wm._scale])
@@ -242,6 +243,7 @@ func _ready() -> void:
 	await start("SMALL")
 	var wm2: Control = main.find_child("WorldMapPanel", true, false) as Control
 	wm2.call("open"); await frames(3)
+	check(wm2._base_key != "", "klassische Welt: Cache-Schluessel erzeugt")
 	check(wm2._info.text.contains("komplett bekannt"), "klassische Welt: 'komplett bekannt'")
 	wm2.hide()
 	_log("FERTIG - %d Fehler" % fails)

@@ -253,6 +253,7 @@ Leitidee: eine Karte, mehrere Kolonien; spaeter Logistik (Zuege) zwischen ihnen.
 - Erkundungsstation = `OBSERVATORY` (btype `EXPLORER`): `BuildingEntity._explore()`, Radius `collection_radius` (+50% je Level), `explore_radius_now` wird gespeichert.
 - Epoche 5 "Eisenbahnzeit" (`EPOCH_5` in `TechTree.EPOCHS`) schaltet STATION, DEPOT, OBSERVATORY frei (nicht mehr Epoche 4).
 - Weltkarte: `ui/WorldMapPanel.gd` (Knopf `WorldMapBtn`), Klick -> `GameController.focus_tile()`.
+  Cache-Schluessel mit `int(ExploreSys.enabled)` bauen (`%d` akzeptiert kein bool).
 - Performance-Leitplanken (Karten ab 80x80): nichts, das JEDEN Frame ueber ALLE Kacheln laeuft (siehe `tick_resource_nodes` mit Streifen), Wasser-Mesh nur bei
   Aenderung (`_water_sig`). Messen mit `tools/Perf.tscn` (Zeit je Teilsystem fuer MEDIUM/LARGE/HUGE).
 - Tests: `tools/Fog.tscn` (headless; im Dummy-Renderer gibt es keine globalen Shader-Parameter, der Test prueft sie dann nicht), `tools/FogShot.tscn` (Screenshots unter xvfb).

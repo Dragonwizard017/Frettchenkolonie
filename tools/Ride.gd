@@ -350,8 +350,10 @@ func _ready() -> void:
 	Input.action_press("move_up")
 	guard = 0
 	while tr.state != "DWELL" and guard < 3000:
-		await sim(1, 0.1, 50); guard += 1
+		gc.call("_process", 0.1)
+		guard += 1
 	Input.action_release("move_up")
+	await get_tree().process_frame
 	check(tr.state == "DWELL" and guard < 3000, "Selbst gefahrene Anfahrt endet im Halt (%d Schritte)" % guard)
 	check(tr.manual_stops == stops_before + 1, "Selbst gefahrene Halte zählen (%d -> %d)" % [stops_before, tr.manual_stops])
 	check(AchievementSys.manual_driver_stops >= 1, "Zähler im Erfolgssystem läuft")
