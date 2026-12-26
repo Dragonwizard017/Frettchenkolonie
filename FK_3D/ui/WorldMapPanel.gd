@@ -36,13 +36,7 @@ func _gc() -> Node:
 
 func _build() -> void:
 	var vb := VBoxContainer.new(); vb.add_theme_constant_override("separation", 6); add_child(vb)
-	var hdr := HBoxContainer.new(); vb.add_child(hdr)
-	var tl := Label.new(); tl.text = "🧭 Weltkarte"
-	tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	tl.add_theme_font_size_override("font_size", 15)
-	tl.add_theme_color_override("font_color", Color(0.95, 0.80, 0.45))
-	hdr.add_child(tl)
-	var cb := Button.new(); cb.text = "X"; cb.pressed.connect(hide); hdr.add_child(cb)
+	vb.add_child(UITheme.dialog_header("🧭 Weltkarte", hide))
 	vb.add_child(HSeparator.new())
 	_rect = TextureRect.new()
 	_rect.custom_minimum_size = Vector2(TARGET_PX, TARGET_PX)
@@ -53,14 +47,14 @@ func _build() -> void:
 	_rect.gui_input.connect(_on_map_input)
 	vb.add_child(_rect)
 	_info = Label.new()
-	_info.add_theme_font_size_override("font_size", 11)
-	_info.add_theme_color_override("font_color", Color(0.75, 0.75, 0.75))
+	_info.add_theme_font_size_override("font_size", 12)
+	_info.add_theme_color_override("font_color", UITheme.C_TEXT_MUTED)
 	_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	vb.add_child(_info)
 	var legend := Label.new()
 	legend.text = "Farbige Ringe = Kolonie-Gebiete · weiß = Rathaus · gelb = Bahnhof · grau = Depot · türkis = Erkundungsstation · orange Linie = Gleis · roter Punkt = Zug · Klick = Kamera dorthin"
-	legend.add_theme_font_size_override("font_size", 9)
-	legend.add_theme_color_override("font_color", Color(0.55, 0.55, 0.55))
+	legend.add_theme_font_size_override("font_size", 12)
+	legend.add_theme_color_override("font_color", UITheme.C_TEXT_MUTED)
 	legend.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	vb.add_child(legend)
 

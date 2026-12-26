@@ -78,10 +78,10 @@ const STEPS_SYSTEMS: Array = [
 	 "text": "Wasser ist lebenswichtig. Brunnen und Wasserpumpen sammeln es, Wassertürme und Reservoire speichern es. Der blaue Wassertank oben zeigt, wie viel noch da ist - ist er leer, werden die Frettchen durstig.",
 	 "highlight_path": "../HUD/TopBar"},
 	{"title": "Dürre",
-	 "text": "Regelmäßig naht eine Dürre. Unter der Uhr erscheint dann ein Countdown. Fülle vorher dein Wasserreservoir - in der Dürre verbrauchen Felder und Frettchen mehr Wasser und Quellen liefern weniger.",
+	 "text": "Regelmäßig naht eine Dürre. Einen Tag vorher erscheint unter der Uhr ein Countdown. Fülle vorher dein Wasserreservoir - in der Dürre verbrauchen Felder und Frettchen mehr Wasser und Quellen liefern weniger.",
 	 "highlight_path": "../HUD/RightColumn/InfoPanel"},
 	{"title": "Jahreszeiten",
-	 "text": "Es gibt vier Jahreszeiten mit je 15 Tagen. Im Sommer produzierst du am meisten, im Winter am wenigsten - plane Vorräte für die kalte Zeit. Die aktuelle Jahreszeit steht unter der Uhr.",
+	 "text": "Es gibt vier Jahreszeiten mit je 15 Tagen. Im Sommer geben Beeren und Felder am meisten her. Im Winter ruhen die Felder und Beeren sind knapp - lege im Herbst Vorräte an. Die aktuelle Jahreszeit steht unter der Uhr.",
 	 "highlight_path": "../HUD/RightColumn/InfoPanel"},
 	{"title": "Felder & Landwirtschaft",
 	 "text": "Mit einem Bauernhof schaltest du im Bau-Menü das Feld-Werkzeug frei: Felder malst du per Ziehen auf Wiesen. Sie brauchen Wasser - besonders in der Dürre. Weizen wird zu Brot und Eintopf."},
@@ -223,11 +223,11 @@ func _build_ui() -> void:
 	_box.mouse_filter = Control.MOUSE_FILTER_STOP
 	_layout_box()
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.07, 0.09, 0.13, 0.95)
+	sb.bg_color = Color(UITheme.C_PANEL, 0.97)
 	sb.set_corner_radius_all(10)
 	sb.content_margin_left = 18; sb.content_margin_right = 18
 	sb.content_margin_top = 14;  sb.content_margin_bottom = 14
-	sb.border_width_top = 2; sb.border_color = Color(0.96, 0.69, 0.1)
+	sb.border_width_top = 2; sb.border_color = UITheme.C_ACCENT
 	_box.add_theme_stylebox_override("panel", sb)
 	add_child(_box)
 
@@ -237,19 +237,21 @@ func _build_ui() -> void:
 	var hdr := HBoxContainer.new(); hdr.add_theme_constant_override("separation", 10)
 	vb.add_child(hdr)
 
-	var icon := Label.new(); icon.text = "🦡"
-	icon.add_theme_font_size_override("font_size", 30)
+	var icon := TextureRect.new(); icon.texture = load("res://assets/icons/freddy.svg")
+	icon.custom_minimum_size = Vector2(48, 48)
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	hdr.add_child(icon)
 
 	var hdr_vb := VBoxContainer.new(); hdr_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hdr.add_child(hdr_vb)
 	_title_lbl = Label.new()
 	_title_lbl.add_theme_font_size_override("font_size", 16)
-	_title_lbl.add_theme_color_override("font_color", Color(0.96, 0.69, 0.1))
+	_title_lbl.add_theme_color_override("font_color", UITheme.C_ACCENT_HI)
 	hdr_vb.add_child(_title_lbl)
 	_step_lbl = Label.new()
-	_step_lbl.add_theme_font_size_override("font_size", 11)
-	_step_lbl.add_theme_color_override("font_color", Color(0.6, 0.6, 0.6))
+	_step_lbl.add_theme_font_size_override("font_size", 12)
+	_step_lbl.add_theme_color_override("font_color", UITheme.C_TEXT_MUTED)
 	hdr_vb.add_child(_step_lbl)
 
 	_text_lbl = Label.new()
@@ -262,10 +264,10 @@ func _build_ui() -> void:
 	row.alignment = BoxContainer.ALIGNMENT_END
 	row.add_theme_constant_override("separation", 10)
 	vb.add_child(row)
-	_skip_btn = Button.new(); _skip_btn.text = "Tutorial überspringen"
+	_skip_btn = UITheme.btn("", "GhostButton"); _skip_btn.text = "Tutorial überspringen"
 	_skip_btn.pressed.connect(_on_skip)
 	row.add_child(_skip_btn)
-	_next_btn = Button.new(); _next_btn.text = "Weiter"
+	_next_btn = UITheme.btn("", "PrimaryButton"); _next_btn.text = "Weiter"
 	_next_btn.pressed.connect(_on_next)
 	row.add_child(_next_btn)
 
@@ -273,6 +275,7 @@ func _build_ui() -> void:
 func start(track: String = "basic") -> void:
 	if not TRACKS.has(track): track = "basic"
 	_track = track
+	GameState.tutorial_shows_all = track != "basic"
 	_steps = (TRACKS[track] as Dictionary)["steps"] as Array
 	_step = 0
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -287,6 +290,7 @@ func _pause_game() -> void:
 
 func _unpause_game() -> void:
 	GameState.tutorial_active = false
+	GameState.tutorial_shows_all = false
 	if _game_ctrl != null:
 		_game_ctrl.call_deferred("set_simulation_paused", false)
 
@@ -337,7 +341,7 @@ func _draw() -> void:
 	var r: Rect2 = _highlight_target.get_global_rect()
 	r.position -= global_position
 	var pulse: float = 0.5 + 0.5 * sin(Time.get_ticks_msec() / 1000.0 * 4.0)
-	var col := Color(1.0, 0.85, 0.15, 0.55 + 0.35 * pulse)
+	var col := Color(UITheme.C_ACCENT_HI, 0.55 + 0.35 * pulse)
 	draw_rect(r.grow(5.0 + pulse * 2.0), col, false, 3.5)
 
 func _on_next() -> void:

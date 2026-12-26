@@ -27,14 +27,7 @@ func _refresh() -> void:
 	for c in get_children(): c.queue_free()
 	var vb := VBoxContainer.new(); vb.add_theme_constant_override("separation", 6); add_child(vb)
 
-	var hdr := HBoxContainer.new(); vb.add_child(hdr)
-	var tl := Label.new()
-	tl.text = "🏛️ Kolonien – %d" % ColonySys.player_count()
-	tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	tl.add_theme_font_size_override("font_size", 15)
-	tl.add_theme_color_override("font_color", Color(0.95, 0.80, 0.45))
-	hdr.add_child(tl)
-	var cb := Button.new(); cb.text = "X"; cb.pressed.connect(hide); hdr.add_child(cb)
+	vb.add_child(UITheme.dialog_header("🏛️ Kolonien (%d)" % ColonySys.player_count(), hide))
 	vb.add_child(HSeparator.new())
 
 	var sc := ScrollContainer.new(); sc.custom_minimum_size = Vector2(0, 300); vb.add_child(sc)
@@ -64,7 +57,7 @@ func _refresh() -> void:
 		row.add_child(name_input)
 
 		var go := Button.new()
-		go.text = "● aktiv" if is_active else "Anzeigen"
+		go.text = "✔ aktiv" if is_active else "Anzeigen"
 		go.disabled = is_active
 		go.pressed.connect(func():
 			var gc: Node = _game_controller()
@@ -81,13 +74,13 @@ func _refresh() -> void:
 			int(float(info["stored"])), int(float(info["capacity"])),
 			int(float(info["water"])), int(float(info["water_capacity"])),
 			BuildingSys.get_colony_buildings(cid).size() if ColonySys.player_count() > 1 else BuildingSys.get_colony_buildings(cid).size()]
-		lbl.add_theme_font_size_override("font_size", 11)
-		lbl.add_theme_color_override("font_color", Color(0.75, 0.75, 0.75))
+		lbl.add_theme_font_size_override("font_size", 12)
+		lbl.add_theme_color_override("font_color", UITheme.C_TEXT_MUTED)
 		inner.add_child(lbl)
 
 	var hint := Label.new()
-	hint.text = "Neue Kolonie gründen: Baumenü → Kolonie → Rathaus (ab Epoche 2). Es braucht mindestens %d Kacheln Abstand zu jedem Rathaus, die Gründerkolonie mind. %d Frettchen; %d ziehen als Siedler mit. Das Gründungspaket (Baukosten) wird zum Startbestand der neuen Kolonie, dazu gibt es Bauhof und Lager gratis. Jede Kolonie hat eigene Lager, eigenes Wasser und eigene Bevölkerung - gebaut wird nur im Gebiet der aktiven Kolonie. Forschung gilt für alle." % [int(ColonySys.MIN_HALL_DISTANCE), ColonySys.MIN_FERRETS_TO_FOUND, ColonySys.SETTLERS]
+	hint.text = "Neue Kolonie gründen: Baumenü ➡ Kolonie ➡ Rathaus (ab Epoche 2). Es braucht mindestens %d Kacheln Abstand zu jedem Rathaus, die Gründerkolonie mind. %d Frettchen; %d ziehen als Siedler mit. Das Gründungspaket (Baukosten) wird zum Startbestand der neuen Kolonie, dazu gibt es Bauhof und Lager gratis. Jede Kolonie hat eigene Lager, eigenes Wasser und eigene Bevölkerung - gebaut wird nur im Gebiet der aktiven Kolonie. Forschung gilt für alle." % [int(ColonySys.MIN_HALL_DISTANCE), ColonySys.MIN_FERRETS_TO_FOUND, ColonySys.SETTLERS]
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hint.add_theme_font_size_override("font_size", 10)
-	hint.add_theme_color_override("font_color", Color(0.55, 0.55, 0.55))
+	hint.add_theme_font_size_override("font_size", 12)
+	hint.add_theme_color_override("font_color", UITheme.C_TEXT_MUTED)
 	vb.add_child(hint)

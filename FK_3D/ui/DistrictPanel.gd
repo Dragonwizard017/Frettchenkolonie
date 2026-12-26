@@ -17,18 +17,17 @@ func _ready() -> void:
 func open() -> void:
 	show(); _refresh()
 
+func _player_district_count() -> int:
+	var n: int = 0
+	for d in DistrictSys.districts:
+		if not ColonySys.is_npc(DistrictSys.district_colony(int(d))): n += 1
+	return n
+
 func _refresh() -> void:
 	for c in get_children(): c.queue_free()
 	var vb := VBoxContainer.new(); vb.add_theme_constant_override("separation", 6); add_child(vb)
 
-	var hdr := HBoxContainer.new(); vb.add_child(hdr)
-	var tl := Label.new()
-	tl.text = "🏘️ Bezirke – %d" % DistrictSys.districts.size()
-	tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	tl.add_theme_font_size_override("font_size", 15)
-	tl.add_theme_color_override("font_color", Color(0.55, 0.8, 0.95))
-	hdr.add_child(tl)
-	var cb := Button.new(); cb.text = "X"; cb.pressed.connect(hide); hdr.add_child(cb)
+	vb.add_child(UITheme.dialog_header("🏘️ Bezirke (%d)" % _player_district_count(), hide))
 	vb.add_child(HSeparator.new())
 
 	var sc := ScrollContainer.new(); sc.custom_minimum_size = Vector2(0, 300); vb.add_child(sc)
@@ -66,8 +65,8 @@ func _refresh() -> void:
 		count_lbl.text = "%d Gebäude" % DistrictSys.count_buildings_in_district(did)
 		if ColonySys.player_count() > 1:   # v16.0: zu welcher Kolonie der Bezirk gehört
 			count_lbl.text += " · " + ColonySys.get_name_of(DistrictSys.district_colony(did))
-		count_lbl.add_theme_font_size_override("font_size", 11)
-		count_lbl.add_theme_color_override("font_color", Color(0.7, 0.7, 0.7))
+		count_lbl.add_theme_font_size_override("font_size", 12)
+		count_lbl.add_theme_color_override("font_color", UITheme.C_TEXT_MUTED)
 		row.add_child(count_lbl)
 
 		# Feature: zeigt an, mit welchen anderen Bezirken dieser aktuell per
@@ -80,13 +79,13 @@ func _refresh() -> void:
 		if not linked.is_empty():
 			var link_lbl := Label.new()
 			link_lbl.text = "🔗 " + ", ".join(linked)
-			link_lbl.add_theme_font_size_override("font_size", 10)
-			link_lbl.add_theme_color_override("font_color", Color(0.5, 0.85, 0.55))
+			link_lbl.add_theme_font_size_override("font_size", 12)
+			link_lbl.add_theme_color_override("font_color", UITheme.C_GOOD)
 			inner.add_child(link_lbl)
 
 	var hint := Label.new()
 	hint.text = "Jedes neue Bauhof-Gebäude gründet einen eigenen Bezirk. Lagerhäuser beliefern nur Baustellen im selben oder per Bezirkstor verbundenen Bezirk. Ein besetztes Bezirkstor verbindet automatisch alle Bezirke in seiner Reichweite."
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hint.add_theme_font_size_override("font_size", 10)
-	hint.add_theme_color_override("font_color", Color(0.55, 0.55, 0.55))
+	hint.add_theme_font_size_override("font_size", 12)
+	hint.add_theme_color_override("font_color", UITheme.C_TEXT_MUTED)
 	vb.add_child(hint)

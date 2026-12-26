@@ -62,19 +62,16 @@ const COL_EDGE_INACTIVE := Color(0.4, 0.4, 0.44, 0.6)
 # Knoten-Zellen darauf gut lesbar bleiben.
 const EPOCH_ZONE_COLORS := [
 	Color(0.20, 0.16, 0.10, 0.55), # Epoche 1 - Steinzeit, warmer Braunton
-	Color(0.11, 0.20, 0.14, 0.55), # Epoche 2 - grünlich
-	Color(0.10, 0.16, 0.24, 0.55), # Epoche 3 - bläulich
-	Color(0.20, 0.13, 0.24, 0.55), # Epoche 4 - violett/Moderne
+	Color(0.25, 0.20, 0.12, 0.60), # Epoche 2 - Lehm
+	Color(0.22, 0.17, 0.13, 0.75), # Epoche 3 - Ziegel
+	Color(0.17, 0.14, 0.11, 0.85), # Epoche 4 - Kohle
 ]
 
 # Undurchsichtige Varianten der Zonen-Farben, für gut lesbaren Text in der
 # Epochen-Fortschrittszeile (die EPOCH_ZONE_COLORS oben sind bewusst
 # halbtransparent, da sie als Flächenfüllung hinter den Knoten dienen).
 const EPOCH_LABEL_COLORS := [
-	Color(0.85, 0.65, 0.4),
-	Color(0.5, 0.85, 0.6),
-	Color(0.5, 0.7, 0.95),
-	Color(0.8, 0.55, 0.95),
+	UITheme.C_TEXT, UITheme.C_TEXT, UITheme.C_TEXT, UITheme.C_TEXT, UITheme.C_TEXT,
 ]
 
 func _ready() -> void:
@@ -102,10 +99,10 @@ func _refresh() -> void:
 	for c in get_children(): c.queue_free()
 
 	var header_sb := StyleBoxFlat.new()
-	header_sb.bg_color = Color(0.08, 0.08, 0.1, 0.97)
-	header_sb.border_color = Color(0.7, 0.58, 0.22)
+	header_sb.bg_color = Color(UITheme.C_PANEL, 0.98)
+	header_sb.border_color = UITheme.C_BORDER
 	header_sb.set_border_width_all(2)
-	header_sb.set_corner_radius_all(8)
+	header_sb.set_corner_radius_all(UITheme.R_PANEL)
 	header_sb.content_margin_left = 12; header_sb.content_margin_right = 12
 	header_sb.content_margin_top = 8;   header_sb.content_margin_bottom = 8
 	add_theme_stylebox_override("panel", header_sb)
@@ -115,23 +112,21 @@ func _refresh() -> void:
 	# ── Kopfleiste ───────────────────────────────────────────────────────
 	var hdr := HBoxContainer.new(); outer.add_child(hdr)
 	var tl := Label.new()
-	tl.text = "🔬 TECH TREE"
+	tl.text = "🔬 Forschung"
+	tl.theme_type_variation = "PanelTitle"
 	tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	tl.add_theme_font_size_override("font_size", 17)
-	tl.add_theme_color_override("font_color", Color(0.93, 0.8, 0.4))
 	hdr.add_child(tl)
 	var pts_lbl := Label.new()
 	pts_lbl.text = "🔬 %d Wissenspunkte" % int(ResourceSys.science)
 	pts_lbl.add_theme_font_size_override("font_size", 13)
-	pts_lbl.add_theme_color_override("font_color", Color(0.55, 1.0, 0.75))
+	pts_lbl.add_theme_color_override("font_color", UITheme.C_GOOD)
 	hdr.add_child(pts_lbl)
-	var reset_btn := Button.new(); reset_btn.text = "🎯"; reset_btn.tooltip_text = "Ansicht zurücksetzen"
-	reset_btn.custom_minimum_size = Vector2(28, 0)
+	var reset_btn := UITheme.btn("🎯", "IconButton", Vector2(36, 36)); reset_btn.tooltip_text = "Ansicht zurücksetzen"
 	reset_btn.pressed.connect(func():
 		_tree_zoom = 1.0; _center_tree.call_deferred(); _refresh()
 	)
 	hdr.add_child(reset_btn)
-	var cb := Button.new(); cb.text = "X"; cb.custom_minimum_size = Vector2(28, 0)
+	var cb := UITheme.btn("X", "IconButton", Vector2(36, 36))
 	cb.pressed.connect(hide)
 	hdr.add_child(cb)
 
@@ -140,9 +135,9 @@ func _refresh() -> void:
 	# hier nur noch eine kurze Fortschritts-/Freischalt-Zeile) ────────────
 	outer.add_child(_build_epoch_summary_row())
 	var ctrl_hint := Label.new()
-	ctrl_hint.text = "🖱️ Ziehen zum Verschieben · Mausrad zum Zoomen · 🎯 setzt die Ansicht zurück"
-	ctrl_hint.add_theme_font_size_override("font_size", 9)
-	ctrl_hint.add_theme_color_override("font_color", Color(0.5, 0.5, 0.5))
+	ctrl_hint.text = "Ziehen zum Verschieben · Mausrad zum Zoomen · 🎯 setzt die Ansicht zurück"
+	ctrl_hint.add_theme_font_size_override("font_size", 12)
+	ctrl_hint.add_theme_color_override("font_color", UITheme.C_TEXT_DIM)
 	outer.add_child(ctrl_hint)
 	outer.add_child(HSeparator.new())
 
@@ -241,8 +236,8 @@ func _refresh() -> void:
 	else:
 		var hint := Label.new()
 		hint.text = "Klicke auf einen Knoten im Baum für Details."
-		hint.add_theme_font_size_override("font_size", 11)
-		hint.add_theme_color_override("font_color", Color(0.55, 0.55, 0.55))
+		hint.add_theme_font_size_override("font_size", 12)
+		hint.add_theme_color_override("font_color", UITheme.C_TEXT_MUTED)
 		outer.add_child(hint)
 
 ## Feature (v11.13, robuster gemacht in v11.14): globaler Fallback für
@@ -288,7 +283,7 @@ func _build_section_label(sdata: Dictionary, dir: Vector2) -> Control:
 	var lbl := Label.new()
 	lbl.text = "%s %s" % [str(sdata.get("icon", "")), str(sdata.get("name", "")).to_upper()]
 	lbl.add_theme_font_size_override("font_size", 12)
-	lbl.add_theme_color_override("font_color", Color(0.8, 0.8, 0.85))
+	lbl.add_theme_color_override("font_color", UITheme.C_TEXT_MUTED)
 	# Label knapp ausserhalb des äussersten Knotens dieser Speiche platzieren.
 	var label_radius: float = RADIUS_ORIGIN + 4.0 * RADIUS_PER_EPOCH + 26.0
 	var pos: Vector2 = RING_CENTER + dir * label_radius
@@ -353,7 +348,7 @@ func _build_node_cell(tid: String, pos: Vector2) -> Control:
 	if is_unlocked or (not can_unlock and not epoch_ok) or (not can_unlock and not req_ok):
 		var badge := Label.new()
 		badge.text = "✅" if is_unlocked else "🔒"
-		badge.add_theme_font_size_override("font_size", 11)
+		badge.add_theme_font_size_override("font_size", 12)
 		badge.position = Vector2(CELL_SIZE - 15, -4)
 		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		btn.add_child(badge)
@@ -372,13 +367,13 @@ func _build_node_cell(tid: String, pos: Vector2) -> Control:
 			# aktualisiert (musste man extra runterschauen) - jetzt gibt es
 			# zusätzlich sofort eine klare Info-Meldung mit dem konkreten Grund.
 			if node_epoch > TechTreeSys.get_epoch():
-				GameState.notify("🔒 '%s' braucht erst Epoche %d." % [str(nd.get("name", tid)), node_epoch], Color(0.75, 0.35, 0.3))
+				GameState.notify("🔒 '%s' braucht erst Epoche %d." % [str(nd.get("name", tid)), node_epoch], UITheme.C_DANGER)
 			elif req != "" and not TechTreeSys.is_node_unlocked(req):
 				var req_nd: Dictionary = TechTreeSys.NODES.get(req, {})
-				GameState.notify("🔒 '%s' braucht zuerst: %s." % [str(nd.get("name", tid)), str(req_nd.get("name", req))], Color(0.75, 0.35, 0.3))
+				GameState.notify("🔒 '%s' braucht zuerst: %s." % [str(nd.get("name", tid)), str(req_nd.get("name", req))], UITheme.C_DANGER)
 			else:
 				var cost: int = int(nd.get("cost", 0.0))
-				GameState.notify("🔬 Nicht genug Wissenspunkte für '%s' (brauchst %d, hast %d)." % [str(nd.get("name", tid)), cost, int(ResourceSys.science)], Color(0.75, 0.5, 0.2))
+				GameState.notify("🔬 Nicht genug Wissenspunkte für '%s' (brauchst %d, hast %d)." % [str(nd.get("name", tid)), cost, int(ResourceSys.science)], UITheme.C_ACCENT)
 		_refresh()
 	)
 	return btn
@@ -402,25 +397,25 @@ func _build_detail_panel(tid: String) -> Control:
 	var desc_lbl := Label.new()
 	desc_lbl.text = str(nd.get("desc", ""))
 	desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	desc_lbl.add_theme_font_size_override("font_size", 11)
-	desc_lbl.add_theme_color_override("font_color", Color(0.75, 0.75, 0.75))
+	desc_lbl.add_theme_font_size_override("font_size", 12)
+	desc_lbl.add_theme_color_override("font_color", UITheme.C_TEXT_MUTED)
 	vb.add_child(desc_lbl)
 
 	if is_unlocked:
 		var ok_lbl := Label.new(); ok_lbl.text = "✅ Bereits erforscht."
-		ok_lbl.add_theme_font_size_override("font_size", 10)
+		ok_lbl.add_theme_font_size_override("font_size", 12)
 		ok_lbl.add_theme_color_override("font_color", COL_UNLOCKED_BORDER)
 		vb.add_child(ok_lbl)
 	elif not epoch_ok:
 		var lock_lbl := Label.new(); lock_lbl.text = "🔒 Benötigt Epoche %d." % node_epoch
-		lock_lbl.add_theme_font_size_override("font_size", 10)
-		lock_lbl.add_theme_color_override("font_color", Color(0.7, 0.35, 0.3))
+		lock_lbl.add_theme_font_size_override("font_size", 12)
+		lock_lbl.add_theme_color_override("font_color", UITheme.C_DANGER)
 		vb.add_child(lock_lbl)
 	elif not req_ok:
 		var req_nd: Dictionary = TechTreeSys.NODES.get(req, {})
 		var lock_lbl2 := Label.new(); lock_lbl2.text = "🔒 Benötigt zuerst: %s" % str(req_nd.get("name", req))
-		lock_lbl2.add_theme_font_size_override("font_size", 10)
-		lock_lbl2.add_theme_color_override("font_color", Color(0.7, 0.35, 0.3))
+		lock_lbl2.add_theme_font_size_override("font_size", 12)
+		lock_lbl2.add_theme_color_override("font_color", UITheme.C_DANGER)
 		vb.add_child(lock_lbl2)
 	else:
 		var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 8)
@@ -437,7 +432,7 @@ func _build_epoch_summary_row() -> Control:
 	var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 14)
 	var cur: int = TechTreeSys.get_epoch()
 
-	for e_num in range(1, 5):
+	for e_num in range(1, TechTreeSys.EPOCHS.size() + 1):
 		var eid: String = "EPOCH_%d" % e_num
 		var ed: Dictionary = TechTreeSys.EPOCHS.get(eid, {})
 		var is_unlocked_epoch: bool = eid in TechTreeSys.unlocked_epochs
@@ -445,9 +440,10 @@ func _build_epoch_summary_row() -> Control:
 		var total: int = TechTreeSys.get_node_ids_for_epoch(e_num).size()
 		var lbl := Label.new()
 		var icon: String = "✅" if is_unlocked_epoch else "🔒"
-		lbl.text = "%s E%d %s (%d/%d)" % [icon, e_num, str(ed.get("name", eid)), done, total]
-		lbl.add_theme_font_size_override("font_size", 11)
-		lbl.add_theme_color_override("font_color", EPOCH_LABEL_COLORS[e_num - 1] if is_unlocked_epoch else Color(0.5, 0.5, 0.5))
+		lbl.text = "%s %d. %s" % [icon, e_num, str(ed.get("name", eid))]
+		if total > 0: lbl.text += "  %d/%d" % [done, total]
+		lbl.add_theme_font_size_override("font_size", 12)
+		lbl.add_theme_color_override("font_color", EPOCH_LABEL_COLORS[e_num - 1] if is_unlocked_epoch else UITheme.C_TEXT_DIM)
 		row.add_child(lbl)
 
 	var next_id: String = TechTreeSys.get_next_epoch_id()
@@ -467,7 +463,7 @@ func _build_epoch_summary_row() -> Control:
 			var cur_done: int = TechTreeSys.get_epoch_unlocked_count(cur)
 			var required: int = TechTreeSys.get_epoch_unlock_requirement(cur)
 			req_lbl.text = "Noch %d Knoten in Epoche %d für Aufstieg" % [maxi(0, required - cur_done), cur]
-			req_lbl.add_theme_font_size_override("font_size", 10)
-			req_lbl.add_theme_color_override("font_color", Color(0.85, 0.5, 0.3))
+			req_lbl.add_theme_font_size_override("font_size", 12)
+			req_lbl.add_theme_color_override("font_color", UITheme.C_ACCENT)
 			row.add_child(req_lbl)
 	return row

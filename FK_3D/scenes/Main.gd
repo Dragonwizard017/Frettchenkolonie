@@ -618,6 +618,8 @@ func _build_hud(root: Control) -> void:
 			["FPModeBtn", "🦫", "Frettchen-Modus (Ich-Perspektive)"]]:
 		var b4 := UITheme.btn(pair4[1], "IconButton", Vector2(34, 34))
 		b4.name = pair4[0]; b4.tooltip_text = pair4[2]
+		if b4.name == "FPModeBtn":
+			b4.text = ""; b4.icon = load("res://assets/icons/ferret_line.svg"); b4.expand_icon = true
 		erow.add_child(b4)
 
 func _build_build_menu(root: Control) -> void:
@@ -653,7 +655,8 @@ func _build_building_info(root: Control) -> void:
 	var bi := UITheme.panel("FloatPanel"); bi.name="BuildingInfo"
 	bi.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	bi.anchor_top=1.0; bi.anchor_bottom=1.0
-	bi.offset_left=224; bi.offset_top=-312; bi.offset_right=528; bi.offset_bottom=-8
+	bi.offset_left=256; bi.offset_top=-9; bi.offset_right=576; bi.offset_bottom=-8
+	bi.grow_vertical = Control.GROW_DIRECTION_BEGIN   # wächst nach oben, nie aus dem Bild
 	bi.visible=false
 	bi.set_script(load("res://ui/BuildingInfo.gd") as GDScript)
 	root.add_child(bi)
@@ -691,7 +694,7 @@ func _build_building_info(root: Control) -> void:
 	fo.add_item("Alles", 0)
 	for i in BuildingData.STORAGE_FILTER_OPTIONS.size():
 		var rname: String = str(BuildingData.STORAGE_FILTER_OPTIONS[i])
-		fo.add_item(str(BuildingData.RESOURCE_ICONS.get(rname,"?"))+" "+rname, i+1)
+		fo.add_item(str(BuildingData.RESOURCE_ICONS.get(rname,"?"))+" "+BuildingData.res_name(rname), i+1)
 	fr.add_child(fo)
 	var pr:=HBoxContainer.new(); pr.name="PriorityRow"; vb.add_child(pr)
 	var pl:=Label.new(); pl.name="PriorityLabel"; pl.text="Priorität: 3"; pr.add_child(pl)
@@ -881,7 +884,7 @@ func _build_placement_hint(root: Control) -> void:
 	h.text="Klicken zum Platzieren  |  ESC = Abbrechen"
 	h.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; h.visible=false
 	h.add_theme_font_size_override("font_size",13)
-	h.add_theme_color_override("font_color",Color(0.96,0.69,0.1))
+	h.theme_type_variation = "OnScene"
 	root.add_child(h)
 
 func _build_pause_menu(root: Control) -> void:
@@ -984,6 +987,11 @@ func _build_pause_menu(root: Control) -> void:
 		if is_instance_valid(ui_opt) and GraphicsSettings.UI_SCALES.has(GraphicsSettings.ui_scale):
 			ui_opt.selected = GraphicsSettings.UI_SCALES.find(GraphicsSettings.ui_scale))
 	game_body.add_child(fs)
+	var ico := CheckButton.new(); ico.name = "IconToggle"; ico.text = "Symbole über Gebäuden immer zeigen"
+	ico.tooltip_text = "Aus: Symbole erscheinen nur beim ausgewählten Gebäude und wenn etwas nicht stimmt."
+	ico.button_pressed = GraphicsSettings.show_icons; ico.focus_mode = Control.FOCUS_NONE
+	ico.toggled.connect(func(on: bool): GraphicsSettings.set_show_icons(on))
+	game_body.add_child(ico)
 	# Sektion 1 "Ton" in die Spalte haengen: Kopf, dann STANDARDMAESSIG offener
 	# Koerper; danach Sektion 2 "Spiel & Grafik" (geschlossen).
 	vb.add_child(sound_body)
