@@ -61,7 +61,7 @@ const COL_EDGE_INACTIVE := Color(0.4, 0.4, 0.44, 0.6)
 # Epoche 1 (innen) → Epoche 4 (aussen), bewusst gedeckte Farben, damit die
 # Knoten-Zellen darauf gut lesbar bleiben.
 const EPOCH_ZONE_COLORS := [
-	Color(0.20, 0.16, 0.10, 0.55), # Epoche 1 - Steinzeit, warmer Braunton
+	Color(0.20, 0.16, 0.10, 0.55), # Epoche 1 - Erde
 	Color(0.25, 0.20, 0.12, 0.60), # Epoche 2 - Lehm
 	Color(0.22, 0.17, 0.13, 0.75), # Epoche 3 - Ziegel
 	Color(0.17, 0.14, 0.11, 0.85), # Epoche 4 - Kohle

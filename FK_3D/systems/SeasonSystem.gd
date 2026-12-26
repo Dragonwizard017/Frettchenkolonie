@@ -2,10 +2,10 @@
 extends Node
 
 const SEASONS: Array = [
-	{"name": "Frühling", "icon": "🌸", "days": 15},
-	{"name": "Sommer",   "icon": "☀️", "days": 15},
-	{"name": "Herbst",   "icon": "🍂", "days": 15},
-	{"name": "Winter",   "icon": "❄️", "days": 15}
+	{"name": "Frühling", "icon": "🌸", "days": 8},
+	{"name": "Sommer",   "icon": "☀️", "days": 8},
+	{"name": "Herbst",   "icon": "🍂", "days": 8},
+	{"name": "Winter",   "icon": "❄️", "days": 8}
 ]
 
 ## Jahreszeiten wirken auf den ERTRAG, nicht auf die Uhr. Bis v16.19 bremste ein Faktor die gesamte
@@ -21,7 +21,7 @@ const FIELD_GROWTH: Array = [1.2, 1.3, 0.8, 0.0]
 ## Gebäude mit Dach über dem Beet: unabhängig von der Jahreszeit.
 const WEATHERPROOF: Array = ["GARDEN_ADV"]
 const WINTER: int = 3
-const WINTER_WARNING_DAYS: int = 3
+const WINTER_WARNING_DAYS: int = 2
 
 var current_season: int = 0
 var season_day: int = 0
@@ -60,6 +60,11 @@ const SEASON_HINTS: Array = [
 func yield_for(res: String, building_id: String = "") -> float:
 	if building_id in WEATHERPROOF or not YIELD.has(res): return 1.0
 	return float((YIELD[res] as Array)[current_season])
+
+func year_days() -> int:
+	var n: int = 0
+	for s in SEASONS: n += int((s as Dictionary)["days"])
+	return n
 
 func field_growth() -> float:
 	return float(FIELD_GROWTH[current_season])

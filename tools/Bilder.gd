@@ -39,5 +39,8 @@ func _ready() -> void:
 		GameState.ferret_selected.emit(PopMgr.ferrets[1]); await snap("profil"); (ui.get_node("FerretProfilePanel") as Control).hide()
 	if on.call("minispiel"):
 		ui.get_node("MinigameOverlay").call("start_wood", 10.0); await snap("minispiel"); ui.get_node("MinigameOverlay").call("hide")
-	if has_method("_extra"): await call("_extra", want)
+	if on.call("kapitel"):
+		(ui.get_node("StoryPanel")).call("_open_chapter", 1); await snap("kapitel", 6); (ui.get_node("StoryPanel/ChapterCard") as Control).hide()
+	if on.call("finale"):
+		(ui.get_node("StoryPanel")).call("_open_finale"); await snap("finale", 6)
 	get_tree().quit()

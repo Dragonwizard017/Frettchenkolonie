@@ -69,22 +69,22 @@ const NODES: Dictionary = {
 	},
 	"FORESTRY_7": {
 		"name": "Dampfbetriebene Sägen", "icon": "⚙️", "desc": "Neue Dampfmaschinen im Sägewerk verarbeiten Stämme in einem ganz neuen Tempo.",
-		"section": "FORESTRY", "tier": 7, "epoch": 3, "cost": 80, "requires_node": "FORESTRY_6",
+		"section": "FORESTRY", "tier": 7, "epoch": 3, "cost": 70, "requires_node": "FORESTRY_6",
 		"effects": [{"type":"bstat","building":"SAWMILL","field":"production_speed","mode":"mult","value":0.25}]
 	},
 	"FORESTRY_8": {
 		"name": "Forstamt-Planung", "icon": "📋", "desc": "Ein eigenes Forstamt erkennt kahle Stellen früher und lässt den Wald insgesamt schneller nachwachsen.",
-		"section": "FORESTRY", "tier": 8, "epoch": 3, "cost": 105, "requires_node": "FORESTRY_7",
+		"section": "FORESTRY", "tier": 8, "epoch": 3, "cost": 90, "requires_node": "FORESTRY_7",
 		"effects": [{"type":"global","key":"wood_regen_speed","value":0.15}]
 	},
 	"FORESTRY_9": {
 		"name": "Automatisierte Werkstatt", "icon": "🏭", "desc": "Fließbänder und Maschinenkraft erlauben es, die Werkstatt zu einer modernen Großwerkstatt umzubauen.",
-		"section": "FORESTRY", "tier": 9, "epoch": 4, "cost": 140, "requires_node": "FORESTRY_8",
+		"section": "FORESTRY", "tier": 9, "epoch": 4, "cost": 70, "requires_node": "FORESTRY_8",
 		"effects": [{"type":"rebuild","building":"WORKSHOP"}]
 	},
 	"FORESTRY_10": {
 		"name": "Meister der Forstwirtschaft", "icon": "🌳", "desc": "Nachhaltige Forstwirtschaft im industriellen Maßstab steigert die Leistung aller holzbezogenen Gebäude spürbar.",
-		"section": "FORESTRY", "tier": 10, "epoch": 4, "cost": 185, "requires_node": "FORESTRY_9",
+		"section": "FORESTRY", "tier": 10, "epoch": 4, "cost": 90, "requires_node": "FORESTRY_9",
 		"effects": [{"type":"bstat","building":"LUMBERJACK","field":"production_speed","mode":"mult","value":0.25}, {"type":"bstat","building":"SAWMILL","field":"production_speed","mode":"mult","value":0.25}, {"type":"bstat","building":"FORESTER","field":"planting_radius","mode":"add","value":2}]
 	},
 	"MINING_1": {
@@ -119,22 +119,22 @@ const NODES: Dictionary = {
 	},
 	"MINING_7": {
 		"name": "Tiefenbohrung", "icon": "🕳️", "desc": "Neue Bohrtechnik erschließt reichhaltigere Erzadern in der Eisenmine.",
-		"section": "MINING", "tier": 7, "epoch": 3, "cost": 80, "requires_node": "MINING_6",
+		"section": "MINING", "tier": 7, "epoch": 3, "cost": 70, "requires_node": "MINING_6",
 		"effects": [{"type":"bstat","building":"IRON_MINE","field":"production_speed","mode":"mult","value":0.2}]
 	},
 	"MINING_8": {
 		"name": "Kohleveredelung", "icon": "⚫", "desc": "Bessere Sortierung lässt die Kohlemine mehr brauchbare Kohle pro Schicht liefern.",
-		"section": "MINING", "tier": 8, "epoch": 3, "cost": 105, "requires_node": "MINING_7",
+		"section": "MINING", "tier": 8, "epoch": 3, "cost": 90, "requires_node": "MINING_7",
 		"effects": [{"type":"bstat","building":"COAL_MINE","field":"production_speed","mode":"mult","value":0.2}]
 	},
 	"MINING_9": {
 		"name": "Hochofentechnik", "icon": "🔥", "desc": "Eine gleichmäßigere, hochmoderne Befeürung steigert die Ausbeute der Schmelze deutlich.",
-		"section": "MINING", "tier": 9, "epoch": 4, "cost": 140, "requires_node": "MINING_8",
+		"section": "MINING", "tier": 9, "epoch": 4, "cost": 70, "requires_node": "MINING_8",
 		"effects": [{"type":"bstat","building":"SMELTER","field":"production_speed","mode":"mult","value":0.25}]
 	},
 	"MINING_10": {
 		"name": "Meister des Bergbaus", "icon": "💎", "desc": "Generationen von Bergleuten-Wissen steigert die Leistung aller Bergbau- und Schmelzgebäude spürbar.",
-		"section": "MINING", "tier": 10, "epoch": 4, "cost": 185, "requires_node": "MINING_9",
+		"section": "MINING", "tier": 10, "epoch": 4, "cost": 90, "requires_node": "MINING_9",
 		"effects": [{"type":"bstat","building":"QUARRY","field":"production_speed","mode":"mult","value":0.2}, {"type":"bstat","building":"IRON_MINE","field":"production_speed","mode":"mult","value":0.2}, {"type":"bstat","building":"COAL_MINE","field":"production_speed","mode":"mult","value":0.2}, {"type":"bstat","building":"SMELTER","field":"production_speed","mode":"mult","value":0.2}]
 	},
 	"WATER_1": {
@@ -169,22 +169,22 @@ const NODES: Dictionary = {
 	},
 	"WATER_7": {
 		"name": "Aquädukt-Technik", "icon": "🌉", "desc": "Verbesserte Rinnen-Neigung lässt das Aquädukt spürbar mehr Wasser heranführen.",
-		"section": "WATER", "tier": 7, "epoch": 3, "cost": 80, "requires_node": "WATER_6",
+		"section": "WATER", "tier": 7, "epoch": 3, "cost": 70, "requires_node": "WATER_6",
 		"effects": [{"type":"bstat","building":"AQUEDUCT","field":"production_speed","mode":"mult","value":0.2}]
 	},
 	"WATER_8": {
 		"name": "Bewässerungstechnik", "icon": "🚿", "desc": "Feinere Kanalführung steigert die Fördermenge des Bewässerungskanals.",
-		"section": "WATER", "tier": 8, "epoch": 3, "cost": 105, "requires_node": "WATER_7",
+		"section": "WATER", "tier": 8, "epoch": 3, "cost": 90, "requires_node": "WATER_7",
 		"effects": [{"type":"bstat","building":"IRRIGATION","field":"production_speed","mode":"mult","value":0.2}]
 	},
 	"WATER_9": {
 		"name": "Schleusentechnik", "icon": "🚪", "desc": "Steuerbare Schleusentore erlauben es, den Damm zu einer modernen Schleuse mit deutlich mehr Rückhalt umzubauen.",
-		"section": "WATER", "tier": 9, "epoch": 4, "cost": 140, "requires_node": "WATER_8",
+		"section": "WATER", "tier": 9, "epoch": 4, "cost": 70, "requires_node": "WATER_8",
 		"effects": [{"type":"rebuild","building":"DAM"}]
 	},
 	"WATER_10": {
 		"name": "Meister der Wasserwirtschaft", "icon": "🌊", "desc": "Jahrelange Erfahrung im Umgang mit Flüssen und Seen verbessert alle wasserbezogenen Gebäude und senkt die Verdunstung zusätzlich.",
-		"section": "WATER", "tier": 10, "epoch": 4, "cost": 185, "requires_node": "WATER_9",
+		"section": "WATER", "tier": 10, "epoch": 4, "cost": 90, "requires_node": "WATER_9",
 		"effects": [{"type":"bstat","building":"WELL","field":"production_speed","mode":"mult","value":0.2}, {"type":"bstat","building":"WATER_PUMP","field":"production_speed","mode":"mult","value":0.2}, {"type":"bstat","building":"AQUEDUCT","field":"production_speed","mode":"mult","value":0.2}, {"type":"global","key":"drought_evaporation_reduction","value":0.2}]
 	},
 	"FARMING_1": {
@@ -209,32 +209,32 @@ const NODES: Dictionary = {
 	},
 	"FARMING_5": {
 		"name": "Fruchtbarer Boden", "icon": "🟫", "desc": "Kompost und Fruchtwechsel lassen die Bauernhof-Arbeiter Felder schneller bestellen.",
-		"section": "FARMING", "tier": 5, "epoch": 3, "cost": 45, "requires_node": "FARMING_4",
+		"section": "FARMING", "tier": 5, "epoch": 3, "cost": 40, "requires_node": "FARMING_4",
 		"effects": [{"type":"bstat","building":"FARMHOUSE","field":"production_speed","mode":"mult","value":0.2}]
 	},
 	"FARMING_6": {
 		"name": "Kochkunst", "icon": "🍲", "desc": "Neue Rezepte und Küchengriffe beschleunigen die Zubereitung im Kochhaus.",
-		"section": "FARMING", "tier": 6, "epoch": 3, "cost": 60, "requires_node": "FARMING_5",
+		"section": "FARMING", "tier": 6, "epoch": 3, "cost": 50, "requires_node": "FARMING_5",
 		"effects": [{"type":"bstat","building":"COOKHOUSE","field":"production_speed","mode":"mult","value":0.2}]
 	},
 	"FARMING_7": {
 		"name": "Vorratshaltung", "icon": "🥫", "desc": "Zusätzliche Regale erhöhen die Kapazität des Lebensmittellagers deutlich.",
-		"section": "FARMING", "tier": 7, "epoch": 3, "cost": 80, "requires_node": "FARMING_6",
+		"section": "FARMING", "tier": 7, "epoch": 3, "cost": 70, "requires_node": "FARMING_6",
 		"effects": [{"type":"bstat","building":"FOOD_STORE","field":"storage_capacity","mode":"add","value":150}]
 	},
 	"FARMING_8": {
 		"name": "Erweiterte Felder", "icon": "🚜", "desc": "Zusätzlich gerodete Ackerflächen und eingespielte Handgriffe beschleunigen den Bauernhof weiter.",
-		"section": "FARMING", "tier": 8, "epoch": 4, "cost": 105, "requires_node": "FARMING_7",
+		"section": "FARMING", "tier": 8, "epoch": 4, "cost": 50, "requires_node": "FARMING_7",
 		"effects": [{"type":"bstat","building":"FARMHOUSE","field":"production_speed","mode":"mult","value":0.2}]
 	},
 	"FARMING_9": {
 		"name": "Gewächshaustechnik", "icon": "🍅", "desc": "Ein verglastes Dach erlaubt es, den Garten zu einem modernen, wetterunabhängigen Gewächshaus umzubauen.",
-		"section": "FARMING", "tier": 9, "epoch": 4, "cost": 140, "requires_node": "FARMING_8",
+		"section": "FARMING", "tier": 9, "epoch": 4, "cost": 70, "requires_node": "FARMING_8",
 		"effects": [{"type":"rebuild","building":"GARDEN"}]
 	},
 	"FARMING_10": {
 		"name": "Meister der Landwirtschaft", "icon": "🌾", "desc": "Generationen von Erfahrung in Anbau und Zubereitung steigern alle Nahrungsgebäude und senken den Grundhunger der Kolonie.",
-		"section": "FARMING", "tier": 10, "epoch": 4, "cost": 185, "requires_node": "FARMING_9",
+		"section": "FARMING", "tier": 10, "epoch": 4, "cost": 90, "requires_node": "FARMING_9",
 		"effects": [{"type":"bstat","building":"BERRY_GATHERER","field":"production_speed","mode":"mult","value":0.25}, {"type":"bstat","building":"GARDEN","field":"production_speed","mode":"mult","value":0.25}, {"type":"bstat","building":"FARMHOUSE","field":"production_speed","mode":"mult","value":0.25}, {"type":"global","key":"hunger_decay_reduction","value":0.1}]
 	},
 	"BREEDING_1": {
@@ -259,32 +259,32 @@ const NODES: Dictionary = {
 	},
 	"BREEDING_5": {
 		"name": "Ammenpflege", "icon": "🍼", "desc": "Erfahrene Ammen kümmern sich besonders sorgfältig um neugeborene Frettchen.",
-		"section": "BREEDING", "tier": 5, "epoch": 3, "cost": 45, "requires_node": "BREEDING_4",
+		"section": "BREEDING", "tier": 5, "epoch": 3, "cost": 40, "requires_node": "BREEDING_4",
 		"effects": [{"type":"global","key":"newborn_health_bonus","value":20.0}]
 	},
 	"BREEDING_6": {
 		"name": "Größere Betten", "icon": "🛏️", "desc": "Zusätzliche Stockbetten erlauben es, ein Wohnhaus zu einem geräumigeren Großen Wohnhaus umzubauen.",
-		"section": "BREEDING", "tier": 6, "epoch": 3, "cost": 60, "requires_node": "BREEDING_5",
+		"section": "BREEDING", "tier": 6, "epoch": 3, "cost": 50, "requires_node": "BREEDING_5",
 		"effects": [{"type":"rebuild","building":"HOUSE"}]
 	},
 	"BREEDING_7": {
 		"name": "Ausdauertraining", "icon": "💪", "desc": "Regelmäßiges Training lässt Hunger, Durst und Laune der Frettchen langsamer absinken.",
-		"section": "BREEDING", "tier": 7, "epoch": 3, "cost": 80, "requires_node": "BREEDING_6",
+		"section": "BREEDING", "tier": 7, "epoch": 3, "cost": 70, "requires_node": "BREEDING_6",
 		"effects": [{"type":"global","key":"needs_decay_reduction","value":0.1}]
 	},
 	"BREEDING_8": {
 		"name": "Schichtplan-Optimierung", "icon": "🗓️", "desc": "Modern organisierte Schichten lassen Frettchen abends länger wach bleiben, bevor die Nachtruhe einsetzt.",
-		"section": "BREEDING", "tier": 8, "epoch": 4, "cost": 105, "requires_node": "BREEDING_7",
+		"section": "BREEDING", "tier": 8, "epoch": 4, "cost": 50, "requires_node": "BREEDING_7",
 		"effects": [{"type":"global","key":"day_length_extend","value":0.06}]
 	},
 	"BREEDING_9": {
 		"name": "Kinderstube", "icon": "🧸", "desc": "Eine eigene Kinderstube kümmert sich um den Nachwuchs und hebt die Stimmung in der ganzen Kolonie.",
-		"section": "BREEDING", "tier": 9, "epoch": 4, "cost": 140, "requires_node": "BREEDING_8",
+		"section": "BREEDING", "tier": 9, "epoch": 4, "cost": 70, "requires_node": "BREEDING_8",
 		"effects": [{"type":"unlock","building":"NURSERY"}]
 	},
 	"BREEDING_10": {
 		"name": "Meister der Zucht", "icon": "🐾", "desc": "Generationenlange Erfahrung in der Aufzucht steigert die Wachstumsrate der Kolonie deutlich und senkt die Sterblichkeit.",
-		"section": "BREEDING", "tier": 10, "epoch": 4, "cost": 185, "requires_node": "BREEDING_9",
+		"section": "BREEDING", "tier": 10, "epoch": 4, "cost": 90, "requires_node": "BREEDING_9",
 		"effects": [{"type":"global","key":"growth_rate_bonus","value":0.3}, {"type":"global","key":"mortality_reduction","value":0.2}]
 	},
 	"LOGISTICS_1": {
@@ -309,32 +309,32 @@ const NODES: Dictionary = {
 	},
 	"LOGISTICS_5": {
 		"name": "Vorfertigung", "icon": "🧩", "desc": "Vorgefertigte Bauteile verkürzen die benötigte Bauzeit weiter.",
-		"section": "LOGISTICS", "tier": 5, "epoch": 3, "cost": 45, "requires_node": "LOGISTICS_4",
+		"section": "LOGISTICS", "tier": 5, "epoch": 3, "cost": 40, "requires_node": "LOGISTICS_4",
 		"effects": [{"type":"global","key":"construction_speed_bonus","value":0.15}]
 	},
 	"LOGISTICS_6": {
 		"name": "Kranbau", "icon": "🏗️", "desc": "Ein einfacher Baukran erlaubt es, den Bauhof zu einem Großbauhof umzubauen.",
-		"section": "LOGISTICS", "tier": 6, "epoch": 3, "cost": 60, "requires_node": "LOGISTICS_5",
+		"section": "LOGISTICS", "tier": 6, "epoch": 3, "cost": 50, "requires_node": "LOGISTICS_5",
 		"effects": [{"type":"rebuild","building":"CONSTRUCTION_YARD_1"}]
 	},
 	"LOGISTICS_7": {
 		"name": "Lagerhaus-Erweiterung", "icon": "🗄️", "desc": "Ein zusätzliches Stockwerk erlaubt es, ein Lager zu einem Großlagerhaus umzubauen.",
-		"section": "LOGISTICS", "tier": 7, "epoch": 3, "cost": 80, "requires_node": "LOGISTICS_6",
+		"section": "LOGISTICS", "tier": 7, "epoch": 3, "cost": 70, "requires_node": "LOGISTICS_6",
 		"effects": [{"type":"rebuild","building":"STORAGE"}]
 	},
 	"LOGISTICS_8": {
 		"name": "Schnelle Füße", "icon": "👟", "desc": "Leichteres, modernes Schuhwerk lässt alle Frettchen spürbar schneller laufen.",
-		"section": "LOGISTICS", "tier": 8, "epoch": 4, "cost": 105, "requires_node": "LOGISTICS_7",
+		"section": "LOGISTICS", "tier": 8, "epoch": 4, "cost": 50, "requires_node": "LOGISTICS_7",
 		"effects": [{"type":"global","key":"move_speed_bonus","value":0.1}]
 	},
 	"LOGISTICS_9": {
 		"name": "Optimierte Routen", "icon": "🗺️", "desc": "Eingespielte Laufwege erlauben es Lagerarbeitern, in einem größeren Umkreis nach Aufgaben zu suchen.",
-		"section": "LOGISTICS", "tier": 9, "epoch": 4, "cost": 140, "requires_node": "LOGISTICS_8",
+		"section": "LOGISTICS", "tier": 9, "epoch": 4, "cost": 70, "requires_node": "LOGISTICS_8",
 		"effects": [{"type":"global","key":"warehouse_search_range_bonus","value":25.0}]
 	},
 	"LOGISTICS_10": {
 		"name": "Meister der Logistik", "icon": "🚚", "desc": "Perfekt eingespielte, moderne Abläufe beschleunigen jede Baustelle zusätzlich und lassen Frettchen mehr tragen.",
-		"section": "LOGISTICS", "tier": 10, "epoch": 4, "cost": 185, "requires_node": "LOGISTICS_9",
+		"section": "LOGISTICS", "tier": 10, "epoch": 4, "cost": 90, "requires_node": "LOGISTICS_9",
 		"effects": [{"type":"global","key":"construction_speed_bonus","value":0.25}, {"type":"global","key":"carry_capacity_bonus","value":10.0}]
 	},
 	# ── Feature (v14.2, Nutzerwunsch "mehr Inhalt"): 6 neue Kür-Knoten
@@ -346,32 +346,32 @@ const NODES: Dictionary = {
 	# also +90% - ein spürbares Spätspiel-Ziel für Vielspieler.
 	"FORESTRY_11": {
 		"name": "Erfahrene Fäller-Hände", "icon": "🪚", "desc": "Jahrzehntelange Übung beim Holzfällen zahlt sich auch beim Sammeln per Hand aus - mehr Ertrag aus jedem Minispiel.",
-		"section": "FORESTRY", "tier": 11, "epoch": 4, "cost": 210, "requires_node": "FORESTRY_10",
+		"section": "FORESTRY", "tier": 11, "epoch": 4, "cost": 105, "requires_node": "FORESTRY_10",
 		"effects": [{"type":"global","key":"minigame_reward_mult","value":0.15}]
 	},
 	"MINING_11": {
 		"name": "Geschickte Bergleute", "icon": "🥽", "desc": "Erfahrene Bergleute holen aus jedem Handgriff im Steinbruch spürbar mehr heraus - mehr Ertrag aus jedem Minispiel.",
-		"section": "MINING", "tier": 11, "epoch": 4, "cost": 210, "requires_node": "MINING_10",
+		"section": "MINING", "tier": 11, "epoch": 4, "cost": 105, "requires_node": "MINING_10",
 		"effects": [{"type":"global","key":"minigame_reward_mult","value":0.15}]
 	},
 	"WATER_11": {
 		"name": "Wasserweisheit", "icon": "🌊", "desc": "Generationen von Brunnenmeistern wissen, wie man aus jedem Eimer das Beste holt - mehr Ertrag aus jedem Minispiel.",
-		"section": "WATER", "tier": 11, "epoch": 4, "cost": 210, "requires_node": "WATER_10",
+		"section": "WATER", "tier": 11, "epoch": 4, "cost": 105, "requires_node": "WATER_10",
 		"effects": [{"type":"global","key":"minigame_reward_mult","value":0.15}]
 	},
 	"FARMING_11": {
 		"name": "Erntemeister", "icon": "🧺", "desc": "Wer weiß, wo die reifsten Früchte hängen, verliert beim Sammeln nichts - mehr Ertrag aus jedem Minispiel.",
-		"section": "FARMING", "tier": 11, "epoch": 4, "cost": 210, "requires_node": "FARMING_10",
+		"section": "FARMING", "tier": 11, "epoch": 4, "cost": 105, "requires_node": "FARMING_10",
 		"effects": [{"type":"global","key":"minigame_reward_mult","value":0.15}]
 	},
 	"BREEDING_11": {
 		"name": "Geübte Hände", "icon": "🎓", "desc": "Eine gute Ausbildung von klein auf zahlt sich bei jeder Handarbeit aus - mehr Ertrag aus jedem Minispiel.",
-		"section": "BREEDING", "tier": 11, "epoch": 4, "cost": 210, "requires_node": "BREEDING_10",
+		"section": "BREEDING", "tier": 11, "epoch": 4, "cost": 105, "requires_node": "BREEDING_10",
 		"effects": [{"type":"global","key":"minigame_reward_mult","value":0.15}]
 	},
 	"LOGISTICS_11": {
 		"name": "Effiziente Handgriffe", "icon": "🧰", "desc": "Optimierte Arbeitsabläufe helfen nicht nur beim Transport, sondern bei jeder Handarbeit - mehr Ertrag aus jedem Minispiel.",
-		"section": "LOGISTICS", "tier": 11, "epoch": 4, "cost": 210, "requires_node": "LOGISTICS_10",
+		"section": "LOGISTICS", "tier": 11, "epoch": 4, "cost": 105, "requires_node": "LOGISTICS_10",
 		"effects": [{"type":"global","key":"minigame_reward_mult","value":0.15}]
 	},
 }
@@ -382,30 +382,29 @@ const NODES: Dictionary = {
 ## müssen bereits erforscht sein, bevor die nächste Epoche überhaupt käuflich wird.
 const EPOCHS: Dictionary = {
 	"EPOCH_1": {
-		"name": "Steinzeit", "epoch": 1, "cost": 0, "requires": [],
+		"name": "Siedlerzeit", "epoch": 1, "cost": 0, "requires": [],
 		"unlocks": ["CONSTRUCTION_YARD_1","LUMBERJACK","QUARRY","BERRY_GATHERER",
 			"WELL","DAM","STORAGE","HOUSE","GATHERING_PLACE","FORESTER","GRAVEYARD",
 			"DECO_FLOWERS","DECO_MUSHROOM","DECO_STONES","DECO_BUSH",
 			"SAWMILL","WORKSHOP","RESEARCH_HUT"]
 	},
 	"EPOCH_2": {
-		"name": "Mittelalter", "epoch": 2, "cost": 150, "requires": ["EPOCH_1"],
+		"name": "Dorfzeit", "epoch": 2, "cost": 150, "requires": ["EPOCH_1"],
 		"unlocks": ["CONSTRUCTION_YARD_2", "WATER_TOWER", "TAVERN", "GARDEN", "LARGE_STORAGE", "FARMHOUSE", "WATER_PUMP", "RESERVOIR", "FOOD_STORE", "WATERWHEEL", "BATHHOUSE", "EXPEDITION_CAMP", "COOKHOUSE", "DYNAMITE_WORKSHOP", "HUNTER_HUT", "DECO_LANTERN", "DISTRICT_GATE", "TOWN_HALL"]
 	},
 	"EPOCH_3": {
-		"name": "Industrialisierung", "epoch": 3, "cost": 400, "requires": ["EPOCH_2"],
+		"name": "Eisenzeit", "epoch": 3, "cost": 350, "requires": ["EPOCH_2"],
 		"unlocks": ["ENGINEERS_GUILD", "IRON_MINE", "COAL_MINE", "SMELTER", "AQUEDUCT", "THEATER", "WAREHOUSE", "IRRIGATION"]
 	},
+	# v16.22: Schiene und Erkundung kamen früher NACH der "Moderne" als fünfte Epoche. Jetzt bilden sie
+	# zusammen mit Stahl und Maschinen Epoche 4; Epoche 5 ist der Abschluss (siehe GoalSystem.gd).
 	"EPOCH_4": {
-		"name": "Moderne", "epoch": 4, "cost": 900, "requires": ["EPOCH_3"],
-		"unlocks": ["CONSTRUCTION_OFFICE", "MACHINE_FACTORY", "BLAST_FURNACE", "STATUE"]
+		"name": "Eisenbahnzeit", "epoch": 4, "cost": 600, "requires": ["EPOCH_3"],
+		"unlocks": ["BLAST_FURNACE", "MACHINE_FACTORY", "STATION", "DEPOT", "OBSERVATORY"]
 	},
-	# Feature (v16.6, Logistik-Update Phase 4): "Eisenbahnzeit" - das Spätspiel: Schiene (Bahnhof, Depot, Gleise)
-	# und Erkundung (Erkundungsstation löst auf Entdeckerkarten den Nebel auf). Bahnhof/Depot waren in v16.2-16.5
-	# noch in Epoche 4; bestehende Bauten bleiben natürlich stehen.
 	"EPOCH_5": {
-		"name": "Eisenbahnzeit", "epoch": 5, "cost": 1500, "requires": ["EPOCH_4"],
-		"unlocks": ["STATION", "DEPOT", "OBSERVATORY"]
+		"name": "Goldene Zeit", "epoch": 5, "cost": 700, "requires": ["EPOCH_4"],
+		"unlocks": ["CONSTRUCTION_OFFICE", "STATUE"]
 	},
 }
 # ══════════════════════════════════════════════════════════════════════════════

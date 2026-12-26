@@ -82,7 +82,7 @@ const ACHIEVEMENTS: Dictionary = {
 		"icon": "🦴", "category": "SURVIVAL", "condition_type": "stat_threshold", "reward": ""
 	},
 	"EPOCH_4": {
-		"name": "Moderne Zeitalter", "desc": "Epoche 4 (Moderne) erreicht.",
+		"name": "Volldampf", "desc": "Die Eisenbahnzeit (Epoche 4) erreicht.",
 		"icon": "🏭", "category": "SURVIVAL", "condition_type": "tech_progress", "reward": ""
 	},
 	"FIRST_EXPEDITION": {

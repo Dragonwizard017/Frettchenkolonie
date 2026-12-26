@@ -1,21 +1,75 @@
-## GoalSystem.gd (v16.16)
-## Kleine, einblendbare Ziele-Liste fuer den Spieleinstieg (Vorstellung).
-## Bewusst schlank: vier Ziele, die die Grundversorgung erklaeren
-## (Wasser, Essen, Wohnraum, Nachwuchs). Der Zustand wird ueber SaveSystem
-## gespeichert; alte Spielstaende ohne "goals"-Block werden beim Laden aus
-## dem vorhandenen Weltzustand nachgezogen und bleiben sonst unveraendert.
+## GoalSystem.gd (v16.16, Kapitel seit v16.22)
+## Der rote Faden: Freddy gibt je Epoche einen kleinen Satz Aufträge ("Kapitel"). Sind alle erledigt,
+## gibt es eine Belohnung und das nächste Kapitel; nach dem letzten folgt das Finale, danach darf frei
+## weitergespielt werden. Der Zustand wird mitgespeichert; alte Spielstände werden beim Laden aus dem
+## Weltzustand nachgezogen (ohne Meldungen und Belohnungen).
+##
+## Neues Ziel: Eintrag in CHAPTERS + ggf. neue Art in _progress(). "only": "fog" = nur Entdeckerkarte,
+## "classic" = nur Karten ohne Nebel.
 extends Node
 
 signal goal_completed(id: String)
+signal chapter_started(index: int)     # Freddy meldet sich (StoryPanel), Liste neu aufbauen (GoalPanel)
+signal finale_reached
 
-const GOALS: Array = [
-	{"id": "WELL", "icon": "💧", "title": "Brunnen bauen", "hint": "Wasser für alle Frettchen", "type": "building", "target": "WELL"},
-	{"id": "BERRY_GATHERER", "icon": "🍓", "title": "Beerensammler bauen", "hint": "Essen sichern", "type": "building", "target": "BERRY_GATHERER"},
-	{"id": "HOUSE", "icon": "🏠", "title": "Erstes Wohnhaus", "hint": "Schlafplätze schaffen", "type": "building", "target": "HOUSE"},
-	{"id": "POP_10", "icon": "👥", "title": "10 Frettchen", "hint": "Die Kolonie wächst", "type": "population", "target": 10},
+const CHAPTERS: Array = [
+	{"title": "Ein neues Zuhause",
+	 "text": "Hier lassen wir uns nieder! Zuerst brauchen wir Wasser, etwas zu essen und warme Betten.",
+	 "reward": {"WOOD": 40, "STONE": 25}, "science": 40,
+	 "goals": [
+		{"id": "WELL", "icon": "💧", "title": "Brunnen bauen", "hint": "Wasser für alle Frettchen", "type": "building", "target": "WELL"},
+		{"id": "BERRY_GATHERER", "icon": "🫐", "title": "Beerensammler bauen", "hint": "Essen sichern", "type": "building", "target": "BERRY_GATHERER"},
+		{"id": "HOUSE", "icon": "🏠", "title": "Erstes Wohnhaus", "hint": "Ohne Betten kein Nachwuchs", "type": "building", "target": "HOUSE"},
+		{"id": "RESEARCH_HUT", "icon": "🔬", "title": "Forschungsstube bauen", "hint": "Bringt uns in die nächste Epoche", "type": "building", "target": "RESEARCH_HUT"},
+		{"id": "POP_10", "icon": "👥", "title": "10 Frettchen", "hint": "Die Kolonie wächst", "type": "population", "count": 10}]},
+	{"title": "Gut durch den Winter",
+	 "text": "Es läuft! Aber der Winter kommt bestimmt: Dann ruhen die Felder und Beeren werden knapp. Lass uns vorsorgen.",
+	 "reward": {"PLANKS": 40, "TOOLS": 10}, "science": 80,
+	 "goals": [
+		{"id": "EPOCH_2", "icon": "🔬", "title": "Dorfzeit erreichen", "hint": "Forschen, dann oben im Baumenü aufsteigen", "type": "epoch", "count": 2},
+		{"id": "FIELDS", "icon": "🌾", "title": "6 Felder anlegen", "hint": "Braucht einen Bauernhof", "type": "fields", "count": 6},
+		{"id": "COOKHOUSE", "icon": "🍲", "title": "Kochhaus bauen", "hint": "Gekochtes macht länger satt", "type": "building", "target": "COOKHOUSE"},
+		{"id": "FOOD_150", "icon": "📦", "title": "150 Essen im Vorrat", "hint": "Beeren und alle Gerichte zählen", "type": "food", "count": 150},
+		{"id": "WINTER", "icon": "❄️", "title": "Einen Winter überstehen", "hint": "Durchhalten bis zum Frühling", "type": "winters", "count": 1}]},
+	{"title": "Eisen und Glut",
+	 "text": "Der Schnee ist weg und alle sind wohlauf! In den Bergen glitzert Erz. Damit bauen wir bald Großes.",
+	 "reward": {"IRON_BARS": 15, "COAL": 20}, "science": 150,
+	 "goals": [
+		{"id": "EPOCH_3", "icon": "🔬", "title": "Eisenzeit erreichen", "hint": "Weiter forschen und aufsteigen", "type": "epoch", "count": 3},
+		{"id": "SMELTER", "icon": "🔥", "title": "Schmelze bauen", "hint": "Macht aus Eisen und Holz Eisenbarren", "type": "building", "target": "SMELTER"},
+		{"id": "BARS_20", "icon": "⚙️", "title": "20 Eisenbarren im Lager", "hint": "Eisenmine und Schmelze besetzen", "type": "resource", "target": "IRON_BARS", "count": 20},
+		{"id": "POP_20", "icon": "👥", "title": "20 Frettchen", "hint": "Mehr Betten, gute Laune", "type": "population", "count": 20},
+		{"id": "DROUGHT", "icon": "🔥", "title": "Eine Dürre überstehen", "hint": "Wasser speichern: Reservoir oder Damm", "type": "droughts", "count": 1}]},
+	{"title": "Auf Schienen",
+	 "text": "Hörst du das Pfeifen schon? Mit der Bahn verbinden wir, was weit auseinander liegt.",
+	 "reward": {"STEEL": 15, "MACHINES": 5}, "science": 250,
+	 "goals": [
+		{"id": "EPOCH_4", "icon": "🔬", "title": "Eisenbahnzeit erreichen", "hint": "Weiter forschen und aufsteigen", "type": "epoch", "count": 4},
+		{"id": "OBSERVATORY", "icon": "🔭", "title": "Erkundungsstation bauen", "hint": "Lichtet den Nebel", "type": "building", "target": "OBSERVATORY", "only": "fog"},
+		{"id": "FOUND_1", "icon": "🏘️", "title": "Ein Nachbardorf finden", "hint": "Irgendwo im Nebel wohnt jemand", "type": "neighbors", "count": 1, "only": "fog"},
+		{"id": "COLONY_2", "icon": "🏛️", "title": "Zweite Kolonie gründen", "hint": "Rathaus, mind. 20 Kacheln entfernt", "type": "colonies", "count": 2, "only": "classic"},
+		{"id": "DEPOT", "icon": "🚂", "title": "Depot bauen", "hint": "Hier kaufst du Züge", "type": "building", "target": "DEPOT"},
+		{"id": "FREIGHT", "icon": "🚉", "title": "50 Waren per Zug liefern", "hint": "Zwei Bahnhöfe, Gleise, eine Linie", "type": "freight", "count": 50}]},
+	{"title": "Das große Frettchenfest",
+	 "text": "Weißt du noch, wie wir mit fünf Frettchen angefangen haben? Jetzt feiern wir das größte Fest aller Zeiten!",
+	 "reward": {}, "science": 0,
+	 "goals": [
+		{"id": "EPOCH_5", "icon": "🔬", "title": "Goldene Zeit erreichen", "hint": "Der letzte Aufstieg", "type": "epoch", "count": 5},
+		{"id": "FRIENDS_2", "icon": "🤝", "title": "Zwei befreundete Dörfer", "hint": "Ruf 50 durch Lieferungen und Aufträge", "type": "friends", "count": 2, "only": "fog"},
+		{"id": "FREIGHT_300", "icon": "🚂", "title": "300 Waren per Zug liefern", "hint": "Mehr Züge, mehr Linien", "type": "freight", "count": 300, "only": "classic"},
+		{"id": "POP_35", "icon": "👥", "title": "35 Frettchen", "hint": "Alle Kolonien zählen zusammen", "type": "population_all", "count": 35},
+		{"id": "HAPPY_70", "icon": "🎉", "title": "Laune über 70 %", "hint": "Taverne, Badehaus, Theater", "type": "happiness", "count": 70},
+		{"id": "STATUE", "icon": "🗿", "title": "Statue errichten", "hint": "Ein Denkmal für alle Frettchen", "type": "building", "target": "STATUE"}]},
 ]
+const FOODS: Array = ["BERRIES", "FOOD", "BREAD", "COOKED_MEAT", "STEW"]
 
 var completed: Dictionary = {}
+var chapter: int = 0
+var finished: bool = false           # Finale gesehen -> freies Spiel
+var winters_survived: int = 0
+var droughts_survived: int = 0
+var _season_seen: int = 0
+var _catch_up_pending: bool = false
 var _timer: Timer = null
 
 func _ready() -> void:
@@ -27,77 +81,175 @@ func _ready() -> void:
 	add_child(_timer)
 	_timer.timeout.connect(_check_all)
 	GameState.state_changed.connect(_on_state_changed)
-	GameState.building_placed.connect(func(_b): _check_all())
-	GameState.ferret_born.connect(func(_f): _check_all())
-	GameState.day_changed.connect(func(_d): _check_all())
+	GameState.season_changed.connect(_on_season_changed)
+	GameState.drought_ended.connect(func(): droughts_survived += 1; _check_all())
 	if GameState.current_state == GameState.State.PLAYING:
 		_timer.start()
 
 func init() -> void:
 	completed = {}
-	for g in GOALS:
-		completed[str((g as Dictionary)["id"])] = false
+	chapter = 0
+	finished = false
+	_catch_up_pending = false
+	winters_survived = 0
+	droughts_survived = 0
+	_season_seen = 0
 
 func _on_state_changed(state: GameState.State) -> void:
 	if state == GameState.State.PLAYING:
 		if _timer != null: _timer.start()
 		_check_all()
-	else:
-		if _timer != null: _timer.stop()
+	elif _timer != null: _timer.stop()
+
+func _on_season_changed(_name: String) -> void:
+	# Winter -> Frühling heißt: überstanden.
+	if _season_seen == SeasonSys.WINTER and SeasonSys.current_season == 0 and not PopMgr.ferrets.is_empty():
+		winters_survived += 1
+	_season_seen = SeasonSys.current_season
+	_check_all()
+
+## Ziele des laufenden Kapitels (passend zur Kartenart).
+func current_goals() -> Array:
+	return goals_of(chapter)
+
+func goals_of(index: int) -> Array:
+	var out: Array = []
+	if index < 0 or index >= CHAPTERS.size(): return out
+	for g in ((CHAPTERS[index] as Dictionary)["goals"] as Array):
+		var only: String = str((g as Dictionary).get("only", ""))
+		if only == "fog" and not ExploreSys.enabled: continue
+		if only == "classic" and ExploreSys.enabled: continue
+		out.append(g)
+	return out
+
+func chapter_title() -> String:
+	return str((CHAPTERS[clampi(chapter, 0, CHAPTERS.size() - 1)] as Dictionary)["title"])
 
 func is_complete(id: String) -> bool:
 	return bool(completed.get(id, false))
 
 func get_completed_count() -> int:
 	var n: int = 0
-	for g in GOALS:
+	for g in current_goals():
 		if is_complete(str((g as Dictionary)["id"])): n += 1
 	return n
 
 func get_total_count() -> int:
-	return GOALS.size()
+	return current_goals().size()
 
-## Prueft alle noch offenen Ziele. "silent" unterdrueckt Meldungen (z. B. beim Laden).
+## "3/10" für zählbare Ziele, "" für Ja/Nein-Ziele.
+func progress_text(g: Dictionary) -> String:
+	var need: int = int(g.get("count", 1))
+	if str(g.get("type", "")) == "epoch":
+		var cur: int = TechTreeSys.get_epoch()
+		if cur >= need: return ""
+		return "Forschung %d/%d" % [mini(TechTreeSys.get_epoch_unlocked_count(cur), TechTreeSys.get_epoch_unlock_requirement(cur)), TechTreeSys.get_epoch_unlock_requirement(cur)]
+	if need <= 1: return ""
+	return "%d/%d" % [mini(int(_progress(g)), need), need]
+
+## Prüft das laufende Kapitel. "silent" unterdrückt Meldungen und Belohnungen (Laden, Testwelt).
 func _check_all(silent: bool = false) -> void:
-	if not is_inside_tree(): return
-	if GameState.current_state != GameState.State.PLAYING and GameState.current_state != GameState.State.PAUSED:
-		return
-	for g in GOALS:
-		var gd: Dictionary = g as Dictionary
-		var id: String = str(gd.get("id", ""))
-		if id.is_empty() or is_complete(id): continue
-		if _is_met(gd):
+	if not is_inside_tree() or finished: return
+	if not silent and GameState.current_state != GameState.State.PLAYING: return
+	if _catch_up_pending: _catch_up_pending = false; silent = true
+	while chapter < CHAPTERS.size():
+		var all_done: bool = true
+		for g in current_goals():
+			var gd: Dictionary = g as Dictionary
+			var id: String = str(gd["id"])
+			if is_complete(id): continue
+			if _progress(gd) < float(gd.get("count", 1)):
+				all_done = false
+				continue
 			completed[id] = true
-			if not silent:
-				GameState.notify("Ziel erreicht: " + str(gd.get("title", id)) + " ✅",
-					Color(0.18, 0.48, 0.22, 0.95))
+			if not silent: GameState.notify("✅ " + str(gd.get("title", id)), Color(0.35, 0.65, 0.35))
 			goal_completed.emit(id)
+		if not all_done: return
+		if chapter == CHAPTERS.size() - 1:
+			if silent: return      # das Finale soll man erleben, nicht verpassen
+			finished = true
+			finale_reached.emit()
+			return
+		if not silent: _give_reward(CHAPTERS[chapter] as Dictionary)
+		chapter += 1
+		if not silent: chapter_started.emit(chapter)
 
-func _is_met(g: Dictionary) -> bool:
-	var kind: String = str(g.get("type", ""))
-	if kind == "building":
-		var want: String = str(g.get("target", ""))
-		for b in BuildingSys.buildings:
-			if b != null and str(b.id) == want:
-				return true
-		return false
-	if kind == "population":
-		return PopMgr.get_count(ColonySys.active_id) >= int(g.get("target", 0))
-	return false
+func _give_reward(ch: Dictionary) -> void:
+	var parts: PackedStringArray = []
+	var prev: int = ResourceSys.current_colony
+	ResourceSys.use_colony(ColonySys.active_id)
+	for res in (ch["reward"] as Dictionary):
+		ResourceSys.force_add(str(res), float((ch["reward"] as Dictionary)[res]))
+		parts.append("%d %s" % [int((ch["reward"] as Dictionary)[res]), BuildingData.res_name(str(res))])
+	ResourceSys.use_colony(prev)
+	var sc: int = int(ch.get("science", 0))
+	if sc > 0:
+		ResourceSys.add_science(float(sc)); parts.append("%d Wissenspunkte" % sc)
+	GameState.notify("🎁 „%s“ geschafft! Belohnung: %s" % [str(ch["title"]), ", ".join(parts)], Color(0.9, 0.66, 0.25))
+
+func _progress(g: Dictionary) -> float:
+	match str(g.get("type", "")):
+		"building":
+			var want: String = str(g.get("target", ""))
+			for b in BuildingSys.buildings:
+				var be: BuildingEntity = b
+				if ColonySys.is_npc(be.colony_id) or be.is_under_construction: continue
+				if be.id == want or be.id == want + "_ADV": return 1.0
+		"population": return float(PopMgr.get_count(ColonySys.active_id))
+		"population_all": return float(PopMgr.get_count())
+		"epoch": return float(TechTreeSys.get_epoch())
+		"fields": return float(FarmSys.fields.size())
+		"food":
+			var sum: float = 0.0
+			for r in FOODS: sum += float(ResourceSys.resources.get(r, 0.0))
+			return sum
+		"resource": return float(ResourceSys.resources.get(str(g.get("target", "")), 0.0))
+		"winters": return float(winters_survived)
+		"droughts": return float(droughts_survived)
+		"colonies": return float(ColonySys.player_count())
+		"neighbors":
+			var n: int = 0
+			for cid in NeighborSys.cids():
+				if NeighborSys.is_discovered(int(cid)): n += 1
+			return float(n)
+		"friends":
+			var f: int = 0
+			for cid2 in NeighborSys.cids():
+				if NeighborSys.rep_of(int(cid2)) >= 50.0 or bool((NeighborSys.neighbors[cid2] as Dictionary).get("annexed", false)): f += 1
+			return float(f)
+		"freight": return freight_total()
+		"happiness": return PopMgr.total_happiness
+	return 0.0
+
+func freight_total() -> float:
+	var t: float = 0.0
+	for lid in RailSys.lines: t += float((RailSys.lines[lid] as Dictionary).get("delivered", 0.0))
+	return t
+
+## Weltzustand still übernehmen (Laden alter Stände, Testwelt).
+func catch_up() -> void:
+	_season_seen = SeasonSys.current_season
+	_check_all(true)
 
 # ── Speichern / Laden ─────────────────────────────────────────────────────────
 func serialize() -> Dictionary:
-	return {"version": 1, "completed": completed.duplicate()}
+	return {"version": 2, "completed": completed.duplicate(), "chapter": chapter, "finished": finished,
+		"winters": winters_survived, "droughts": droughts_survived}
 
 func deserialize(data) -> void:
 	init()
-	if data is Dictionary:
-		var d: Dictionary = data as Dictionary
-		var saved: Dictionary = d.get("completed", {}) as Dictionary
-		for g in GOALS:
-			var id: String = str((g as Dictionary)["id"])
-			if bool(saved.get(id, false)):
-				completed[id] = true
-	# Alte Spielstaende (ohne "goals") und neue Welten: bereits erfuellte Ziele
-	# sofort als erledigt uebernehmen - ohne Meldung, damit Laden nicht spammt.
-	_check_all(true)
+	var d: Dictionary = data as Dictionary if data is Dictionary else {}
+	var saved: Dictionary = d.get("completed", {}) as Dictionary
+	for id in saved:
+		if bool(saved[id]): completed[str(id)] = true
+	_season_seen = SeasonSys.current_season
+	if int(d.get("version", 1)) >= 2:
+		chapter = clampi(int(d.get("chapter", 0)), 0, CHAPTERS.size() - 1)
+		finished = bool(d.get("finished", false))
+		winters_survived = int(d.get("winters", 0))
+		droughts_survived = int(d.get("droughts", 0))
+	else:
+		# Stände vor v16.22 haben Winter und Dürren nicht gezählt -> aus dem Tag ableiten.
+		winters_survived = 1 if DayNight.day_count >= SeasonSys.year_days() else 0
+		droughts_survived = 1 if DayNight.day_count >= 11 else 0
+		_catch_up_pending = true   # erst prüfen, wenn alle Systeme geladen sind

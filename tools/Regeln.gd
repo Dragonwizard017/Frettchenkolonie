@@ -17,12 +17,13 @@ func _ready() -> void:
 	set_process(false)
 	_fundament()
 	_look()
+	_faden()
 	await get_tree().process_frame
 	print("[TEST] FERTIG - %d Fehler" % fails)
 	get_tree().quit(1 if fails > 0 else 0)
 
 func _season(s: int) -> void:
-	DayNight.day_count = s * 15 + 2
+	DayNight.day_count = s * 8 + 2
 	gc.set("_day_prev", DayNight.day_count)
 	SeasonSys.update(DayNight.day_count)
 
@@ -88,3 +89,47 @@ func _look() -> void:
 	ResourceSys.resources["WOOD"] = 50.0
 	ok(b.get_problem().is_empty(), "kein Problem, wenn alles da ist")
 	b.remove_all_workers()
+
+func _faden() -> void:
+	print("[TEST] == Roter Faden (v16.22)")
+	for size in ["SMALL", "HUGE"]:
+		gc.call("start_new_game", size, "qa-seed", "QA")
+		GoalSys._check_all()
+		ok(GoalSys.chapter == 0 and GoalSys.get_completed_count() == 0, "%s: neue Welt startet mit Kapitel 1" % size)
+		var starts: Array = []
+		var cb := func(i): starts.append(i)
+		var fin: Array = [false]
+		var cb2 := func(): fin[0] = true
+		GoalSys.chapter_started.connect(cb); GoalSys.finale_reached.connect(cb2)
+		var wood: float = float(ResourceSys.resources["WOOD"])
+		for c in GoalSys.CHAPTERS.size():
+			ok(GoalSys.current_goals().size() >= 4, "%s: Kapitel %d hat %d Ziele" % [size, c + 1, GoalSys.current_goals().size()])
+			for g in GoalSys.current_goals():
+				GoalSys._progress(g); GoalSys.progress_text(g)   # darf keinen Fehler werfen
+				GoalSys.completed[str(g["id"])] = true
+			GoalSys._check_all()
+		ok(starts == [1, 2, 3, 4] and fin[0] and GoalSys.finished, "%s: alle Kapitel bis zum Finale" % size)
+		ok(float(ResourceSys.resources["WOOD"]) == wood + 40.0, "%s: Belohnung erhalten" % size)
+		GoalSys.chapter_started.disconnect(cb); GoalSys.finale_reached.disconnect(cb2)
+	gc.call("start_new_game", "SMALL", "qa-seed", "QA")
+	BuildingSys.build_free("WELL", 12, 12, gc.world); GoalSys._check_all()
+	ok(GoalSys.is_complete("WELL"), "fertiger Brunnen erfüllt das Ziel")
+	GoalSys._season_seen = 3; SeasonSys.current_season = 0; GoalSys._on_season_changed("Frühling")
+	ok(GoalSys.winters_survived == 1, "überstandener Winter wird gezählt")
+	var s: Dictionary = GoalSys.serialize(); GoalSys.init(); GoalSys.deserialize(s)
+	ok(GoalSys.is_complete("WELL") and GoalSys.winters_survived == 1, "Aufträge werden gespeichert")
+	GoalSys.deserialize({"version": 1, "completed": {"WELL": true}})
+	ok(GoalSys.chapter == 0 and GoalSys.is_complete("WELL"), "alter Spielstand ladbar")
+	for c2 in GoalSys.CHAPTERS:
+		for g2 in (c2["goals"] as Array):
+			if str(g2["type"]) != "building": continue
+			var found := false
+			for e in TechTreeSys.EPOCHS:
+				if str(g2["target"]) in (TechTreeSys.EPOCHS[e]["unlocks"] as Array): found = true
+			ok(found, "Ziel-Gebäude %s ist freischaltbar" % g2["target"])
+	ok("STATION" in (TechTreeSys.EPOCHS["EPOCH_4"]["unlocks"] as Array), "Bahn gehört zu Epoche 4")
+	for bid in BuildingData.BUILDINGS:
+		for e2 in TechTreeSys.EPOCHS:
+			if bid in (TechTreeSys.EPOCHS[e2]["unlocks"] as Array):
+				var want: int = int(TechTreeSys.EPOCHS[e2]["epoch"])
+				if int(BuildingData.BUILDINGS[bid]["epoch"]) != want: ok(false, "Epoche von %s passt nicht" % bid)
