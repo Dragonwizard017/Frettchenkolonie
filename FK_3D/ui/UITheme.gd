@@ -62,11 +62,29 @@ static var _theme: Theme = null
 static var _font_body: Font = null
 static var _font_bold: Font = null
 static var _font_title: Font = null
+static var _font_icon: Font = null
 
 # ── Öffentliche API ──────────────────────────────────────────────────────────
 static func get_theme() -> Theme:
 	if _theme == null: _theme = _build()
 	return _theme
+
+## Einfarbige Symbolschrift, auch für Label3D in der Welt.
+static func font_icon() -> Font:
+	get_theme(); return _font_icon
+
+## Einheitliche Kopfzeile für alle Fenster: Titel links, Schließen rechts.
+static func dialog_header(title: String, on_close: Callable) -> HBoxContainer:
+	var h := HBoxContainer.new(); h.name = "Header"
+	var tl := lbl(title, "PanelTitle")
+	tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tl.clip_text = true
+	h.add_child(tl)
+	var cb := btn("X", "IconButton", Vector2(36, 36)); cb.name = "CloseBtn"
+	cb.tooltip_text = "Schließen"
+	cb.pressed.connect(on_close)
+	h.add_child(cb)
+	return h
 
 static func font_title() -> Font:
 	get_theme(); return _font_title
@@ -111,6 +129,10 @@ static func _fonts() -> void:
 	var emoji: FontFile = load("res://assets/fonts/NotoEmoji.ttf") as FontFile
 	var nunito: FontFile = load("res://assets/fonts/Nunito.ttf") as FontFile
 	var fredoka: FontFile = load("res://assets/fonts/Fredoka.ttf") as FontFile
+	# v16.21: Godot bevorzugt sonst die bunten Emojis des Betriebssystems - auf jedem Gerät ein anderer
+	# Look, und die Tönung (RES_COLORS) wirkt nicht. So gilt überall die mitgelieferte Symbolschrift.
+	for f in [emoji, nunito, fredoka]:
+		if f != null: (f as FontFile).allow_system_fallback = false
 	# kräftigere Strichstärke für die einfarbigen Icons (sonst wirken sie blass/klein)
 	var emoji_bold: FontVariation = null
 	if emoji != null:
@@ -120,11 +142,12 @@ static func _fonts() -> void:
 		var fv := FontVariation.new()
 		fv.base_font = base
 		fv.variation_opentype = {tag: weight}
-		if emoji_bold != null: fv.fallbacks = [emoji_bold]
+		if emoji_bold != null: fv.fallbacks = [emoji_bold, ThemeDB.fallback_font]   # letzter: Pfeile, Kästchen
 		return fv
 	_font_body = make.call(nunito, 600)
 	_font_bold = make.call(nunito, 800)
 	_font_title = make.call(fredoka, 600)
+	_font_icon = make.call(nunito, 800)
 
 static func _circle_tex(d: int, col: Color, ring: Color) -> ImageTexture:
 	var img := Image.create(d, d, false, Image.FORMAT_RGBA8)
@@ -151,6 +174,7 @@ static func _build() -> Theme:
 	t.set_constant("shadow_offset_y", "Label", 1)
 	_label_var(t, "Title", _font_title, 44, C_ACCENT_HI)
 	_label_var(t, "Heading", _font_title, 26, C_TEXT)
+	_label_var(t, "PanelTitle", _font_title, 20, C_ACCENT_HI)
 	_label_var(t, "Subheading", _font_bold, 13, C_ACCENT)
 	_label_var(t, "Muted", _font_body, FONT_SMALL, C_TEXT_MUTED)
 	_label_var(t, "Small", _font_body, 12, C_TEXT_MUTED)

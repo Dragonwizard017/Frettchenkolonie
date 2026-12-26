@@ -23,7 +23,7 @@ func _ready() -> void:
 		gc.call("start_new_game", "MEDIUM", "qa-seed", "QA")
 		gc.call("bootstrap_test_colony")
 		for i in 20: await get_tree().process_frame
-		var day: int = S * 15 + 7
+		var day: int = S * 8 + 4
 		DayNight.day_count = day; gc.set("_day_prev", day); SeasonSys.update(day)
 		var pct: float = float(parts[4]) if parts.size() > 4 else 0.30
 		DayNight.time = DayNight.day_length * pct

@@ -21,11 +21,6 @@ const FARM_GROWTH: float = 200.0        # FarmFieldSystem.GROWTH_TIME
 const UPGRADE_BONUS: float = 0.35       # +35 % je Stufe (Sammler)
 const LOCAL_STORAGE: float = 50.0       # BuildingEntity.LOCAL_STORAGE_CAPACITY
 
-const RES_NAMES: Dictionary = {
-	"WOOD": "Holz", "STONE": "Stein", "BERRIES": "Beeren", "WATER": "Wasser", "PLANKS": "Bretter",
-	"TOOLS": "Werkzeuge", "FOOD": "Essen", "IRON": "Eisen", "IRON_BARS": "Eisenbarren",
-	"MACHINES": "Maschinen", "COAL": "Kohle", "STEEL": "Stahl", "MEAT": "Fleisch", "WHEAT": "Weizen",
-	"DYNAMITE": "Dynamit", "COOKED_MEAT": "Braten", "BREAD": "Brot", "STEW": "Eintopf", "SCIENCE": "Wissenspunkte"}
 
 ## Wofür steht das "Vorkommen" im Radius (nur für Ressourcen mit Ertragsmalus ohne Vorkommen)?
 const NODE_NAMES: Dictionary = {
@@ -125,6 +120,13 @@ static func build(bid: String) -> String:
 		"STATION": prod.append("Haltestelle für Güterzüge: Züge laden hier Waren aus dem Lager der Kolonie und liefern Waren aus anderen Kolonien ab.")
 		"DEPOT": prod.append("Hier werden Züge gekauft und abgestellt. Ein Zug braucht eine Linie (🚂-Knopf) und ein Gleisnetz zu den Bahnhöfen.")
 		"TOWN_HALL": prod.append("Gründet eine neue Kolonie mit Gebiet (Radius %d), eigenem Lager und eigener Bevölkerung. Mind. %d Kacheln Abstand zu jedem Rathaus, %d Frettchen als Siedler." % [int(d.get("territory_radius", 0)), int(ColonySys.MIN_HALL_DISTANCE), ColonySys.SETTLERS])
+	var seasonal: String = "MEAT" if t == "HUNTER" else str(d.get("collects_resource", ""))
+	if t == "FARMHOUSE":
+		need.append("Im Winter wachsen die Felder nicht.")
+	elif bid in SeasonSys.WEATHERPROOF:
+		prod.append("Unabhängig von der Jahreszeit.")
+	elif SeasonSys.YIELD.has(seasonal):
+		need.append("Im Winter nur %d %% Ertrag." % int(round(float((SeasonSys.YIELD[seasonal] as Array)[SeasonSys.WINTER]) * 100.0)))
 	if t in ["HAPPINESS", "DECO", "GRAVEYARD"] or (int(d.get("happiness_bonus", 0)) > 0 and t == "COLLECTOR"):
 		_happiness(d, prod)
 	if not prod.is_empty():
@@ -174,7 +176,7 @@ static func _collector(d: Dictionary, prod: PackedStringArray, need: PackedStrin
 	elif res == "SCIENCE":
 		prod.append("%s Wissenspunkte: %s (voll besetzt)" % [ic("SCIENCE"), _min(full)])
 	elif res != "":
-		prod.append("%s %s: %s (voll besetzt), %s je Arbeiter" % [ic(res), str(RES_NAMES.get(res, res)), _min(full), _min(per_worker)])
+		prod.append("%s %s: %s (voll besetzt), %s je Arbeiter" % [ic(res), str(BuildingData.RESOURCE_NAMES.get(res, res)), _min(full), _min(per_worker)])
 		if NODE_NAMES.has(res):
 			need.append("%s im Radius von %d Kacheln - ohne nur %d %% Ertrag." % [str(NODE_NAMES[res]), radius, int(NO_NODE_FACTOR * 100.0)])
 		elif radius > 0:
@@ -201,7 +203,7 @@ static func _multi(d: Dictionary, prod: PackedStringArray, need: PackedStringArr
 			if not (str(k) in needed): needed.append(str(k))
 	prod.append(_c("Wählt selbst das höchstwertige Rezept, für das Zutaten im Lager sind (Eintopf > Braten > Brot > Essen).", UITheme.C_TEXT_MUTED))
 	var names: PackedStringArray = []
-	for k2 in needed: names.append("%s %s" % [ic(str(k2)), str(RES_NAMES.get(str(k2), str(k2)))])
+	for k2 in needed: names.append("%s %s" % [ic(str(k2)), str(BuildingData.RESOURCE_NAMES.get(str(k2), str(k2)))])
 	need.append("Zutaten im Lager: " + ", ".join(names))
 
 static func _recipe_lines(chain: Dictionary, out_res: String, ps: float, prod: PackedStringArray, need: PackedStringArray, compact: bool = false) -> void:
@@ -212,12 +214,12 @@ static func _recipe_lines(chain: Dictionary, out_res: String, ps: float, prod: P
 	var in_txt: PackedStringArray = []
 	var use_txt: PackedStringArray = []
 	for k in inputs:
-		in_txt.append("%d× %s %s" % [int(inputs[k]), ic(str(k)), str(RES_NAMES.get(str(k), str(k)))])
-		use_txt.append("%s %s" % [_min(float(inputs[k]) / cycle), str(RES_NAMES.get(str(k), str(k)))])
-	prod.append("%s → %d× %s %s  (alle %.1f s)" % [", ".join(in_txt), int(out_n), ic(out_res), str(RES_NAMES.get(out_res, out_res)), cycle])
+		in_txt.append("%d× %s %s" % [int(inputs[k]), ic(str(k)), str(BuildingData.RESOURCE_NAMES.get(str(k), str(k)))])
+		use_txt.append("%s %s" % [_min(float(inputs[k]) / cycle), str(BuildingData.RESOURCE_NAMES.get(str(k), str(k)))])
+	prod.append("%s ➡ %d× %s %s  (alle %.1f s)" % [", ".join(in_txt), int(out_n), ic(out_res), str(BuildingData.RESOURCE_NAMES.get(out_res, out_res)), cycle])
 	if compact:
 		return     # Küche: Rezeptzeile genügt, Bedarf wird gesammelt ausgegeben
-	prod.append("Durchsatz: %s %s (voll besetzt)" % [_min(out_n / cycle), str(RES_NAMES.get(out_res, out_res))])
+	prod.append("Durchsatz: %s %s (voll besetzt)" % [_min(out_n / cycle), str(BuildingData.RESOURCE_NAMES.get(out_res, out_res))])
 	need.append("Verbraucht: %s" % ", ".join(use_txt))
 	need.append("Die Zutaten müssen im Lager vorhanden sein.")
 

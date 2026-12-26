@@ -177,7 +177,9 @@ func _ng_generate(world_size: String, seed_str: String, world_name: String) -> v
 	current_save_slot  = _make_unique_save_slot(current_world_name)
 
 func _ng_found_colony() -> void:
-	ResourceSys.init(); BuildingSys.init(); PopMgr.init(5)
+	ResourceSys.init(); BuildingSys.init()
+	@warning_ignore("integer_division")
+	PopMgr.init(5, Vector2i(world_gen.w / 2, world_gen.h / 2))   # Start am Bauhof, egal wie groß die Karte ist
 	DayNight.init(); TechTreeSys.init(); DroughtSys.init()
 	SeasonSys.init(); ExpeditionSys.init()
 	AchievementSys.init()  # Feature (v11.8, Achievement-System)
@@ -340,6 +342,7 @@ func bootstrap_test_colony() -> void:
 	# ── Kolonie-Alter: Tag 65 statt Tag 0, damit z.B. "50 Tage ohne Verlust"-
 	# artige Achievements/Legendär-Fortschritt plausibel wirken.
 	DayNight.day_count = 65
+	GoalSys.catch_up()   # Aufträge, die die Testwelt schon erfüllt, still abhaken
 
 	_setup_renderer()
 	GameState.notify("🛠️ Testwelt aufgebaut: %d Gebäude, %d Frettchen." % [placed.size() + 2, PopMgr.ferrets.size()])
@@ -471,7 +474,7 @@ func _touch_zoom_out() -> void:
 # ══════════════════════════════════════════════════════════════════════════════
 func _process(delta: float) -> void:
 	if not GameState.is_playing(): return
-	var dt: float = delta * GameState.game_speed * SeasonSys.production_multiplier
+	var dt: float = delta * GameState.game_speed
 	# Feature (v11.2, First-Person-Modus): die Iso-Kamera-Steuerung (WASD)
 	# wird im First-Person-Modus nicht mehr ausgewertet, da WASD dort die
 	# Spielerbewegung steuert (siehe PlayerController._physics_process()).
@@ -886,7 +889,7 @@ func dt_real_for_explore() -> float:
 func _fog_blocks(tx: int, ty: int, silent: bool = false) -> bool:
 	if ExploreSys.is_revealed(tx, ty): return false
 	if not silent:
-		GameState.notify("Dieses Gebiet ist noch unerforscht - eine Erkundungsstation (Epoche 5) deckt die Karte auf.", Color(0.85, 0.55, 0.15))
+		GameState.notify("Dieses Gebiet ist noch unerforscht - eine Erkundungsstation (Epoche 4) deckt die Karte auf.", Color(0.85, 0.55, 0.15))
 	return true
 
 ## Feature (v16.4, Logistik-Update Phase 3): Mitfahren im Zug (Ich-Perspektive).
@@ -1663,7 +1666,7 @@ func dev_neighbor_line() -> String:
 	GameState.dev_all_buildings = prev_dev
 	GameState.build_menu_update_requested.emit()
 	if tmsg != "": return "🛠️ Handelslinie gebaut, aber: " + tmsg
-	return "🛠️ Handelslinie zu %s gebaut (%s → hin, %s zurück), %d Gleise, 1 Zug" % [ColonySys.get_name_of(target_cid), str(wants[0]) if not wants.is_empty() else "-", str(offers[0]) if not offers.is_empty() else "-", route.size() - 2]
+	return "🛠️ Handelslinie zu %s gebaut (%s ➡ hin, %s zurück), %d Gleise, 1 Zug" % [ColonySys.get_name_of(target_cid), str(wants[0]) if not wants.is_empty() else "-", str(offers[0]) if not offers.is_empty() else "-", route.size() - 2]
 
 func dev_cycle_colony() -> String:
 	var ids: Array = ColonySys.player_ids()
@@ -1949,6 +1952,7 @@ func _place_field(tx: int, ty: int, sub: String, silent: bool = false) -> void:
 
 func _select_tile(tx: int, ty: int) -> void:
 	renderer.set_selection(tx, ty)
+	renderer.refresh_status_labels.call_deferred(BuildingSys.buildings)
 	var tile: Dictionary = (world[tx] as Array)[ty] as Dictionary
 	var bld = tile.get("building", null)
 	if bld != null:

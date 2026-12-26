@@ -1,0 +1,135 @@
+extends Node
+## Prüft die Spielregeln aus v16.20 ff. (Jahreszeiten, Tageslänge, Startposition, Laune ...).
+## Aufruf wie die anderen Tests; Ende: "[TEST] FERTIG - 0 Fehler".
+var fails: int = 0
+var gc: Node = null
+func ok(cond: bool, what: String) -> void:
+	print("[TEST] %s %s" % ["ok   " if cond else "FEHLER", what])
+	if not cond: fails += 1
+
+func _ready() -> void:
+	var main = load("res://scenes/Main.tscn").instantiate()
+	add_child(main)
+	for i in 5: await get_tree().process_frame
+	if main.get("_intro") != null: main.get("_intro").skip()
+	for i in 5: await get_tree().process_frame
+	gc = main.get("_game_ctrl")
+	set_process(false)
+	_fundament()
+	_look()
+	_faden()
+	await get_tree().process_frame
+	print("[TEST] FERTIG - %d Fehler" % fails)
+	get_tree().quit(1 if fails > 0 else 0)
+
+func _season(s: int) -> void:
+	DayNight.day_count = s * 8 + 2
+	gc.set("_day_prev", DayNight.day_count)
+	SeasonSys.update(DayNight.day_count)
+
+func _fundament() -> void:
+	print("[TEST] == Fundament (v16.20)")
+	for size in ["SMALL", "MEDIUM", "LARGE", "HUGE"]:
+		gc.call("start_new_game", size, "qa-seed", "QA")
+		var far: float = 0.0
+		for f in PopMgr.ferrets: far = maxf(far, (f as FerretEntity).pos.distance_to(Vector2(ColonySys.get_hall_tile(0))))
+		ok(far < 12.0, "Startfrettchen nahe am Rathaus (%s, max. %.1f Kacheln)" % [size, far])
+	gc.call("start_new_game", "SMALL", "qa-seed", "QA")
+	# Uhr läuft zu jeder Jahreszeit gleich schnell
+	for s in 4:
+		_season(s); DayNight.time = 0.0
+		for i in 100: gc.call("_process", 0.1)
+		ok(absf(DayNight.time - 10.0) < 0.2, "Uhr läuft normal in %s" % SeasonSys.get_season_name())
+	# Ertrag
+	var b: BuildingEntity = BuildingEntity.from_type("BERRY_GATHERER", 5, 5)
+	b.is_under_construction = false
+	var fe: FerretEntity = FerretEntity.create_random(); fe.trait_id = "TOUGH"
+	fe.needs["happiness"] = 50.0; b.assign_worker(fe)
+	var got: Array = []
+	for s2 in 4:
+		_season(s2); b.local_storage = {}
+		b._collect(1.0, gc.world); got.append(b.get_local_storage_total())
+	ok(got[3] < got[1] * 0.3 and got[3] > 0.0, "Beeren: Winter %.2f < Sommer %.2f" % [got[3], got[1]])
+	ok(SeasonSys.yield_for("BERRIES", "GARDEN_ADV") == 1.0, "Gewächshaus ist wetterfest")
+	FarmSys.init(); FarmSys.register_field(3, 3, 0)
+	var fld: Dictionary = FarmSys.get_field(3, 3); fld["state"] = "GROWING"
+	_season(3); FarmSys.update(50.0); ok(float(fld["growth"]) == 0.0, "Felder ruhen im Winter")
+	_season(1); FarmSys.update(50.0); ok(float(fld["growth"]) > 0.2, "Felder wachsen im Sommer")
+	# Laune
+	fe.needs["happiness"] = 100.0; var hi: float = b.get_worker_efficiency()
+	fe.needs["happiness"] = 0.0; var lo: float = b.get_worker_efficiency()
+	ok(is_equal_approx(hi, 1.2) and is_equal_approx(lo, 0.8), "Laune wirkt aufs Tempo (%.2f / %.2f)" % [lo, hi])
+	# ein Tag ist überall ein Tag
+	fe.age_days = 0.0; fe.update(DayNight.day_length, gc.world, true)
+	ok(is_equal_approx(fe.age_days, 1.0), "Alter zählt in Spieltagen")
+	var ex = ExpeditionSys.Expedition.new(); ex.days_total = 2.0
+	ok(not ex.update(DayNight.day_length * 1.9) and ex.update(DayNight.day_length * 0.2), "Expedition dauert echte Spieltage")
+	# alte Spielstände werden umgerechnet, neue nicht
+	var sd: Dictionary = fe.serialize(); sd["age_days"] = 30.0
+	ok(is_equal_approx(FerretEntity.deserialize(sd).age_days, 30.0), "neuer Stand: Alter bleibt")
+	sd.erase("day_unit")
+	ok(is_equal_approx(FerretEntity.deserialize(sd).age_days, 10.0), "alter Stand: Alter umgerechnet")
+	ok(DayNight.to_days(DroughtSys.drought_duration) == 3.0, "Dürre dauert 3 Tage")
+
+func _look() -> void:
+	print("[TEST] == Look (v16.21)")
+	gc.call("start_new_game", "SMALL", "qa-seed", "QA")
+	SeasonSys.update(0); DayNight.time = 0.0
+	(gc.get("_season_vis") as Node).call("_recompute")
+	ok(float(gc.get("_season_vis").snow) < 0.01, "kein Schnee am ersten Frühlingstag")
+	for p in ["ExpeditionPanel", "LinePanel", "NeighborPanel", "GraveyardPanel"]:
+		ok(not FeatureGate.is_open(p), "Knopf für %s am Anfang verborgen" % p)
+	ok(FeatureGate.is_open("TechTreePanel"), "Forschung immer sichtbar")
+	TechTreeSys.unlocked_epochs = ["EPOCH_1", "EPOCH_2"]
+	ok(FeatureGate.is_open("ExpeditionPanel"), "Expeditionen ab Epoche 2 sichtbar")
+	var b: BuildingEntity = BuildingEntity.from_type("SAWMILL", 5, 5); b.is_under_construction = false
+	ok(str(b.get_problem().get("text", "")) == "Keine Arbeiter", "Problem: keine Arbeiter")
+	b.assign_worker(PopMgr.ferrets[0]); ResourceSys.resources["WOOD"] = 0.0
+	ok(str(b.get_problem().get("text", "")).contains("Holz"), "Problem: Rohstoff fehlt")
+	ResourceSys.resources["WOOD"] = 50.0
+	ok(b.get_problem().is_empty(), "kein Problem, wenn alles da ist")
+	b.remove_all_workers()
+
+func _faden() -> void:
+	print("[TEST] == Roter Faden (v16.22)")
+	for size in ["SMALL", "HUGE"]:
+		gc.call("start_new_game", size, "qa-seed", "QA")
+		GoalSys._check_all()
+		ok(GoalSys.chapter == 0 and GoalSys.get_completed_count() == 0, "%s: neue Welt startet mit Kapitel 1" % size)
+		var starts: Array = []
+		var cb := func(i): starts.append(i)
+		var fin: Array = [false]
+		var cb2 := func(): fin[0] = true
+		GoalSys.chapter_started.connect(cb); GoalSys.finale_reached.connect(cb2)
+		var wood: float = float(ResourceSys.resources["WOOD"])
+		for c in GoalSys.CHAPTERS.size():
+			ok(GoalSys.current_goals().size() >= 4, "%s: Kapitel %d hat %d Ziele" % [size, c + 1, GoalSys.current_goals().size()])
+			for g in GoalSys.current_goals():
+				GoalSys._progress(g); GoalSys.progress_text(g)   # darf keinen Fehler werfen
+				GoalSys.completed[str(g["id"])] = true
+			GoalSys._check_all()
+		ok(starts == [1, 2, 3, 4] and fin[0] and GoalSys.finished, "%s: alle Kapitel bis zum Finale" % size)
+		ok(float(ResourceSys.resources["WOOD"]) == wood + 40.0, "%s: Belohnung erhalten" % size)
+		GoalSys.chapter_started.disconnect(cb); GoalSys.finale_reached.disconnect(cb2)
+	gc.call("start_new_game", "SMALL", "qa-seed", "QA")
+	BuildingSys.build_free("WELL", 12, 12, gc.world); GoalSys._check_all()
+	ok(GoalSys.is_complete("WELL"), "fertiger Brunnen erfüllt das Ziel")
+	GoalSys._season_seen = 3; SeasonSys.current_season = 0; GoalSys._on_season_changed("Frühling")
+	ok(GoalSys.winters_survived == 1, "überstandener Winter wird gezählt")
+	var s: Dictionary = GoalSys.serialize(); GoalSys.init(); GoalSys.deserialize(s)
+	ok(GoalSys.is_complete("WELL") and GoalSys.winters_survived == 1, "Aufträge werden gespeichert")
+	GoalSys.deserialize({"version": 1, "completed": {"WELL": true}})
+	ok(GoalSys.chapter == 0 and GoalSys.is_complete("WELL"), "alter Spielstand ladbar")
+	for c2 in GoalSys.CHAPTERS:
+		for g2 in (c2["goals"] as Array):
+			if str(g2["type"]) != "building": continue
+			var found := false
+			for e in TechTreeSys.EPOCHS:
+				if str(g2["target"]) in (TechTreeSys.EPOCHS[e]["unlocks"] as Array): found = true
+			ok(found, "Ziel-Gebäude %s ist freischaltbar" % g2["target"])
+	ok("STATION" in (TechTreeSys.EPOCHS["EPOCH_4"]["unlocks"] as Array), "Bahn gehört zu Epoche 4")
+	for bid in BuildingData.BUILDINGS:
+		for e2 in TechTreeSys.EPOCHS:
+			if bid in (TechTreeSys.EPOCHS[e2]["unlocks"] as Array):
+				var want: int = int(TechTreeSys.EPOCHS[e2]["epoch"])
+				if int(BuildingData.BUILDINGS[bid]["epoch"]) != want: ok(false, "Epoche von %s passt nicht" % bid)
