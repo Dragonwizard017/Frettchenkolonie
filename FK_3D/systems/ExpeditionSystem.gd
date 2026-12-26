@@ -1,6 +1,9 @@
 ## ExpeditionSystem.gd
 extends Node
 
+const MIN_DAYS: int = 1
+const MAX_DAYS: int = 4
+
 class Expedition extends RefCounted:
 	var ferrets: Array = []
 	var days_total: float = 0.0
@@ -9,11 +12,11 @@ class Expedition extends RefCounted:
 	var colony_id: int = 0   # v16.0: Kolonie, die die Expedition losgeschickt hat (Beute geht dorthin)
 
 	func update(dt: float) -> bool:
-		days_elapsed += dt / 60.0
+		days_elapsed += DayNight.to_days(dt)
 		return days_elapsed >= days_total
 
 	func get_rewards() -> Dictionary:
-		var diff: float = days_total / 12.0
+		var diff: float = days_total / float(MAX_DAYS)
 		var r: Dictionary = {}
 		r["WOOD"] = randi_range(5, 20)
 		r["STONE"] = randi_range(3, 15)
@@ -37,7 +40,7 @@ class Expedition extends RefCounted:
 			f_data.append((f as FerretEntity).serialize())
 		return {
 			"exp_name": exp_name, "days_total": days_total,
-			"days_elapsed": days_elapsed, "ferrets": f_data, "colony_id": colony_id
+			"days_elapsed": days_elapsed, "ferrets": f_data, "colony_id": colony_id, "day_unit": 180
 		}
 
 	static func deserialize(data: Dictionary) -> Expedition:
@@ -46,6 +49,8 @@ class Expedition extends RefCounted:
 		e.days_total = float(data.get("days_total", 5.0))
 		e.days_elapsed = float(data.get("days_elapsed", 0.0))
 		e.colony_id = int(data.get("colony_id", 0))
+		if not data.has("day_unit"):   # vor v16.20: 60-Sekunden-Tage
+			e.days_total /= 3.0; e.days_elapsed /= 3.0
 		for fd in (data.get("ferrets", []) as Array):
 			e.ferrets.append(FerretEntity.deserialize(fd as Dictionary))
 		return e

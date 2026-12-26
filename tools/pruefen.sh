@@ -30,7 +30,7 @@ cd "$TMP/proj"
 timeout 600 "$GODOT" --headless --import >"$TMP/import.log" 2>&1 || melde "Import abgebrochen"
 
 echo "== 3. Tests"
-TESTS=("$@"); [[ ${#TESTS[@]} -eq 0 ]] && TESTS=(MainFlow DevTut Colony Rail Fog Neighbor)
+TESTS=("$@"); [[ ${#TESTS[@]} -eq 0 ]] && TESTS=(MainFlow Regeln DevTut Colony Rail Fog Neighbor)
 for t in "${TESTS[@]}"; do
   log="$TMP/$t.log"; s=$(date +%s)
   timeout 600 "$GODOT" --headless --path . "res://_t/$t.tscn" >"$log" 2>&1; rc=$?
@@ -40,7 +40,7 @@ for t in "${TESTS[@]}"; do
   # MainFlow meldet kein "FERTIG", dort zaehlen nur Skriptfehler und Rueckgabewert
   [[ "$t" == MainFlow ]] || grep -aq 'FERTIG - 0 Fehler' "$log" || ok=0
   if [[ $ok -eq 1 ]]; then echo "  ok      $t ($(( $(date +%s)-s )) s)"
-  else melde "Test $t (Rueckgabewert $rc)"; grep -aE 'SCRIPT ERROR|Parse Error|FEHLER|FERTIG|   at: ' "$log" | head -30; fi
+  else melde "Test $t (Rueckgabewert $rc)"; grep -aE 'SCRIPT ERROR|Parse Error|FEHLER|FAIL|FERTIG|   at: ' "$log" | head -30; fi
 done
 [[ $FEHLER -eq 0 ]] && echo "ALLES OK" || echo "ES GIBT FEHLER"
 exit $FEHLER

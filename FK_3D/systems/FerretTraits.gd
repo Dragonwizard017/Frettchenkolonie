@@ -27,7 +27,7 @@ const TRAITS: Dictionary = {
 	},
 	"TALENTED": {
 		"name": "Naturtalent", "icon": "⭐", "weight": 1,
-		"desc": "Wird an jedem neuen Arbeitsplatz sofort zum Experten, ohne die übliche Wartezeit von 5 Tagen."
+		"desc": "Wird an jedem neuen Arbeitsplatz sofort zum Experten, ohne die übliche Wartezeit von 2 Tagen."
 	},
 	"LONER": {
 		"name": "Eigenbrötler", "icon": "🌙", "weight": 2,

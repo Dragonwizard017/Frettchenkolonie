@@ -90,11 +90,13 @@ func has_growing_fields() -> bool:
 ## statt es (wie früher bei CROP_FIELD) hart zu blockieren.
 func update(dt: float) -> void:
 	if fields.is_empty(): return
+	var season: float = SeasonSys.field_growth()
+	if season <= 0.0: return   # Winterruhe
 	var drought: bool = DroughtSys.is_drought
 	for k in fields:
 		var f: Dictionary = fields[k]
 		if str(f.get("state", "")) != "GROWING": continue
-		var factor: float = 1.0
+		var factor: float = season
 		if drought:
 			var w_cost: float = DROUGHT_WATER_COST * dt
 			# v16.0: das Wasser kommt aus dem Tank der Kolonie, zu der der Bezirk des Feldes gehört.
@@ -102,9 +104,9 @@ func update(dt: float) -> void:
 			ResourceSys.use_colony(DistrictSys.district_colony(int(f.get("district_id", 0))))
 			if ResourceSys.has_water(w_cost):
 				ResourceSys.remove_water(w_cost)
-				factor = 0.5
+				factor *= 0.5
 			else:
-				factor = 0.15
+				factor *= 0.15
 			ResourceSys.use_colony(prev_colony)
 		var g: float = minf(1.0, float(f.get("growth", 0.0)) + dt * factor / GROWTH_TIME)
 		f["growth"] = g

@@ -8,6 +8,11 @@ var is_day: bool = true
 var display_time: String = "06:00"
 var icon: String = "☀️"
 
+## Umrechnung Spielsekunden -> Spieltage. ALLE Systeme benutzen diese Funktion (früher rechneten
+## Expeditionen, Alter und Berufserfahrung mit 60 s je Tag, die Uhr aber mit 180 s).
+func to_days(seconds: float) -> float:
+	return seconds / day_length
+
 func init() -> void:
 	time = 0.0
 	day_count = 0

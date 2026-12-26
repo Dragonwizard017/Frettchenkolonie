@@ -13,7 +13,7 @@ var _last_growth_block_hint_day: Dictionary = {}
 ## (von StatsPanel u.a. gelesen) zeigt immer die der AKTIVEN Kolonie.
 var colony_happiness: Dictionary = {}
 
-func init(start_pop: int = 5) -> void:
+func init(start_pop: int = 5, center: Vector2i = Vector2i(30, 30)) -> void:
 	ferrets = []
 	dead_ferrets = []
 	total_happiness = 50.0
@@ -25,8 +25,7 @@ func init(start_pop: int = 5) -> void:
 	_last_growth_block_hint_day = {}
 	for _i in start_pop:
 		var f: FerretEntity = FerretEntity.create_random()
-		# Tile-Koordinaten: Kartenmitte = (30, 30)
-		f.pos = Vector2(30.0 + randf_range(-4.0, 4.0), 30.0 + randf_range(-4.0, 4.0))
+		f.pos = Vector2(center) + Vector2(randf_range(-3.0, 3.0), randf_range(-3.0, 3.0))
 		f.target_pos = f.pos
 		ferrets.append(f)
 
