@@ -390,11 +390,11 @@ const EPOCHS: Dictionary = {
 	},
 	"EPOCH_2": {
 		"name": "Dorfzeit", "epoch": 2, "cost": 150, "requires": ["EPOCH_1"],
-		"unlocks": ["CONSTRUCTION_YARD_2", "WATER_TOWER", "TAVERN", "GARDEN", "LARGE_STORAGE", "FARMHOUSE", "WATER_PUMP", "RESERVOIR", "FOOD_STORE", "WATERWHEEL", "BATHHOUSE", "EXPEDITION_CAMP", "COOKHOUSE", "DYNAMITE_WORKSHOP", "HUNTER_HUT", "DECO_LANTERN", "DISTRICT_GATE", "TOWN_HALL"]
+		"unlocks": ["CONSTRUCTION_YARD_2", "WATER_TOWER", "TAVERN", "GARDEN", "LARGE_STORAGE", "FARMHOUSE", "WATER_PUMP", "RESERVOIR", "FOOD_STORE", "WATERWHEEL", "BATHHOUSE", "EXPEDITION_CAMP", "COOKHOUSE", "HUNTER_HUT", "DECO_LANTERN", "DISTRICT_GATE", "TOWN_HALL"]
 	},
 	"EPOCH_3": {
 		"name": "Eisenzeit", "epoch": 3, "cost": 350, "requires": ["EPOCH_2"],
-		"unlocks": ["ENGINEERS_GUILD", "IRON_MINE", "COAL_MINE", "SMELTER", "AQUEDUCT", "THEATER", "WAREHOUSE", "IRRIGATION"]
+		"unlocks": ["ENGINEERS_GUILD", "IRON_MINE", "COAL_MINE", "SMELTER", "DYNAMITE_WORKSHOP", "AQUEDUCT", "THEATER", "WAREHOUSE", "IRRIGATION"]
 	},
 	# v16.22: Schiene und Erkundung kamen früher NACH der "Moderne" als fünfte Epoche. Jetzt bilden sie
 	# zusammen mit Stahl und Maschinen Epoche 4; Epoche 5 ist der Abschluss (siehe GoalSystem.gd).

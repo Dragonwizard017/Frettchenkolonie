@@ -35,7 +35,7 @@ const TEXTS: Dictionary = {
 	"RESEARCH_HUT": {"summary": "Produziert Wissenspunkte für den Tech-Baum - ohne sie kannst du nichts erforschen.", "tip": "Baue sie früh, sonst stockt dein technischer Fortschritt."},
 	# ── Epoche 2 ──────────────────────────────────────────────────────────
 	"CONSTRUCTION_YARD_2": {"summary": "Größerer Bauhof mit mehr Arbeitsplätzen für schnellere Baustellen.", "tip": ""},
-	"WATER_TOWER": {"summary": "Fördert deutlich mehr Wasser als ein Brunnen und speichert mehr.", "tip": ""},
+	"WATER_TOWER": {"summary": "Speichert viel Wasser für Dürre und Winter.", "tip": "Baue ihn, bevor die erste Dürre kommt."},
 	"TAVERN": {"summary": "Deutlich stärkerer Stimmungs-Bonus als der Versammlungsplatz.", "tip": ""},
 	"GARDEN": {"summary": "Verbesserte Beerenernte gegenüber dem einfachen Beerensammler.", "tip": ""},
 	"LARGE_STORAGE": {"summary": "Größeres Lagerhaus mit deutlich mehr Kapazität.", "tip": ""},
@@ -52,7 +52,7 @@ const TEXTS: Dictionary = {
 	"DECO_LANTERN": {"summary": "Rein dekorativ, hebt aber leicht die Stimmung im Umkreis.", "tip": ""},
 	"OBSERVATORY": {"summary": "Löst auf Entdeckerkarten den Nebel auf: Arbeiter beobachten und kartieren das Land, der aufgedeckte Kreis wächst mit der Zeit. Erst aufgedecktes Gebiet ist bebaubar.", "tip": "Setze die Station an den Rand deiner Kolonie. Mit Upgrades wird der Radius größer (14 ➡ 21 ➡ 28). Dahinter liegen neue Rohstoffe wie Eisen."},
 	"STATION": {"summary": "Haltestelle der Güterzüge. Die Waren werden direkt gegen das Lager der Kolonie getauscht, in der der Bahnhof steht.", "tip": "Lege Gleise zwischen zwei Bahnhöfen, erstelle im 🚂-Fenster eine Linie und gib an, welche Ware von wo nach wo fahren soll."},
-	"DEPOT": {"summary": "Hier stehen die Züge. Ohne Depot gibt es keine Lokomotiven.", "tip": "Ein Zug kostet Stahl, Werkzeuge und Bretter. Stahl stellt der Hochofen her. Mehr Züge auf einer Linie = mehr Durchsatz."},
+	"DEPOT": {"summary": "Hier stehen die Züge. Ohne Depot gibt es keine Lokomotiven.", "tip": "Ein Zug kostet Stahl, Maschinen und Bretter: dafür brauchst du Hochofen und Maschinenfabrik. Mehr Züge auf einer Linie = mehr Durchsatz."},
 	"TOWN_HALL": {"summary": "Das Herz einer Kolonie: legt ihr Gebiet fest. Ein weiteres Rathaus fern der Startkolonie gründet eine neue Kolonie mit eigenem Lager, Wasser und eigener Bevölkerung.", "tip": "Das Gründungspaket (die Baukosten) wird zum Startbestand der neuen Kolonie. Das Rathaus selbst kann nicht verkauft werden."},
 	"DISTRICT_GATE": {"summary": "Verbindet Lager-Netzwerke benachbarter Bezirke, solange ein Frettchen hier arbeitet.", "tip": "Ohne Bezirkstor holen Lagerarbeiter Material nur innerhalb ihres eigenen Bezirks."},
 	# ── Epoche 3 ──────────────────────────────────────────────────────────
@@ -63,7 +63,7 @@ const TEXTS: Dictionary = {
 	"AQUEDUCT": {"summary": "Sehr leistungsstarke Wasserversorgung mit riesigem Radius und Speicher.", "tip": ""},
 	"THEATER": {"summary": "Der stärkste Stimmungs-Booster im Spiel, mit sehr großem Radius.", "tip": ""},
 	"WAREHOUSE": {"summary": "Großes Industrie-Lagerhaus mit sehr hoher Kapazität.", "tip": ""},
-	"IRRIGATION": {"summary": "Bewässerungskanal mit hoher Wasserförderung und -speicherung.", "tip": ""},
+	"IRRIGATION": {"summary": "Lässt Felder im Umkreis 50 % schneller wachsen und schützt sie vor der Dürre.", "tip": "Stelle ihn mitten zwischen deine Felder."},
 	# ── Epoche 4 ──────────────────────────────────────────────────────────
 	"CONSTRUCTION_OFFICE": {"summary": "Die fortschrittlichste Bauhof-Stufe mit den meisten Arbeitsplätzen.", "tip": ""},
 	"MACHINE_FACTORY": {"summary": "Stellt Maschinen her - werden für die höchste Technologiestufe gebraucht.", "tip": ""},

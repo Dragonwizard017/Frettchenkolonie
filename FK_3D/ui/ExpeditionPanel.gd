@@ -48,7 +48,12 @@ func _refresh() -> void:
 	var dspin := SpinBox.new(); dspin.min_value=ExpeditionSys.MIN_DAYS; dspin.max_value=ExpeditionSys.MAX_DAYS; dspin.value=2
 	ctrl_row.add_child(dspin)
 
-	var send_btn := Button.new()
+	var info := UITheme.lbl("Kostet 2 Werkzeuge. Mehr Frettchen tragen mehr heim, längere Reisen finden Besseres." + (" Ab 3 Tagen suchen sie nach Nachbardörfern im Nebel." if ExploreSys.enabled else ""), "Small")
+	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	vb.add_child(info)
+	if not ExpeditionSys.can_send():
+		vb.add_child(UITheme.lbl("Du brauchst zuerst ein Expeditionslager.", "Muted"))
+	var send_btn := UITheme.btn("", "PrimaryButton")
 	send_btn.text = "Expedition starten"
 	send_btn.disabled = not ExpeditionSys.can_send()
 	send_btn.pressed.connect(func():
