@@ -125,15 +125,7 @@ func _update_colony(cid: int, cf: Array, dt: float, is_day: bool) -> void:
 	# Jetzt nimmt jedes Frettchen höchstens so viel auf, wie ihm bis 100 fehlt;
 	# die MAXIMALE Aufnahmerate pro Sekunde bleibt unverändert.
 	if not cf.is_empty():
-		var eat_options: Array = [
-			{"r": "STEW",        "eff": 8.0},
-			{"r": "COOKED_MEAT", "eff": 6.0},
-			{"r": "BREAD",       "eff": 5.0},
-			{"r": "FOOD",        "eff": 5.0},
-			{"r": "BERRIES",     "eff": 3.0},
-			{"r": "MEAT",        "eff": 2.0}
-		]
-		for opt in eat_options:
+		for opt in EAT_OPTIONS:
 			var opt_d: Dictionary = opt
 			var res: String = str(opt_d["r"])
 			var eff: float = float(opt_d["eff"])
@@ -177,6 +169,11 @@ func _update_colony(cid: int, cf: Array, dt: float, is_day: bool) -> void:
 	colony_happiness[cid] = _calculate_happiness(cf)
 	if is_day:
 		_assign_work(cid, cf)
+		_balance_in[cid] = float(_balance_in.get(cid, 0.0)) - dt
+		if float(_balance_in[cid]) <= 0.0:
+			_balance_in[cid] = 1.0
+			_balance_staff(cid, cf)
+			_warn_food(cid, cf)
 	_assign_homes(cid, cf)
 
 ## Bug-Fix (v10.16): "Frettchen vermehren sich nicht" - Gebäude mit
@@ -271,6 +268,51 @@ func try_fill_building(b: BuildingEntity) -> bool:
 			return b.assign_worker(fe)
 	return false
 
+## v16.24: Wasser und Essen zuerst. Vorher bekam das zuerst gebaute Gebäude alle freien Frettchen - mit
+## fünf Siedlern füllten Bauhof und Holzfäller alle Stellen, Brunnen und Beerensammler blieben leer.
+func _is_vital(be: BuildingEntity) -> bool:
+	return be.collects_resource == "WATER" or be.collects_resource == "BERRIES"
+
+## Verteilt Arbeiter um, wenn ein Betrieb ganz leer steht (höchstens 1x je Spielsekunde und Kolonie):
+##  1. Wasser/Essen: holt notfalls den einzigen Arbeiter eines anderen Betriebs (nie den letzten Bauarbeiter).
+##  2. alle übrigen: nur aus Betrieben mit mindestens zwei Arbeitern.
+## Von Hand auf 0 gesetzte Gebäude bleiben leer; eine höhere Priorität wird nie bestohlen.
+const NO_STAFF_TYPES: Array = ["STORAGE", "HAPPINESS", "DECO", "GRAVEYARD", "HOUSING"]
+var _balance_in: Dictionary = {}     # colony_id -> Sekunden bis zur nächsten Prüfung
+
+func _balance_staff(cid: int, cf: Array) -> void:
+	var empty_vital: Array = []
+	var empty_other: Array = []
+	var supplied: Dictionary = {}       # Rohstoff -> schon ein besetzter Betrieb
+	for b in BuildingSys.buildings:
+		var be: BuildingEntity = b
+		if be.colony_id != cid or be.is_under_construction or be.max_workers <= 0 or be.btype in NO_STAFF_TYPES: continue
+		if not be.assigned_workers.is_empty():
+			if _is_vital(be): supplied[be.collects_resource] = true
+		elif be.get_effective_worker_cap() > 0:
+			(empty_vital if _is_vital(be) else empty_other).append(be)
+	for e in empty_vital:
+		var ev: BuildingEntity = e
+		if supplied.has(ev.collects_resource): empty_other.append(ev); continue
+		if _move_worker_to(ev, cf, 1): supplied[ev.collects_resource] = true
+	for e2 in empty_other: _move_worker_to(e2 as BuildingEntity, cf, 2)
+
+func _move_worker_to(be: BuildingEntity, cf: Array, donor_min: int) -> bool:
+	var donor: FerretEntity = null
+	var most: int = donor_min - 1
+	for f in cf:
+		var fe: FerretEntity = f
+		if fe.assigned_building == null: donor = fe; break
+		var from: BuildingEntity = fe.assigned_building
+		var n: int = from.assigned_workers.size()
+		if from.work_priority > be.work_priority or not fe.carry_inventory.is_empty(): continue
+		if n < 2 and (_is_vital(from) or from.btype == "BUILDER"): continue
+		if n > most: most = n; donor = fe
+	if donor == null: return false
+	if donor.assigned_building != null: (donor.assigned_building as BuildingEntity).remove_worker(donor)
+	donor.work_state = "IDLE"
+	return be.assign_worker(donor)
+
 func _assign_work(cid: int, cf: Array) -> void:
 	for f in cf:
 		var fe: FerretEntity = f
@@ -284,11 +326,36 @@ func _assign_work(cid: int, cf: Array) -> void:
 			if be.colony_id != cid: continue
 			if be.btype in ["STORAGE","HAPPINESS","DECO","GRAVEYARD","HOUSING"]: continue
 			if be.assigned_workers.size() >= be.get_effective_worker_cap(): continue
-			if be.work_priority > best_pri:
-				best_pri = be.work_priority
+			var pri: int = be.work_priority * 2 + (1 if _is_vital(be) else 0)
+			if pri > best_pri:
+				best_pri = pri
 				best = be
 		if best != null:
 			best.assign_worker(fe)
+
+const EAT_OPTIONS: Array = [
+	{"r": "STEW", "eff": 8.0}, {"r": "COOKED_MEAT", "eff": 6.0}, {"r": "BREAD", "eff": 5.0},
+	{"r": "FOOD", "eff": 5.0}, {"r": "BERRIES", "eff": 3.0}, {"r": "MEAT", "eff": 2.0}]
+const GROW_FOOD_DAYS: float = 0.25
+const GROW_FOOD_DAYS_WINTER: float = 2.0
+var _food_warn_day: Dictionary = {}
+
+## Für wie viele Tage reicht der Essensvorrat der Kolonie, wenn nichts dazukommt? (Pool-Kontext gesetzt)
+func food_days(cid: int) -> float:
+	var n: int = get_count(cid)
+	if n == 0: return 99.0
+	var points: float = 0.0
+	for o in EAT_OPTIONS: points += float(ResourceSys.resources.get(str(o["r"]), 0.0)) * float(o["eff"])
+	return points / (float(n) * FerretEntity.HUNGER_RATE * SeasonSys.appetite() * DayNight.day_length)
+
+## Einmal am Tag warnen, bevor es ernst wird.
+func _warn_food(cid: int, cf: Array) -> void:
+	if cf.is_empty() or DayNight.day_count < 3 or int(_food_warn_day.get(cid, -1)) == DayNight.day_count: return
+	var hungry: int = 0
+	for f in cf: if float((f as FerretEntity).needs["food"]) < 35.0: hungry += 1
+	if hungry * 3 < cf.size() or food_days(cid) > 0.5: return
+	_food_warn_day[cid] = DayNight.day_count
+	GameState.notify("🍲 Deine Frettchen haben Hunger! Mehr Beerensammler, Jäger oder Felder helfen, im Winter auch das Gewächshaus.", Color(0.85, 0.4, 0.2))
 
 func _try_grow(cid: int) -> void:
 	var free_beds: int = BuildingSys.get_total_beds(cid) - BuildingSys.get_occupied_beds(cid)
@@ -303,13 +370,9 @@ func _try_grow(cid: int) -> void:
 			_last_bed_hint_day[cid] = DayNight.day_count
 			GameState.notify("Kein Nachwuchs%s möglich: alle Betten belegt. Baue ein weiteres Wohnhaus!" % who)
 		return
-	var has_food: bool = (
-		float(ResourceSys.resources.get("FOOD", 0.0)) > 5.0 or
-		float(ResourceSys.resources.get("BERRIES", 0.0)) > 15.0 or
-		float(ResourceSys.resources.get("STEW", 0.0)) > 2.0 or
-		float(ResourceSys.resources.get("BREAD", 0.0)) > 3.0 or
-		float(ResourceSys.resources.get("COOKED_MEAT", 0.0)) > 3.0
-	)
+	# v16.24: Der Vorrat muss für alle reichen (vorher genügten 15 Beeren, egal ob für 5 oder 50 Frettchen -
+	# die Kolonie wuchs dadurch in die Hungersnot hinein).
+	var has_food: bool = food_days(cid) >= (GROW_FOOD_DAYS_WINTER if SeasonSys.current_season == SeasonSys.WINTER else GROW_FOOD_DAYS)
 	if not has_food:
 		if DayNight.day_count != int(_last_growth_block_hint_day.get(cid, -1)):
 			_last_growth_block_hint_day[cid] = DayNight.day_count

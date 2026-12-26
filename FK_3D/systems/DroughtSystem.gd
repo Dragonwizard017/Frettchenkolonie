@@ -17,6 +17,11 @@ func init() -> void:
 	phase = "WET"
 
 func update(dt: float) -> void:
+	# v16.24: Winter und Dürre nie gleichzeitig - eine Prüfung nach der anderen.
+	if SeasonSys.current_season == SeasonSys.WINTER:
+		if phase == "WET": return
+		if phase == "TRANSITION": phase = "WET"; timer = wet_duration * 0.7; return
+		timer = maxf(timer, drought_duration)
 	timer += dt
 	match phase:
 		"WET":

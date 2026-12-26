@@ -75,7 +75,17 @@ func _build_finale() -> void:
 	go.pressed.connect(_close_finale)
 	row.add_child(go)
 
+## Während des Finales tanzen alle (die Clips laufen auch, wenn die Spielzeit steht).
+const DANCE: Array = ["Jump_Joy", "Balance_Wobble", "Pet"]
+func _dance() -> void:
+	var now: float = Time.get_ticks_msec() / 1000.0
+	for i in PopMgr.ferrets.size():
+		var fe: FerretEntity = PopMgr.ferrets[i]
+		fe.react_clip = str(DANCE[(int(now / 1.4) + i) % DANCE.size()])
+		fe.react_until = now + 1.0
+
 func _process(_dt: float) -> void:
+	if _finale.visible: _dance()
 	if GameState.current_state != GameState.State.PLAYING or GameState.tutorial_active: return
 	if MenuManager.is_any_open(): return
 	if _pending_finale:
@@ -99,10 +109,6 @@ func _open_finale() -> void:
 	move_to_front()   # auch über Meldungen und Erfolgs-Karten
 	_finale.show()
 	UISounds.play("done")
-	# alle tanzen (Jump_Joy läuft auch, während die Zeit steht)
-	var until: float = Time.get_ticks_msec() / 1000.0 + 600.0
-	for f in PopMgr.ferrets:
-		(f as FerretEntity).react_clip = "Jump_Joy"; (f as FerretEntity).react_until = until
 	_pause(true)
 
 func _close_finale() -> void:

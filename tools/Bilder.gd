@@ -39,6 +39,16 @@ func _ready() -> void:
 		GameState.ferret_selected.emit(PopMgr.ferrets[1]); await snap("profil"); (ui.get_node("FerretProfilePanel") as Control).hide()
 	if on.call("minispiel"):
 		ui.get_node("MinigameOverlay").call("start_wood", 10.0); await snap("minispiel"); ui.get_node("MinigameOverlay").call("hide")
+	if on.call("leben"):
+		var h: Vector2i = ColonySys.get_hall_tile(0)
+		gc.set("_cam_zoom", 9.0); gc.set("_cam_target", gc.renderer.tile_to_world3d(h.x, h.y)); gc.call("_apply_camera")
+		for i in PopMgr.ferrets.size():
+			var fe: FerretEntity = PopMgr.ferrets[i]; fe.home = null; fe.is_sleeping = false
+			fe.pos = Vector2(h) + Vector2(1.0, 1.0)
+		DayNight.time = DayNight.day_length * 0.8
+		for i in 90:
+			gc.call("_process", 0.1); await get_tree().process_frame
+		await snap("leben", 4)
 	if on.call("kapitel"):
 		(ui.get_node("StoryPanel")).call("_open_chapter", 1); await snap("kapitel", 6); (ui.get_node("StoryPanel/ChapterCard") as Control).hide()
 	if on.call("finale"):

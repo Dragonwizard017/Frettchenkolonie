@@ -12,11 +12,13 @@ const SEASONS: Array = [
 ## Spielzeit (auch Hunger und Tageslänge) - dadurch hatte der Winter spielerisch keine Wirkung.
 ## Werte je Jahreszeit [Frühling, Sommer, Herbst, Winter]; nicht genannte Rohstoffe sind wetterfest.
 const YIELD: Dictionary = {
-	"BERRIES": [1.1, 1.3, 1.0, 0.3],
-	"MEAT":    [1.0, 1.1, 1.1, 0.7],
+	"BERRIES": [1.1, 1.3, 1.0, 0.45],
+	"MEAT":    [1.0, 1.1, 1.1, 0.8],
 	"WOOD":    [1.0, 1.1, 1.0, 0.8],
 	"WATER":   [1.1, 0.95, 1.0, 0.8],
 }
+## Im Winter ruhen die Frettchen viel und essen weniger.
+const WINTER_APPETITE: float = 0.7
 const FIELD_GROWTH: Array = [1.2, 1.3, 0.8, 0.0]
 ## Gebäude mit Dach über dem Beet: unabhängig von der Jahreszeit.
 const WEATHERPROOF: Array = ["GARDEN_ADV"]
@@ -65,6 +67,9 @@ func year_days() -> int:
 	var n: int = 0
 	for s in SEASONS: n += int((s as Dictionary)["days"])
 	return n
+
+func appetite() -> float:
+	return WINTER_APPETITE if current_season == WINTER else 1.0
 
 func field_growth() -> float:
 	return float(FIELD_GROWTH[current_season])

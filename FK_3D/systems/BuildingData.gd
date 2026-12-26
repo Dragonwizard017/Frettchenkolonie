@@ -42,7 +42,7 @@ const BUILDINGS: Dictionary = {
 		"name": "Brunnen", "type": "COLLECTOR", "epoch": 1,
 		"costs": {"WOOD": 10, "STONE": 15}, "max_workers": 1,
 		"collection_radius": 6, "collects_resource": "WATER",
-		"production_speed": 1.5, "water_capacity": 100,
+		"production_speed": 2.4, "water_capacity": 100,
 		"happiness_bonus": 2, "icon": "🪣", "construction_work": 45
 	},
 	"DAM": {

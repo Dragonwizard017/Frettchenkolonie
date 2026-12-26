@@ -1957,6 +1957,22 @@ func _on_ferret_born(f: RefCounted) -> void:
 	fe.react_clip = "Jump_Joy"
 	fe.react_until = Time.get_ticks_msec() / 1000.0 + 1.2
 
+## v16.24: kleiner Erdhügel über einem buddelnden Frettchen.
+func _update_mound(fn: Node3D, fe: FerretEntity, ground: Vector3) -> void:
+	var m: MeshInstance3D = fn.get_meta("mound") as MeshInstance3D if fn.has_meta("mound") else null
+	if fe.dig_depth <= 0.02:
+		if m != null: m.visible = false
+		return
+	if m == null:
+		m = MeshInstance3D.new()
+		var sm := SphereMesh.new(); sm.radius = 0.34; sm.height = 0.36; sm.radial_segments = 7; sm.rings = 3
+		var mat := StandardMaterial3D.new(); mat.albedo_color = Color(0.36, 0.25, 0.15); mat.roughness = 1.0
+		sm.material = mat; m.mesh = sm
+		_ferret_root.add_child(m); fn.set_meta("mound", m)
+	m.visible = true
+	m.position = ground
+	m.scale = Vector3.ONE * (0.4 + 0.6 * fe.dig_depth)
+
 func update_ferrets(ferrets: Array) -> void:
 	if not _anim_signals_connected:
 		_anim_signals_connected = true
@@ -1997,6 +2013,7 @@ func update_ferrets(ferrets: Array) -> void:
 		var fn: Node3D = _ferret_nodes[i] as Node3D
 		if i >= ferrets.size():
 			fn.visible = false
+			if fn.has_meta("mound"): (fn.get_meta("mound") as Node3D).visible = false
 			continue
 		fn.visible = true
 		var fe: FerretEntity = ferrets[i] as FerretEntity
@@ -2089,7 +2106,8 @@ func update_ferrets(ferrets: Array) -> void:
 		fn.rotation.x = rot_x
 		fn.rotation.z = rot_z
 
-		fn.position = Vector3(wp3.x + sub_x, wp3.y + FERRET_Y + bob_y, wp3.z + sub_z)
+		fn.position = Vector3(wp3.x + sub_x, wp3.y + FERRET_Y + bob_y - fe.dig_depth * 1.1, wp3.z + sub_z)
+		_update_mound(fn, fe, Vector3(wp3.x + sub_x, wp3.y, wp3.z + sub_z))
 		var dir: Vector2 = fe.target_pos - fe.pos
 		if dir.length() > 0.05 and not is_idle_at_work:
 			fn.rotation.y = atan2(dir.x, dir.y) + FERRET_ROT_OFFSET
