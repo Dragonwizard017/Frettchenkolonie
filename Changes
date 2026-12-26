@@ -1,5 +1,7 @@
 ﻿# FrettchenKolonie - Changelog
 
+> **Archiv bis v16.19.** Alles Neuere steht auf GitHub unter "Releases".
+
 ## v16.19 (Produktions-Polish: Gebaeude-Texte, Weltkarte und Tests) - 21. Dez 2026
 - **Einheitliche Gebaeude-Beschreibungen**: `BuildingTooltip.description()` liefert jetzt fuer Tooltip
   und Infopanel denselben Text. Umbau-Ziele verwenden ihre vorhandenen `REBUILDS`-Beschreibungen;

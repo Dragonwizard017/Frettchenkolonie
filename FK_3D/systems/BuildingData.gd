@@ -198,7 +198,7 @@ const BUILDINGS: Dictionary = {
 	},
 	"DEPOT": {
 		"name": "Depot", "type": "DEPOT", "epoch": 5,
-		"costs": {"PLANKS": 50, "STONE": 30, "IRON_BARS": 10, "TOOLS": 8},
+		"costs": {"PLANKS": 50, "STONE": 30, "STEEL": 8, "TOOLS": 8},
 		"max_workers": 0, "icon": "🚂", "construction_work": 14,
 		"desc": "Hier stehen und starten deine Züge"
 	},

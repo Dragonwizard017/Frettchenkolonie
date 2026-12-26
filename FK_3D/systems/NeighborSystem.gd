@@ -39,7 +39,7 @@ const PROFILES: Dictionary = {
 	"MINE":   {"title": "Bergbaudorf",    "icon": "⛏️", "offers": {"IRON": 8.0, "COAL": 6.0, "STONE": 4.0}, "wants": ["PLANKS", "FOOD", "TOOLS"]},
 	"FARM":   {"title": "Bauerndorf",     "icon": "🌾", "offers": {"WHEAT": 8.0, "BREAD": 4.0, "BERRIES": 6.0}, "wants": ["WOOD", "TOOLS", "PLANKS"]},
 	"WOOD":   {"title": "Holzfällerdorf", "icon": "🪓", "offers": {"WOOD": 10.0, "PLANKS": 5.0, "STONE": 4.0}, "wants": ["IRON_BARS", "FOOD", "TOOLS"]},
-	"HARBOR": {"title": "Fischerhafen",   "icon": "🐟", "offers": {"FOOD": 8.0, "MEAT": 5.0}, "wants": ["TOOLS", "PLANKS", "STONE"]},
+	"HARBOR": {"title": "Fischerhafen",   "icon": "🐟", "offers": {"FOOD": 8.0, "MEAT": 5.0}, "wants": ["TOOLS", "PLANKS", "STONE", "STEEL"]},
 	"FORGE":  {"title": "Schmiedestadt",  "icon": "🔥", "offers": {"IRON_BARS": 4.0, "TOOLS": 3.0, "STEEL": 2.0}, "wants": ["IRON", "COAL", "FOOD"]},
 }
 const NAMES: Array = ["Ferrum", "Moosbach", "Weizenau", "Salzhafen", "Glutheim", "Eisenfels", "Nebelburg", "Kupferbach"]

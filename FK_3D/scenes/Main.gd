@@ -59,7 +59,9 @@ func _ready() -> void:
 	_show_main_menu()
 
 func _on_game_over_triggered(cause: String) -> void:
-	if _go_cause_label: _go_cause_label.text = cause
+	# v16.18: Rueckmeldung, wie weit man gekommen ist, plus ein Tipp fuer den naechsten Versuch.
+	if _go_cause_label:
+		_go_cause_label.text = "%s\nDu hast %d Tage durchgehalten.\nTipp: Sichere zuerst Wasser (Brunnen) und Essen (Beerensammler)." % [cause, int(DayNight.day_count)]
 
 # ── Utility ───────────────────────────────────────────────────────────────────
 func _full_rect(node: Control) -> Control:

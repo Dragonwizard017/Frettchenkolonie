@@ -1,58 +1,57 @@
-# Anleitung für Mistral – FrettchenKolonie
+# Arbeitsanleitung – FrettchenKolonie
 
-Du arbeitest am Spiel FrettchenKolonie, einem isometrischen 3D-Aufbauspiel in Godot 4.7 (GDScript) von Leander und Freddy. Antworte auf Deutsch.
+Gilt für alle: Leander, Freddy und jede KI (Claude, Mistral, …). **Bei Widersprüchen zu Skills oder älteren Texten gilt diese Datei.** Antworte auf Deutsch.
 
-## 1. Repo
-`dragonwizard017/Frettchenkolonie`, Branch `main`, öffentlich.
+FrettchenKolonie ist ein gemütliches 3D-Aufbauspiel in Godot 4.7 (GDScript).
 
-| Datei | Inhalt |
+## Die drei Regeln
+1. **`FK_3D/` ist das Spiel.** Hier wird direkt bearbeitet. ZIPs baut GitHub.
+2. **Nie direkt auf `main`.** Jede Aufgabe bekommt einen eigenen Branch und einen Pull Request.
+3. **Es gibt kein Lock.** Mehrere dürfen gleichzeitig arbeiten. Die Datei `User` ist nur noch ein Hinweis.
+
+## Was liegt wo?
+| Pfad | Inhalt |
 |---|---|
-| `FrettchenKolonie_Godot4_v*.zip` (höchste Version) | **das aktuelle Spiel** |
-| `General` | technische Dokumentation und Fallstricke |
-| `Changes` | Änderungsprotokoll, neuester Eintrag oben |
-| `User` | Edit-Lock |
-| `tools/` | Testwerkzeuge (nicht Teil der ZIP) |
-| `FK_3D/` | wahrscheinlich veraltet, nicht verwenden |
+| `FK_3D/` | das aktuelle Spiel |
+| `General` | Technik und Fallstricke. Passenden Abschnitt vor der Arbeit lesen |
+| `Changes` | Archiv bis v16.19, nicht mehr ergänzen |
+| Releases auf GitHub | fertige ZIPs und Änderungsliste ab v16.19 |
+| `tools/` | Tests und Bauskripte, siehe `tools/README.md` |
+| `FrettchenKolonie_Godot4_v10_6_water_drought.zip` | Referenzstand, nie ändern oder löschen |
 | `FrettchenKolonie_performance.html` | alte Browser-Version, nicht bearbeiten |
-| `...v10_6_water_drought.zip` | Referenzstand, nie ändern oder löschen |
 
-## 2. Start jeder Sitzung
-1. `User` lesen. Steht dort ein Name (z. B. Freddy, Frederik, Leander), brich ab und sag Bescheid.
-2. Ist die Datei leer, bitte den Auftraggeber, das Lock für dich zu bestätigen, und trage `Mistral` auf `main` ein. Kannst du nicht auf `main` schreiben, sag das, bevor du anfängst.
-3. `General` und die obersten Einträge in `Changes` lesen.
+## Ablauf
+1. **Aufgabe wählen.** Offene Issues und Pull Requests ansehen. Arbeitet schon jemand an denselben Dateien, erst absprechen.
+2. **Branch vom neuesten `main`:** `leander/…`, `freddy/…` oder `mistral/…`, z. B. `leander/winter-fix`.
+   ```bash
+   git fetch origin && git switch -c leander/winter-fix origin/main
+   ```
+3. **Bearbeiten.** Nur, was zur Aufgabe gehört. Lieber viele kleine Pull Requests als ein großer.
+4. **Prüfen:** `pip install gdtoolkit`, dann
+   ```bash
+   GODOT=/pfad/zu/godot bash tools/pruefen.sh
+   ```
+5. **Pull Request öffnen** und die Vorlage ausfüllen. Der Titel landet in der Änderungsliste, also verständlich schreiben.
+6. **Mergen**, wenn die Prüfung grün ist und ein Mensch zugestimmt hat. KIs mergen nur, wenn Leander oder Freddy es für diesen Pull Request gesagt hat.
+7. Danach baut GitHub automatisch die nächste Version.
 
-## 3. Bearbeiten
-```bash
-unzip -q FrettchenKolonie_Godot4_vX_Y_name.zip -d /tmp/work   # ergibt /tmp/work/FK_3D/
-pip install gdtoolkit
-gdparse pfad/zur/geaenderten_datei.gd
-```
-- Projektordner: `FK_3D/` mit `assets`, `autoloads`, `game`, `rendering`, `scenes`, `systems`, `ui`, `world`, `project.godot`.
-- Nur ändern, was zum Auftrag gehört.
-- Neue Oberflächen nur über `ui/UITheme.gd` bauen.
-- Schleifen über Gebäude oder Frettchen nach `colony_id` filtern und den Ressourcen-Pool beachten (siehe `General`, Abschnitt Kolonien).
-- Einige `gdparse`-Fehler sind Fehlalarme (einzeilige Lambdas mit `if`, Liste in `General`).
-- Behaupte nie, etwas sei getestet, wenn du Godot nicht wirklich ausgeführt hast.
+**Version:** nicht selbst hochzählen, das macht die Automatik. Nur für einen großen Sprung (z. B. 17.0) `config/version` in `project.godot` setzen.
 
-## 4. Neue Version packen
-- Zweite Versionsnummer um 1 erhöhen (z. B. 16.18 → 16.19), auch `config/version` in `project.godot`.
-- Im Ordner über `FK_3D/`:
-```bash
-zip -r FrettchenKolonie_Godot4_v16_19_kurzname.zip FK_3D -x '*/.godot/*' '*.import'
-```
-- Niemals `-x '*.godot*'` verwenden, sonst fehlt `project.godot`.
-- Die ZIP muss unter 100 MB bleiben (GitHub-Grenze).
+**ZIP zum Testen vor dem Merge:** `bash tools/bauen.sh` legt sie in `build/` ab.
 
-## 5. Abgeben
-1. Eigenen Branch `mistral/kurzname` anlegen. Code nie direkt auf `main` pushen.
-2. Neue ZIP hinzufügen, die vorherige versionierte ZIP entfernen (nicht v10.6).
-3. In `Changes` oben einen Eintrag ergänzen: `## v16.19 (Kurzname) - Datum`, Änderungen als Stichpunkte, Ungetestetes und bekannte Fehler nennen.
-4. Bei Änderungen am Aufbau auch `General` ergänzen.
-5. Pull Request öffnen. Weil man Änderungen in einer ZIP nicht sieht, jede geänderte Datei und die Änderung darin beschreiben.
-6. Vor dem Merge prüfen, ob auf `main` inzwischen eine neuere ZIP liegt. Wenn ja, deine Änderungen auf diese übertragen.
-7. `User` wieder leeren, auch nach Fehlern.
+## Damit ihr euch nicht in die Quere kommt
+- `GameController.gd`, `WorldRenderer3D.gd` und `Main.gd` sind sehr groß. Immer nur eine Person gleichzeitig.
+- 3D-Modelle, Videos, Musik und Bilder kann Git nicht zusammenführen. Vorher absprechen.
+- Bei einem Konflikt nie blind eine Seite nehmen: beide Änderungen verstehen und erhalten, sonst nachfragen.
 
-## 6. Verboten
-- Tokens, Passwörter oder persönliche Daten ins Repo schreiben.
-- `main` mit Force-Push überschreiben.
-- Dateien löschen, die nicht zum Auftrag gehören.
+## Code-Regeln
+- Neue Oberflächen nur über `ui/UITheme.gd`.
+- Schleifen über Gebäude oder Frettchen nach `colony_id` filtern und den Ressourcen-Pool beachten (`General`, Abschnitt Kolonien).
+- Kein `get_tree().create_timer()`, sondern `Timer` als Kind-Knoten.
+- Bekannte `gdparse`-Fehlalarme stehen in `tools/pruefen.sh`.
+- Behaupte nie, etwas sei getestet, wenn Godot nicht wirklich lief.
+
+## Verboten
+- Tokens, Passwörter oder persönliche Daten ins Repo schreiben (es ist öffentlich).
+- Force-Push auf `main`.
+- Dateien löschen, die nicht zur Aufgabe gehören.

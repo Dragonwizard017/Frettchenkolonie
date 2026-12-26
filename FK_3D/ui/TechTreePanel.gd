@@ -33,6 +33,8 @@ var _tree_zoom: float = 1.0
 var _tree_pan_offset: Vector2 = Vector2(-250, -480)
 var _dragging: bool = false
 var _canvas_ref: Control = null
+var _tree_viewport: Control = null
+var _tree_centered: bool = false
 const ZOOM_MIN := 0.4
 const ZOOM_MAX := 1.8
 const ZOOM_STEP := 0.12
@@ -82,6 +84,19 @@ func _ready() -> void:
 
 func open() -> void:
 	show(); _refresh()
+	# v16.16: Rad beim Oeffnen mittig im sichtbaren Bereich zeigen (vorher fester Versatz,
+	# dadurch in schmalen/hohen Fenstern abgeschnitten). Erst nach dem Layout-Durchlauf.
+	_tree_centered = false
+	_center_tree.call_deferred()
+
+## Verschiebt den Baum so, dass der Ring-Mittelpunkt in der Mitte des Ausschnitts liegt.
+func _center_tree() -> void:
+	if _tree_viewport == null or _canvas_ref == null: return
+	var vs: Vector2 = _tree_viewport.size
+	if vs.x < 1.0 or vs.y < 1.0: return
+	_tree_pan_offset = vs * 0.5 - RING_CENTER * _tree_zoom
+	_canvas_ref.position = _tree_pan_offset
+	_tree_centered = true
 
 func _refresh() -> void:
 	for c in get_children(): c.queue_free()
@@ -113,7 +128,7 @@ func _refresh() -> void:
 	var reset_btn := Button.new(); reset_btn.text = "🎯"; reset_btn.tooltip_text = "Ansicht zurücksetzen"
 	reset_btn.custom_minimum_size = Vector2(28, 0)
 	reset_btn.pressed.connect(func():
-		_tree_zoom = 1.0; _tree_pan_offset = Vector2(-250, -480); _refresh()
+		_tree_zoom = 1.0; _center_tree.call_deferred(); _refresh()
 	)
 	hdr.add_child(reset_btn)
 	var cb := Button.new(); cb.text = "X"; cb.custom_minimum_size = Vector2(28, 0)
@@ -143,6 +158,7 @@ func _refresh() -> void:
 	viewport.clip_contents = true
 	viewport.mouse_filter = Control.MOUSE_FILTER_STOP
 	outer.add_child(viewport)
+	_tree_viewport = viewport
 
 	var canvas := TechTreeCanvas.new()
 	canvas.custom_minimum_size = CANVAS_SIZE
