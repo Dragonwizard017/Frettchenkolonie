@@ -12,7 +12,7 @@ static func is_open(panel: String) -> bool:
 		"DistrictPanel":   return epoch >= 2 or DistrictSys.districts.size() > 1 + NeighborSys.neighbors.size()
 		"ColonyPanel":     return epoch >= 2 or ColonySys.player_count() > 1
 		"WorldMapPanel":   return epoch >= 2 or ExploreSys.enabled
-		"LinePanel":       return epoch >= 5 or not RailSys.lines.is_empty()
+		"LinePanel":       return epoch >= 4 or not RailSys.lines.is_empty()
 		"NeighborPanel":   return _any_neighbor_known()
 		"GraveyardPanel":  return not PopMgr.dead_ferrets.is_empty()
 	return true

@@ -19,7 +19,7 @@ const HUD_BTNS: String = "../HUD/RightColumn/ExtraPanel/ExtraButtons/"
 
 const STEPS_BASIC: Array = [
 	{"title": "Willkommen!",
-	 "text": "Hallo, ich bin Freddy Frettchen! Dein Ziel: eine Kolonie, die alle Frettchen mit Wasser, Essen und Wohnraum versorgt - und sich durch die Epochen weiterentwickelt. Ich zeige dir Schritt für Schritt, wie das geht."},
+	 "text": "Hallo, ich bin Freddy Frettchen! Bring deine Frettchen gut durch Winter und Dürre und mach aus fünf Siedlern eine blühende Heimat. Ich zeige dir Schritt für Schritt, wie das geht, und gebe dir danach immer wieder neue Aufträge."},
 	{"title": "Kamera bewegen",
 	 "text": "Bewege die Kamera mit WASD oder den Pfeiltasten. Mit dem Mausrad zoomst du, mit gedrückter rechter Maustaste ziehst du die Ansicht."},
 	{"title": "Dein Bauhof",
@@ -65,7 +65,7 @@ const STEPS_BASIC: Array = [
 	{"title": "Speichern",
 	 "text": "Über das Pause-Menü ([Leertaste]) kannst du jederzeit speichern - dein Fortschritt, dein Frettchen-Ich und deine Ausrüstung bleiben erhalten."},
 	{"title": "Viel Erfolg!",
-	 "text": "Das war's für den Anfang! Weitere Rundgänge findest du jederzeit im Pause-Menü: 'Systeme' (Bezirke, Wasser, Dürre, Jahreszeiten, Expeditionen) und 'Kolonien & Schiene' (mehrere Kolonien, Züge, Mitfahren)."},
+	 "text": "Das war's für den Anfang! Rechts siehst du jetzt meine Aufträge. Weitere Rundgänge findest du jederzeit im Pause-Menü: 'Systeme' (Bezirke, Wasser, Dürre, Jahreszeiten, Expeditionen) und 'Kolonien & Schiene' (mehrere Kolonien, Züge, Mitfahren)."},
 ]
 
 const STEPS_SYSTEMS: Array = [
@@ -81,7 +81,7 @@ const STEPS_SYSTEMS: Array = [
 	 "text": "Regelmäßig naht eine Dürre. Einen Tag vorher erscheint unter der Uhr ein Countdown. Fülle vorher dein Wasserreservoir - in der Dürre verbrauchen Felder und Frettchen mehr Wasser und Quellen liefern weniger.",
 	 "highlight_path": "../HUD/RightColumn/InfoPanel"},
 	{"title": "Jahreszeiten",
-	 "text": "Es gibt vier Jahreszeiten mit je 15 Tagen. Im Sommer geben Beeren und Felder am meisten her. Im Winter ruhen die Felder und Beeren sind knapp - lege im Herbst Vorräte an. Die aktuelle Jahreszeit steht unter der Uhr.",
+	 "text": "Es gibt vier Jahreszeiten mit je 8 Tagen. Im Sommer geben Beeren und Felder am meisten her. Im Winter ruhen die Felder und Beeren sind knapp - lege im Herbst Vorräte an. Die aktuelle Jahreszeit steht unter der Uhr.",
 	 "highlight_path": "../HUD/RightColumn/InfoPanel"},
 	{"title": "Felder & Landwirtschaft",
 	 "text": "Mit einem Bauernhof schaltest du im Bau-Menü das Feld-Werkzeug frei: Felder malst du per Ziehen auf Wiesen. Sie brauchen Wasser - besonders in der Dürre. Weizen wird zu Brot und Eintopf."},
@@ -110,7 +110,7 @@ const STEPS_LOGISTICS: Array = [
 	{"title": "Die Entdeckerkarte",
 	 "text": "Wählst du beim neuen Spiel 'Entdecker (120x120, Nebel)', kennst du anfangs nur dein Heimatland - der Rest liegt im Nebel. Im Nebel darf nichts gebaut werden. Dort liegt auch das Eisen, das du für Maschinen und Züge brauchst."},
 	{"title": "Die Erkundungsstation",
-	 "text": "Ab Epoche 5 ('Eisenbahnzeit') baust du im Bau-Menü unter 'Erkundung' die Erkundungsstation. Solange Frettchen darin arbeiten, löst sich der Nebel im Umkreis nach und nach auf (Radius 14, mit Upgrades 21 und 28). Stelle sie an den Rand deiner Kolonie.",
+	 "text": "Ab Epoche 4 ('Eisenbahnzeit') baust du im Bau-Menü unter 'Erkundung' die Erkundungsstation. Solange Frettchen darin arbeiten, löst sich der Nebel im Umkreis nach und nach auf (Radius 14, mit Upgrades 21 und 28). Stelle sie an den Rand deiner Kolonie.",
 	 "highlight_path": "../BuildMenu"},
 	{"title": "Nachbarkolonien",
 	 "text": "Im Nebel liegen fremde Kolonien. Deckst du ihr Dorf auf, erscheinen sie - klicke auf 🤝 (hier markiert), um zu sehen, was sie bieten und brauchen. Jedes Dorf hat einen eigenen Bahnhof: Verbinde ihn per Gleis mit deinem Netz und stelle eine Linie dorthin ein.",
@@ -121,7 +121,7 @@ const STEPS_LOGISTICS: Array = [
 	 "text": "Klicke jetzt auf 🧭 (hier markiert): Die Weltkarte zeigt, was du schon kennst, deine Kolonie-Gebiete, Gleise und Züge. Ein Klick auf die Karte springt mit der Kamera dorthin.",
 	 "highlight_path": HUD_BTNS + "WorldMapBtn", "wait_for": "panel:WorldMapPanel"},
 	{"title": "Die Schiene",
-	 "text": "Epoche 5 schaltet auch Bahnhof, Depot und das Gleis-Werkzeug frei. Damit tauschen deine Kolonien Waren: Bretter für Eisen, Holz für Kohle ... Für Depot und Lokomotiven brauchst du Stahl aus dem Hochofen (Epoche 4) - plane ihn rechtzeitig ein.",
+	 "text": "Epoche 4 schaltet auch Bahnhof, Depot und das Gleis-Werkzeug frei. Damit tauschen deine Kolonien Waren: Bretter für Eisen, Holz für Kohle ... Für Depot und Lokomotiven brauchst du Stahl aus dem Hochofen (ebenfalls Epoche 4) - plane ihn rechtzeitig ein.",
 	 "highlight_path": "../BuildMenu"},
 	{"title": "Gleise legen",
 	 "text": "Wähle 'Gleis legen' im Bau-Menü und ziehe die Strecke mit gedrückter Maustaste. Jede Kachel kostet 1 Brett und 1 Eisen. Gleise gehen nicht über Wasser oder durchs Gebirge und nicht auf Gebäude, Felder oder Vorkommen. Ist ein Hang zu steil, schütte Erde auf oder sprenge ihn ab."},

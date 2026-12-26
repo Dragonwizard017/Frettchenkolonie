@@ -342,6 +342,7 @@ func bootstrap_test_colony() -> void:
 	# ── Kolonie-Alter: Tag 65 statt Tag 0, damit z.B. "50 Tage ohne Verlust"-
 	# artige Achievements/Legendär-Fortschritt plausibel wirken.
 	DayNight.day_count = 65
+	GoalSys.catch_up()   # Aufträge, die die Testwelt schon erfüllt, still abhaken
 
 	_setup_renderer()
 	GameState.notify("🛠️ Testwelt aufgebaut: %d Gebäude, %d Frettchen." % [placed.size() + 2, PopMgr.ferrets.size()])
@@ -888,7 +889,7 @@ func dt_real_for_explore() -> float:
 func _fog_blocks(tx: int, ty: int, silent: bool = false) -> bool:
 	if ExploreSys.is_revealed(tx, ty): return false
 	if not silent:
-		GameState.notify("Dieses Gebiet ist noch unerforscht - eine Erkundungsstation (Epoche 5) deckt die Karte auf.", Color(0.85, 0.55, 0.15))
+		GameState.notify("Dieses Gebiet ist noch unerforscht - eine Erkundungsstation (Epoche 4) deckt die Karte auf.", Color(0.85, 0.55, 0.15))
 	return true
 
 ## Feature (v16.4, Logistik-Update Phase 3): Mitfahren im Zug (Ich-Perspektive).

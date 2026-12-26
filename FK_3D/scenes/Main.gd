@@ -498,6 +498,9 @@ func _build_game_screen() -> void:
 	_build_game_over_screen(ui_root)
 	_build_tutorial(ui_root)
 	_build_goal_panel(ui_root)
+	var story := Control.new(); story.name = "StoryPanel"   # v16.22: Freddys Kapitel und Finale
+	story.set_script(load("res://ui/StoryPanel.gd") as GDScript)
+	ui_root.add_child(story)
 	_build_expedition_panel(ui_root)
 	_build_graveyard_panel(ui_root)
 	_build_tech_tree_panel(ui_root)

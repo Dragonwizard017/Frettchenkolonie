@@ -64,7 +64,7 @@ func _refresh() -> void:
 		if not ExploreSys.enabled:
 			inner.add_child(_label("Nachbarkolonien gibt es nur auf Entdeckerkarten (Weltgröße 'Entdecker', mit Nebel)."))
 		else:
-			inner.add_child(_label("Noch keine Nachbarn entdeckt. Im Nebel liegen fremde Kolonien - baue ab Epoche 5 eine Erkundungsstation und decke die Karte auf. Insgesamt gibt es %d Nachbarn." % NeighborSys.neighbors.size()))
+			inner.add_child(_label("Noch keine Nachbarn entdeckt. Im Nebel liegen fremde Kolonien - baue ab Epoche 4 eine Erkundungsstation und decke die Karte auf. Insgesamt gibt es %d Nachbarn." % NeighborSys.neighbors.size()))
 	vb.add_child(_label("Handel: Waren, die du am Bahnhof eines Nachbarn ABLIEFERST, steigern den Ruf (gewünschte Waren doppelt). Waren, die du dort LÄDST, kosten etwas Ruf. Ab Ruf %d und mit Bahnanschluss kannst du den Nachbarn friedlich annektieren." % int(NeighborSys.ANNEX_REP), 12, UITheme.C_TEXT_MUTED))
 
 func _add_card(inner: VBoxContainer, cid: int) -> void:
