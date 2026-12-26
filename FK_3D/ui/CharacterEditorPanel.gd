@@ -94,7 +94,7 @@ func _build_static_ui() -> void:
 
 func _on_toggle_equip() -> void:
 	_equip_expanded = not _equip_expanded
-	_toggle_btn.text = ("▲ Ausrüstung schließen" if _equip_expanded else "🎨 Accessoires ausrüsten")
+	_toggle_btn.text = ("⬆ Ausrüstung schließen" if _equip_expanded else "🎨 Accessoires ausrüsten")
 	_equip_section.visible = _equip_expanded
 	if _equip_expanded: _refresh_equip_section()
 
@@ -190,7 +190,7 @@ func _build_slot_row(slot: String) -> Control:
 	slot_lbl.text = str(SLOT_NAMES.get(slot, slot))
 	slot_lbl.custom_minimum_size = Vector2(48, 0)
 	slot_lbl.add_theme_font_size_override("font_size", 12)
-	slot_lbl.add_theme_color_override("font_color", Color(0.85, 0.85, 0.85))
+	slot_lbl.add_theme_color_override("font_color", UITheme.C_TEXT_MUTED)
 	row.add_child(slot_lbl)
 
 	var prev_btn := UITheme.btn("◀", "IconButton", Vector2(34, 34)); prev_btn.add_theme_font_size_override("font_size", 15)
@@ -211,8 +211,8 @@ func _build_slot_row(slot: String) -> Control:
 	for aid2 in FerretAccessories.ACCESSORIES:
 		if str((FerretAccessories.ACCESSORIES[aid2] as Dictionary).get("slot", "")) == slot: total_count += 1
 	count_lbl.text = "%d/%d freigeschaltet" % [unlocked_count, total_count]
-	count_lbl.add_theme_font_size_override("font_size", 9)
-	count_lbl.add_theme_color_override("font_color", Color(0.5, 0.5, 0.5))
+	count_lbl.add_theme_font_size_override("font_size", 12)
+	count_lbl.add_theme_color_override("font_color", UITheme.C_TEXT_DIM)
 	count_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(count_lbl)
 

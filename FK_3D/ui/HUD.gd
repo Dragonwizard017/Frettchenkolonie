@@ -119,8 +119,20 @@ func _ready() -> void:
 			if p and p.has_method("open"): p.call("open")
 		)
 
+const GATED_BUTTONS: Dictionary = {
+	"ExpeditionBtn": "ExpeditionPanel", "GraveyardBtn": "GraveyardPanel", "DistrictBtn": "DistrictPanel",
+	"ColonyBtn": "ColonyPanel", "LineBtn": "LinePanel", "WorldMapBtn": "WorldMapPanel", "NeighborBtn": "NeighborPanel"}
+
+## v16.21: Knöpfe erscheinen erst, wenn es dahinter etwas zu tun gibt (siehe FeatureGate).
+func _update_gates() -> void:
+	if _extra_buttons == null: return
+	for c in _extra_buttons.get_children():
+		var panel: String = str(GATED_BUTTONS.get(str(c.name), ""))
+		if panel != "": (c as Control).visible = FeatureGate.is_open(panel)
+
 func _process(_dt: float) -> void:
 	_sync_speed_buttons()
+	_update_gates()
 	if not GameState.is_playing(): return
 	if _time_label:
 		_time_label.text = "%s %s  ·  Tag %d" % [DayNight.icon, DayNight.display_time, DayNight.day_count + 1]
@@ -132,7 +144,7 @@ func _process(_dt: float) -> void:
 		else:
 			_drought_label.hide()
 	if _season_label:
-		_season_label.text = SeasonSys.get_season_icon() + " " + SeasonSys.get_season_name()
+		_season_label.text = "%s %s · noch %d T." % [SeasonSys.get_season_icon(), SeasonSys.get_season_name(), SeasonSys.days_left()]
 
 func refresh() -> void:
 	if not is_inside_tree(): return
@@ -159,7 +171,7 @@ func _update_resources() -> void:
 		if not _chips.has(res) or not is_instance_valid((_chips[res] as Dictionary)["chip"]):
 			# einmalig anlegen (v15.0: jede Ressource als "Pille" mit getöntem Icon + Wert)
 			var chip := UITheme.panel("ChipPanel")
-			chip.tooltip_text = str(res).capitalize().replace("_", " ")
+			chip.tooltip_text = BuildingData.res_name(str(res))
 			var hb := HBoxContainer.new(); hb.add_theme_constant_override("separation", 4)
 			chip.add_child(hb)
 			var ic := Label.new(); ic.text = str(icons.get(res, "?"))

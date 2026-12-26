@@ -18,20 +18,13 @@ func _refresh() -> void:
 	vb.add_theme_constant_override("separation", 8)
 	add_child(vb)
 
-	var hdr := HBoxContainer.new(); vb.add_child(hdr)
-	var title := Label.new(); title.text = "Expeditionen"
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title.add_theme_font_size_override("font_size", 16)
-	title.add_theme_color_override("font_color", Color(0.96,0.69,0.1))
-	hdr.add_child(title)
-	var close_btn := Button.new(); close_btn.text = "X"
-	close_btn.pressed.connect(hide); hdr.add_child(close_btn)
+	vb.add_child(UITheme.dialog_header("🗺️ Expeditionen", hide))
 
 	vb.add_child(_sep())
 
 	if ExpeditionSys.active_expeditions.is_empty():
 		var lbl := Label.new(); lbl.text = "Keine aktiven Expeditionen."
-		lbl.add_theme_color_override("font_color", Color(0.6,0.6,0.6))
+		lbl.add_theme_color_override("font_color", UITheme.C_TEXT_MUTED)
 		vb.add_child(lbl)
 	else:
 		for expd in ExpeditionSys.active_expeditions:
@@ -40,7 +33,7 @@ func _refresh() -> void:
 			var d_elapsed: float = float(expd.get("days_elapsed") if expd is Dictionary else expd.days_elapsed)
 			var d_total:   float = float(expd.get("days_total")   if expd is Dictionary else expd.days_total)
 			var ename: String    = str(expd.get("exp_name")       if expd is Dictionary else expd.exp_name)
-			lbl.text = "%s  %.0f/%.0f Tage" % [ename, d_elapsed, d_total]
+			lbl.text = "%s  %.1f/%.0f Tage" % [ename, d_elapsed, d_total]
 			lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL; row.add_child(lbl)
 			var bar := ProgressBar.new(); bar.value = d_elapsed/maxf(1.0,d_total)*100.0
 			bar.custom_minimum_size = Vector2(80,0); row.add_child(bar)
@@ -52,10 +45,15 @@ func _refresh() -> void:
 	var fspin := SpinBox.new(); fspin.min_value=1; fspin.max_value=4; fspin.value=2
 	ctrl_row.add_child(fspin)
 	ctrl_row.add_child(_lbl("  Tage:"))
-	var dspin := SpinBox.new(); dspin.min_value=3; dspin.max_value=12; dspin.value=5
+	var dspin := SpinBox.new(); dspin.min_value=ExpeditionSys.MIN_DAYS; dspin.max_value=ExpeditionSys.MAX_DAYS; dspin.value=2
 	ctrl_row.add_child(dspin)
 
-	var send_btn := Button.new()
+	var info := UITheme.lbl("Kostet 2 Werkzeuge. Mehr Frettchen tragen mehr heim, längere Reisen finden Besseres." + (" Ab 3 Tagen suchen sie nach Nachbardörfern im Nebel." if ExploreSys.enabled else ""), "Small")
+	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	vb.add_child(info)
+	if not ExpeditionSys.can_send():
+		vb.add_child(UITheme.lbl("Du brauchst zuerst ein Expeditionslager.", "Muted"))
+	var send_btn := UITheme.btn("", "PrimaryButton")
 	send_btn.text = "Expedition starten"
 	send_btn.disabled = not ExpeditionSys.can_send()
 	send_btn.pressed.connect(func():

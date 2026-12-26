@@ -20,7 +20,6 @@ const K_TREE: Array = [Color(1.0, 1.06, 0.94), Color(0.92, 1.0, 0.88),
 	Color(1.14, 0.96, 0.76), Color(0.90, 0.97, 1.0)]
 const K_BUSH: Array = [Color(1.0, 1.08, 1.0), Color(0.94, 1.0, 0.88),
 	Color(1.9, 0.88, 0.48), Color(0.88, 0.93, 0.97)]
-const K_SNOW: Array = [0.0, 0.0, 0.0, 1.0]
 const K_SUN: Array = [Color(1.0, 0.97, 0.90), Color(1.0, 0.95, 0.84),
 	Color(1.0, 0.80, 0.60), Color(0.80, 0.90, 1.0)]
 const K_SUN_E: Array = [1.0, 1.12, 0.95, 0.82]
@@ -87,7 +86,12 @@ func process_visuals(delta: float, focus: Vector3) -> void:
 
 func _recompute() -> void:
 	phase = _phase()
-	var new_snow: float = _key(K_SNOW, phase) as float
+	# v16.21: Schnee liegt nur im Winter. Vorher blendete er bis zur Frühlingsmitte aus - jede neue
+	# Welt begann dadurch am ersten Frühlingstag in tiefem Schnee.
+	var new_snow: float = 0.0
+	if SeasonSys.current_season == 3:
+		var sd: float = _season_day_float()
+		new_snow = smoothstep(0.0, 1.5, sd) * (1.0 - smoothstep(6.8, 8.0, sd))
 	grass_tint = _key(K_GRASS, phase) as Vector3
 	sun_tint = _key(K_SUN, phase) as Color
 	sun_energy_mult = _key(K_SUN_E, phase) as float
@@ -105,9 +109,9 @@ func _recompute() -> void:
 		if _renderer != null and _renderer.has_method("set_water_frozen"):
 			_renderer.call("set_water_frozen", frozen)
 
-	# Partikel-Intensitäten je Saison (d = Tag in der Saison, 0..15)
+	# Partikel-Intensitäten je Saison (d = Fortschritt in der Saison, auf 0..15 normiert)
 	var cs: int = SeasonSys.current_season
-	var d: float = _season_day_float()
+	var d: float = _season_day_float() / float(SeasonSys.SEASONS[cs]["days"]) * 15.0
 	var snow_r: float = 0.0
 	var leaf_r: float = 0.0
 	var petal_r: float = 0.0

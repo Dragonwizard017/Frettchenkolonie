@@ -19,7 +19,7 @@ const HUD_BTNS: String = "../HUD/RightColumn/ExtraPanel/ExtraButtons/"
 
 const STEPS_BASIC: Array = [
 	{"title": "Willkommen!",
-	 "text": "Hallo, ich bin Freddy Frettchen! Dein Ziel: eine Kolonie, die alle Frettchen mit Wasser, Essen und Wohnraum versorgt - und sich durch die Epochen weiterentwickelt. Ich zeige dir Schritt für Schritt, wie das geht."},
+	 "text": "Hallo, ich bin Freddy Frettchen! Bring deine Frettchen gut durch Winter und Dürre und mach aus fünf Siedlern eine blühende Heimat. Ich zeige dir Schritt für Schritt, wie das geht, und gebe dir danach immer wieder neue Aufträge."},
 	{"title": "Kamera bewegen",
 	 "text": "Bewege die Kamera mit WASD oder den Pfeiltasten. Mit dem Mausrad zoomst du, mit gedrückter rechter Maustaste ziehst du die Ansicht."},
 	{"title": "Dein Bauhof",
@@ -65,7 +65,7 @@ const STEPS_BASIC: Array = [
 	{"title": "Speichern",
 	 "text": "Über das Pause-Menü ([Leertaste]) kannst du jederzeit speichern - dein Fortschritt, dein Frettchen-Ich und deine Ausrüstung bleiben erhalten."},
 	{"title": "Viel Erfolg!",
-	 "text": "Das war's für den Anfang! Weitere Rundgänge findest du jederzeit im Pause-Menü: 'Systeme' (Bezirke, Wasser, Dürre, Jahreszeiten, Expeditionen) und 'Kolonien & Schiene' (mehrere Kolonien, Züge, Mitfahren)."},
+	 "text": "Das war's für den Anfang! Rechts siehst du jetzt meine Aufträge. Weitere Rundgänge findest du jederzeit im Pause-Menü: 'Systeme' (Bezirke, Wasser, Dürre, Jahreszeiten, Expeditionen) und 'Kolonien & Schiene' (mehrere Kolonien, Züge, Mitfahren)."},
 ]
 
 const STEPS_SYSTEMS: Array = [
@@ -78,15 +78,15 @@ const STEPS_SYSTEMS: Array = [
 	 "text": "Wasser ist lebenswichtig. Brunnen und Wasserpumpen sammeln es, Wassertürme und Reservoire speichern es. Der blaue Wassertank oben zeigt, wie viel noch da ist - ist er leer, werden die Frettchen durstig.",
 	 "highlight_path": "../HUD/TopBar"},
 	{"title": "Dürre",
-	 "text": "Regelmäßig naht eine Dürre. Unter der Uhr erscheint dann ein Countdown. Fülle vorher dein Wasserreservoir - in der Dürre verbrauchen Felder und Frettchen mehr Wasser und Quellen liefern weniger.",
+	 "text": "Regelmäßig naht eine Dürre. Einen Tag vorher erscheint unter der Uhr ein Countdown. Fülle vorher dein Wasserreservoir - in der Dürre verbrauchen Felder und Frettchen mehr Wasser und Quellen liefern weniger.",
 	 "highlight_path": "../HUD/RightColumn/InfoPanel"},
 	{"title": "Jahreszeiten",
-	 "text": "Es gibt vier Jahreszeiten mit je 15 Tagen. Im Sommer produzierst du am meisten, im Winter am wenigsten - plane Vorräte für die kalte Zeit. Die aktuelle Jahreszeit steht unter der Uhr.",
+	 "text": "Es gibt vier Jahreszeiten mit je 8 Tagen. Im Sommer geben Beeren und Felder am meisten her. Im Winter ruhen die Felder und Beeren sind knapp - lege im Herbst Vorräte an. Die aktuelle Jahreszeit steht unter der Uhr.",
 	 "highlight_path": "../HUD/RightColumn/InfoPanel"},
 	{"title": "Felder & Landwirtschaft",
-	 "text": "Mit einem Bauernhof schaltest du im Bau-Menü das Feld-Werkzeug frei: Felder malst du per Ziehen auf Wiesen. Sie brauchen Wasser - besonders in der Dürre. Weizen wird zu Brot und Eintopf."},
+	 "text": "Mit einem Bauernhof schaltest du im Bau-Menü das Feld-Werkzeug frei: Felder malst du per Ziehen auf Wiesen. Im Winter ruhen sie, in der Dürre brauchen sie Wasser. Ein Bewässerungskanal (Epoche 3) hilft ihnen. Weizen wird zu Brot und Eintopf."},
 	{"title": "Expeditionen",
-	 "text": "Im Expeditionslager (ab Epoche 2) schickst du mehrere Frettchen für einige Tage auf Reisen. Sie bringen Rohstoffe und seltene Fundstücke mit. Hier verwaltest du alle Expeditionen.",
+	 "text": "Im Expeditionslager (ab Epoche 2) schickst du mehrere Frettchen für einige Tage auf Reisen. Sie bringen Rohstoffe und seltene Fundstücke mit, manchmal schließt sich ihnen sogar ein neues Frettchen an. Auf der Entdeckerkarte kundschaften sie dabei den Nebel aus. Hier verwaltest du alle Expeditionen.",
 	 "highlight_path": HUD_BTNS + "ExpeditionBtn"},
 	{"title": "Gebäude bei der Arbeit",
 	 "text": "Arbeitende Gebäude werden lebendig: Sägen, Räder, Schmieden und Türen bewegen sich. Steht ein Gebäude still, fehlen Arbeiter oder Rohstoffe - oder es ist Nacht. Bei Pause stehen auch die Animationen still, bei 2x/3x laufen sie schneller."},
@@ -110,7 +110,7 @@ const STEPS_LOGISTICS: Array = [
 	{"title": "Die Entdeckerkarte",
 	 "text": "Wählst du beim neuen Spiel 'Entdecker (120x120, Nebel)', kennst du anfangs nur dein Heimatland - der Rest liegt im Nebel. Im Nebel darf nichts gebaut werden. Dort liegt auch das Eisen, das du für Maschinen und Züge brauchst."},
 	{"title": "Die Erkundungsstation",
-	 "text": "Ab Epoche 5 ('Eisenbahnzeit') baust du im Bau-Menü unter 'Erkundung' die Erkundungsstation. Solange Frettchen darin arbeiten, löst sich der Nebel im Umkreis nach und nach auf (Radius 14, mit Upgrades 21 und 28). Stelle sie an den Rand deiner Kolonie.",
+	 "text": "Ab Epoche 4 ('Eisenbahnzeit') baust du im Bau-Menü unter 'Erkundung' die Erkundungsstation. Solange Frettchen darin arbeiten, löst sich der Nebel im Umkreis nach und nach auf (Radius 14, mit Upgrades 21 und 28). Stelle sie an den Rand deiner Kolonie.",
 	 "highlight_path": "../BuildMenu"},
 	{"title": "Nachbarkolonien",
 	 "text": "Im Nebel liegen fremde Kolonien. Deckst du ihr Dorf auf, erscheinen sie - klicke auf 🤝 (hier markiert), um zu sehen, was sie bieten und brauchen. Jedes Dorf hat einen eigenen Bahnhof: Verbinde ihn per Gleis mit deinem Netz und stelle eine Linie dorthin ein.",
@@ -121,7 +121,7 @@ const STEPS_LOGISTICS: Array = [
 	 "text": "Klicke jetzt auf 🧭 (hier markiert): Die Weltkarte zeigt, was du schon kennst, deine Kolonie-Gebiete, Gleise und Züge. Ein Klick auf die Karte springt mit der Kamera dorthin.",
 	 "highlight_path": HUD_BTNS + "WorldMapBtn", "wait_for": "panel:WorldMapPanel"},
 	{"title": "Die Schiene",
-	 "text": "Epoche 5 schaltet auch Bahnhof, Depot und das Gleis-Werkzeug frei. Damit tauschen deine Kolonien Waren: Bretter für Eisen, Holz für Kohle ... Für Depot und Lokomotiven brauchst du Stahl aus dem Hochofen (Epoche 4) - plane ihn rechtzeitig ein.",
+	 "text": "Epoche 4 schaltet auch Bahnhof, Depot und das Gleis-Werkzeug frei. Damit tauschen deine Kolonien Waren: Bretter für Eisen, Holz für Kohle ... Für Depot und Lokomotiven brauchst du Stahl aus dem Hochofen und Maschinen aus der Maschinenfabrik (ebenfalls Epoche 4) - plane sie rechtzeitig ein.",
 	 "highlight_path": "../BuildMenu"},
 	{"title": "Gleise legen",
 	 "text": "Wähle 'Gleis legen' im Bau-Menü und ziehe die Strecke mit gedrückter Maustaste. Jede Kachel kostet 1 Brett und 1 Eisen. Gleise gehen nicht über Wasser oder durchs Gebirge und nicht auf Gebäude, Felder oder Vorkommen. Ist ein Hang zu steil, schütte Erde auf oder sprenge ihn ab."},
@@ -223,11 +223,11 @@ func _build_ui() -> void:
 	_box.mouse_filter = Control.MOUSE_FILTER_STOP
 	_layout_box()
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.07, 0.09, 0.13, 0.95)
+	sb.bg_color = Color(UITheme.C_PANEL, 0.97)
 	sb.set_corner_radius_all(10)
 	sb.content_margin_left = 18; sb.content_margin_right = 18
 	sb.content_margin_top = 14;  sb.content_margin_bottom = 14
-	sb.border_width_top = 2; sb.border_color = Color(0.96, 0.69, 0.1)
+	sb.border_width_top = 2; sb.border_color = UITheme.C_ACCENT
 	_box.add_theme_stylebox_override("panel", sb)
 	add_child(_box)
 
@@ -237,19 +237,21 @@ func _build_ui() -> void:
 	var hdr := HBoxContainer.new(); hdr.add_theme_constant_override("separation", 10)
 	vb.add_child(hdr)
 
-	var icon := Label.new(); icon.text = "🦡"
-	icon.add_theme_font_size_override("font_size", 30)
+	var icon := TextureRect.new(); icon.texture = load("res://assets/icons/freddy.svg")
+	icon.custom_minimum_size = Vector2(48, 48)
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	hdr.add_child(icon)
 
 	var hdr_vb := VBoxContainer.new(); hdr_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hdr.add_child(hdr_vb)
 	_title_lbl = Label.new()
 	_title_lbl.add_theme_font_size_override("font_size", 16)
-	_title_lbl.add_theme_color_override("font_color", Color(0.96, 0.69, 0.1))
+	_title_lbl.add_theme_color_override("font_color", UITheme.C_ACCENT_HI)
 	hdr_vb.add_child(_title_lbl)
 	_step_lbl = Label.new()
-	_step_lbl.add_theme_font_size_override("font_size", 11)
-	_step_lbl.add_theme_color_override("font_color", Color(0.6, 0.6, 0.6))
+	_step_lbl.add_theme_font_size_override("font_size", 12)
+	_step_lbl.add_theme_color_override("font_color", UITheme.C_TEXT_MUTED)
 	hdr_vb.add_child(_step_lbl)
 
 	_text_lbl = Label.new()
@@ -262,10 +264,10 @@ func _build_ui() -> void:
 	row.alignment = BoxContainer.ALIGNMENT_END
 	row.add_theme_constant_override("separation", 10)
 	vb.add_child(row)
-	_skip_btn = Button.new(); _skip_btn.text = "Tutorial überspringen"
+	_skip_btn = UITheme.btn("", "GhostButton"); _skip_btn.text = "Tutorial überspringen"
 	_skip_btn.pressed.connect(_on_skip)
 	row.add_child(_skip_btn)
-	_next_btn = Button.new(); _next_btn.text = "Weiter"
+	_next_btn = UITheme.btn("", "PrimaryButton"); _next_btn.text = "Weiter"
 	_next_btn.pressed.connect(_on_next)
 	row.add_child(_next_btn)
 
@@ -273,6 +275,7 @@ func _build_ui() -> void:
 func start(track: String = "basic") -> void:
 	if not TRACKS.has(track): track = "basic"
 	_track = track
+	GameState.tutorial_shows_all = track != "basic"
 	_steps = (TRACKS[track] as Dictionary)["steps"] as Array
 	_step = 0
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -287,6 +290,7 @@ func _pause_game() -> void:
 
 func _unpause_game() -> void:
 	GameState.tutorial_active = false
+	GameState.tutorial_shows_all = false
 	if _game_ctrl != null:
 		_game_ctrl.call_deferred("set_simulation_paused", false)
 
@@ -337,7 +341,7 @@ func _draw() -> void:
 	var r: Rect2 = _highlight_target.get_global_rect()
 	r.position -= global_position
 	var pulse: float = 0.5 + 0.5 * sin(Time.get_ticks_msec() / 1000.0 * 4.0)
-	var col := Color(1.0, 0.85, 0.15, 0.55 + 0.35 * pulse)
+	var col := Color(UITheme.C_ACCENT_HI, 0.55 + 0.35 * pulse)
 	draw_rect(r.grow(5.0 + pulse * 2.0), col, false, 3.5)
 
 func _on_next() -> void:

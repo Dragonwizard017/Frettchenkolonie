@@ -424,6 +424,39 @@ func get_worker_trait_bonus() -> float:
 			total += 0.10
 	return total / float(assigned_workers.size())
 
+## Warum steht dieses Gebäude still? {} = alles in Ordnung, sonst {"icon", "text"}.
+## Wird über dem Gebäude und im Infofenster gezeigt.
+func get_problem() -> Dictionary:
+	if is_under_construction: return {}
+	var needs_staff: bool = max_workers > 0 and not (btype in ["STORAGE", "HAPPINESS", "DECO", "GRAVEYARD", "HOUSING"])
+	if needs_staff and assigned_workers.is_empty() and get_effective_worker_cap() > 0:
+		return {"icon": "👥", "text": "Keine Arbeiter"}
+	if is_local_storage_full() and not has_hauler():
+		return {"icon": "📦", "text": "Zwischenlager voll"}
+	if btype == "PROCESSOR" and needs_input and not assigned_workers.is_empty():
+		var chain: Dictionary = BuildingData.PRODUCTION_CHAINS.get(produces, {}) as Dictionary
+		var missing: PackedStringArray = []
+		for r in (chain.get("inputs", {}) as Dictionary):
+			if not ResourceSys.pool_has(colony_id, str(r), float((chain["inputs"] as Dictionary)[r])): missing.append(BuildingData.res_name(str(r)))
+		if not missing.is_empty(): return {"icon": "⏳", "text": "Es fehlt: " + ", ".join(missing)}
+	if btype == "FARMHOUSE" and not assigned_workers.is_empty() and FarmSys.count_in_district(district_id) == 0:
+		return {"icon": "🌾", "text": "Keine Felder im Bezirk"}
+	return {}
+
+## Laune -> Arbeitstempo: 0 Glück = 80 %, 50 = 100 %, 100 = 120 % (Durchschnitt der Arbeiter).
+const MOOD_MIN: float = 0.8
+const MOOD_RANGE: float = 0.4
+func get_worker_mood() -> float:
+	if assigned_workers.is_empty(): return 1.0
+	var total: float = 0.0
+	for w in assigned_workers:
+		total += float((w as FerretEntity).needs.get("happiness", 50.0))
+	return MOOD_MIN + MOOD_RANGE * total / float(assigned_workers.size()) / 100.0
+
+## Gemeinsamer Leistungsfaktor der Belegschaft (Eigenschaften und Laune) für alle Produktionsformeln.
+func get_worker_efficiency() -> float:
+	return (1.0 + get_worker_trait_bonus()) * get_worker_mood()
+
 @warning_ignore("unused_parameter")
 func _collect(dt: float, world: Array) -> void:
 	if collects_resource == "": return
@@ -432,7 +465,8 @@ func _collect(dt: float, world: Array) -> void:
 	var workers: int = get_active_worker_count()
 	if workers == 0: return
 	var level_bonus: float = float(level - 1) * 0.35
-	var base_rate: float = production_speed * dt * float(workers) * 0.35 * (1.0 + get_worker_trait_bonus())
+	var base_rate: float = production_speed * dt * float(workers) * 0.35 * get_worker_efficiency()
+	base_rate *= SeasonSys.yield_for(collects_resource, id)
 	if collects_resource == "WATER":
 		# Bug-Fix/Feature (Wasserphysik): Fördermenge hängt jetzt vom
 		# TATSAECHLICHEN, simulierten Wasserstand in der Umgebung ab
@@ -511,7 +545,7 @@ func _process(dt: float) -> void:
 	if is_local_storage_full(): return
 	if needs_input and not ResourceSys.can_produce(produces): return
 	var bonus: float = float(workers) / maxf(1.0, float(max_workers))
-	production_progress += dt * production_speed * bonus * (1.0 + waterwheel_boost) * (1.0 + get_worker_trait_bonus())
+	production_progress += dt * production_speed * bonus * (1.0 + waterwheel_boost) * get_worker_efficiency()
 	var chain: Dictionary = chains[produces]
 	var chain_time: float = float(chain.get("time", 5.0))
 	if production_progress >= chain_time:
@@ -530,7 +564,7 @@ func _multi_process(dt: float) -> void:
 	if workers == 0: return
 	if is_local_storage_full(): return
 	var bonus: float = float(workers) / maxf(1.0, float(max_workers))
-	production_progress += dt * production_speed * bonus * (1.0 + get_worker_trait_bonus())
+	production_progress += dt * production_speed * bonus * get_worker_efficiency()
 	var priority: Array = ["STEW", "COOKED_MEAT", "BREAD", "FOOD"]
 	var chosen: String = ""
 	for r in priority:
@@ -549,7 +583,7 @@ func _hunt(dt: float) -> void:
 	var workers: int = get_active_worker_count()
 	if workers == 0: return
 	if is_local_storage_full(): return
-	var rate: float = production_speed * dt * maxf(1.0, float(workers)) * 0.04 * (1.0 + get_worker_trait_bonus())
+	var rate: float = production_speed * dt * maxf(1.0, float(workers)) * 0.04 * get_worker_efficiency() * SeasonSys.yield_for("MEAT")
 	local_add("MEAT", rate)
 
 ## Feature (v14.5, Timberborn-Feld-System): ersetzt die alte, rein
@@ -569,7 +603,7 @@ func _farmhouse(dt: float) -> void:
 	var workers: int = get_active_worker_count()
 	if workers == 0: return
 	_farmhouse_timer += dt
-	var interval: float = FARMHOUSE_BASE_INTERVAL / (float(workers) * production_speed * (1.0 + get_worker_trait_bonus()))
+	var interval: float = FARMHOUSE_BASE_INTERVAL / (float(workers) * production_speed * get_worker_efficiency())
 	if _farmhouse_timer < interval: return
 	_farmhouse_timer = 0.0
 	if FarmSys.count_in_district(district_id) == 0:

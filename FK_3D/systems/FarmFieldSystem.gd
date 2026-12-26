@@ -30,10 +30,16 @@ const GROWTH_TIME: float = 200.0
 ## framerate-abhängig: bei 60 FPS ~1.2 Wasser/s pro Feld).
 const DROUGHT_WATER_COST: float = 0.02
 
+## v16.23: Der Bewässerungskanal versorgt Felder in seinem Radius (vorher war er nur ein weiterer Brunnen).
+const IRRIGATION_BONUS: float = 1.5
+var _watered: Dictionary = {}        # Feld-Schlüssel -> true
+var _water_check: float = 0.0
+
 var fields: Dictionary = {}  # "x_y" (String) -> {tile_x,tile_y,state,growth,district_id}
 
 func init() -> void:
 	fields = {}
+	_watered = {}; _water_check = 0.0
 
 func _key(tx: int, ty: int) -> String:
 	return "%d_%d" % [tx, ty]
@@ -78,6 +84,21 @@ func get_district_stats(did: int) -> Dictionary:
 			"READY":   stats["ready"]   = int(stats["ready"]) + 1
 	return stats
 
+func is_watered(tx: int, ty: int) -> bool:
+	return _watered.has(_key(tx, ty))
+
+func refresh_watered() -> void:
+	_watered = {}
+	for b in BuildingSys.buildings:
+		var be: BuildingEntity = b
+		if be.id != "IRRIGATION" or be.is_under_construction or be.assigned_workers.is_empty(): continue
+		var r2: float = float(be.collection_radius * be.collection_radius)
+		for k in fields:
+			var f: Dictionary = fields[k]
+			var dx: float = float(int(f["tile_x"]) - be.tile_x); var dy: float = float(int(f["tile_y"]) - be.tile_y)
+			if dx * dx + dy * dy <= r2 and DistrictSys.district_colony(int(f.get("district_id", 0))) == be.colony_id:
+				_watered[k] = true
+
 func has_growing_fields() -> bool:
 	for k in fields:
 		if str((fields[k] as Dictionary).get("state", "")) == "GROWING": return true
@@ -90,21 +111,28 @@ func has_growing_fields() -> bool:
 ## statt es (wie früher bei CROP_FIELD) hart zu blockieren.
 func update(dt: float) -> void:
 	if fields.is_empty(): return
+	var season: float = SeasonSys.field_growth()
+	if season <= 0.0: return   # Winterruhe
+	_water_check -= dt
+	if _water_check <= 0.0:
+		_water_check = 2.0; refresh_watered()
 	var drought: bool = DroughtSys.is_drought
 	for k in fields:
 		var f: Dictionary = fields[k]
 		if str(f.get("state", "")) != "GROWING": continue
-		var factor: float = 1.0
-		if drought:
+		var factor: float = season
+		if _watered.has(k):
+			factor *= IRRIGATION_BONUS     # bewässert: schneller, und die Dürre schadet nicht
+		elif drought:
 			var w_cost: float = DROUGHT_WATER_COST * dt
 			# v16.0: das Wasser kommt aus dem Tank der Kolonie, zu der der Bezirk des Feldes gehört.
 			var prev_colony: int = ResourceSys.current_colony
 			ResourceSys.use_colony(DistrictSys.district_colony(int(f.get("district_id", 0))))
 			if ResourceSys.has_water(w_cost):
 				ResourceSys.remove_water(w_cost)
-				factor = 0.5
+				factor *= 0.5
 			else:
-				factor = 0.15
+				factor *= 0.15
 			ResourceSys.use_colony(prev_colony)
 		var g: float = minf(1.0, float(f.get("growth", 0.0)) + dt * factor / GROWTH_TIME)
 		f["growth"] = g

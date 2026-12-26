@@ -306,28 +306,6 @@ const BUILDING_VISUALS: Dictionary = {
 	"STORAGE_ADV":         {"color": Color(0.80,0.65,0.30), "h": 2.5},
 }
 
-const BUILDING_EMOJIS: Dictionary = {
-	"CONSTRUCTION_YARD_1":"🏗","CONSTRUCTION_YARD_2":"🏗",
-	"ENGINEERS_GUILD":"🏗","CONSTRUCTION_OFFICE":"🏗",
-	"LUMBERJACK":"🪓","QUARRY":"⛏","BERRY_GATHERER":"🫐",
-	"WELL":"🪣","WATER_TOWER":"⛲","WATER_PUMP":"🚿",
-	"AQUEDUCT":"🌊","IRRIGATION":"💧","RESERVOIR":"🏗",
-	"STORAGE":"📦","LARGE_STORAGE":"📦","FOOD_STORE":"🍱",
-	"WAREHOUSE":"📦","HOUSE":"🏠","GATHERING_PLACE":"🎪",
-	"TAVERN":"🍺","BATHHOUSE":"🛁","THEATER":"🎭",
-	"GARDEN":"🌻","FARMHOUSE":"🚜",
-	"FORESTER":"🌲","SAWMILL":"🪚","WORKSHOP":"🔨",
-	"COOKHOUSE":"🍲","HUNTER_HUT":"🏹","EXPEDITION_CAMP":"🗺",
-	"GRAVEYARD":"🪦","IRON_MINE":"⛏","COAL_MINE":"⚫",
-	"SMELTER":"🔥","BLAST_FURNACE":"🔥","MACHINE_FACTORY":"🤖",
-	"WATERWHEEL":"⚙","STATUE":"🗿","DYNAMITE_WORKSHOP":"🧨",
-	"DAM":"🧱","TOWN_HALL":"🏛️","STATION":"🚉","DEPOT":"🚂","OBSERVATORY":"🔭",
-	"DECO_FLOWERS":"🌸","DECO_MUSHROOM":"🍄","DECO_LANTERN":"🪔",
-	"DECO_STONES":"🪨","DECO_BUSH":"🌿",
-	"RESEARCH_HUT":"🔭","NURSERY":"🧸","DISTRICT_GATE":"🚪",
-	"WORKSHOP_ADV":"🔩","QUARRY_ADV":"⛏","DAM_ADV":"🧱",
-	"GARDEN_ADV":"🌾","HOUSE_ADV":"🏡","CONSTRUCTION_YARD_1_ADV":"🏗","STORAGE_ADV":"📦",
-}
 
 # ── State ─────────────────────────────────────────────────────────────────────
 var world:    Array = []
@@ -594,12 +572,16 @@ func _place_rocks() -> void:
 			lbl.no_depth_test = true
 			lbl.modulate = Color(1.0, 1.0, 1.0, 0.85)
 			lbl.position = base_pos + Vector3(0.0, 0.9, 0.0)
+			lbl.font = UITheme.font_icon()
+			lbl.visible = false
+			_resource_labels.append(lbl)
 			_rocks_node.add_child(lbl)
 
 ## Feature (v14.3): dasselbe für IRON, mit dunklerem Gestein + rostroten
 ## Erzadern und einem "⛏️"-Icon statt "🪨" - auf einen Blick von Stein
 ## unterscheidbar.
 func _place_ore_deposits() -> void:
+	_resource_labels = _resource_labels.filter(func(l): return is_instance_valid(l) and not l.is_queued_for_deletion())
 	if _ore_node:
 		_ore_node.queue_free(); _ore_node = null
 	_ore_nodes.clear()
@@ -626,6 +608,9 @@ func _place_ore_deposits() -> void:
 			lbl.no_depth_test = true
 			lbl.modulate = Color(1.0, 0.9, 0.75, 0.9)
 			lbl.position = base_pos + Vector3(0.0, 0.9, 0.0)
+			lbl.font = UITheme.font_icon()
+			lbl.visible = false
+			_resource_labels.append(lbl)
 			_ore_node.add_child(lbl)
 
 ## Feature (v10.10): wird periodisch (gedrosselt, siehe GameController) auf-
@@ -1420,16 +1405,13 @@ func _spawn_building(b: BuildingEntity) -> void:
 		if not b.is_under_construction:
 			root.add_child(roof_mi)
 
-	# ── Emoji-Label ──
-	var lbl := Label3D.new()
-	lbl.text       = BUILDING_EMOJIS.get(b.id, "🏠")
-	lbl.pixel_size = 0.008
-	lbl.font_size  = 60
-	lbl.billboard  = BaseMaterial3D.BILLBOARD_ENABLED
-	lbl.no_depth_test = true
-	lbl.position   = Vector3(0.0, bh + 0.9, 0.0)
+	# ── Symbol über dem Gebäude (v16.21) ── nur bei Auswahl, Problem oder "Symbole immer zeigen",
+	# siehe refresh_status_labels(). Vorher schwebte über jedem Haus dauerhaft ein Emoji samt Balken.
+	var lbl := _world_label(b.icon, 60, 0.008, Vector3(0.0, bh + 0.9, 0.0))
+	lbl.visible = GraphicsSettings.show_icons
 	root.add_child(lbl)
-
+	root.set_meta("icon_lbl", lbl)
+	root.set_meta("base_icon", lbl.text)
 	# ── Produktions-Anzeige (v14.0, Nutzerwunsch "zeige bei Fabriken an, was
 	# sie produzieren"): kleines Icon der Ausgabe-Ressource seitlich neben
 	# dem Gebäude-Icon, permanent sichtbar statt erst nach Anklicken im
@@ -1451,14 +1433,17 @@ func _spawn_building(b: BuildingEntity) -> void:
 				joined += str(out_icons[i])
 				if i < out_icons.size() - 1: joined += " "
 			var out_lbl := Label3D.new()
-			out_lbl.text = "→ " + joined
+			out_lbl.text = "➡ " + joined
 			out_lbl.pixel_size = 0.0055
 			out_lbl.font_size  = 34
 			out_lbl.modulate = Color(1.0, 0.95, 0.75)
 			out_lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 			out_lbl.no_depth_test = true
 			out_lbl.position = Vector3(0.0, bh + 0.55, 0.0)
+			out_lbl.font = UITheme.font_icon()
 			root.add_child(out_lbl)
+			out_lbl.visible = GraphicsSettings.show_icons
+			root.set_meta("out_lbl", out_lbl)
 
 	# ── Baustellen-Overlay ──
 	if b.is_under_construction:
@@ -1469,6 +1454,7 @@ func _spawn_building(b: BuildingEntity) -> void:
 		prog_lbl.billboard  = BaseMaterial3D.BILLBOARD_ENABLED
 		prog_lbl.no_depth_test = true
 		prog_lbl.position   = Vector3(0.0, bh + 1.7, 0.0)
+		prog_lbl.font = UITheme.font_icon()
 		root.add_child(prog_lbl)
 
 	# ── Lager-Füllstandsanzeige (v11.0, Lagersystem) ──
@@ -1485,6 +1471,7 @@ func _spawn_building(b: BuildingEntity) -> void:
 		store_lbl.billboard  = BaseMaterial3D.BILLBOARD_ENABLED
 		store_lbl.no_depth_test = true
 		store_lbl.position   = Vector3(0.0, bh + 1.35, 0.0)
+		store_lbl.visible = false
 		root.add_child(store_lbl)
 		_storage_labels[key] = store_lbl
 
@@ -1497,7 +1484,44 @@ func _spawn_building(b: BuildingEntity) -> void:
 ## Produktionsgebäude (grüne → rote Färbung je näher am Limit), ohne die
 ## Gebäude-Nodes selbst neu aufzubauen - regelmässig (nicht jeden Frame)
 ## von GameController._process() aufgerufen.
+func _world_label(text: String, font_size: int, px: float, pos: Vector3) -> Label3D:
+	var l := Label3D.new()
+	l.text = text; l.font = UITheme.font_icon(); l.font_size = font_size; l.pixel_size = px
+	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	l.no_depth_test = true
+	l.modulate = UITheme.C_TEXT
+	l.outline_modulate = Color(UITheme.C_PANEL_DEEP, 0.9); l.outline_size = 14
+	l.position = pos
+	return l
+
+var _resource_labels: Array = []
+
+## v16.21: entscheidet, welche Symbole in der Welt sichtbar sind.
+##  - Gebäude: ausgewählt -> Symbol, Produkt, Lagerbalken. Problem -> Warnsymbol. Sonst nichts.
+##  - Fels/Erz: nur, solange man baut (dann hilft es bei der Platzwahl).
+func refresh_status_labels(buildings: Array) -> void:
+	var all: bool = GraphicsSettings.show_icons
+	var placing: bool = not GameState.placement_mode.is_empty()
+	for l in _resource_labels:
+		if is_instance_valid(l): (l as Label3D).visible = all or placing
+	for b in buildings:
+		var be: BuildingEntity = b
+		var key: String = "%d,%d" % [be.tile_x, be.tile_y]
+		if not _building_nodes.has(key): continue
+		var root: Node = _building_nodes[key]
+		if not is_instance_valid(root) or not root.has_meta("icon_lbl"): continue
+		var sel: bool = be == selected_building
+		var prob: Dictionary = {} if ColonySys.is_npc(be.colony_id) else be.get_problem()
+		var lbl: Label3D = root.get_meta("icon_lbl")
+		lbl.visible = sel or all or not prob.is_empty()
+		lbl.text = str(prob["icon"]) if not prob.is_empty() else str(root.get_meta("base_icon"))
+		lbl.modulate = UITheme.C_ACCENT if not prob.is_empty() else UITheme.C_TEXT
+		if root.has_meta("out_lbl"): (root.get_meta("out_lbl") as Label3D).visible = sel or all
+		if _storage_labels.has(key) and is_instance_valid(_storage_labels[key]):
+			(_storage_labels[key] as Label3D).visible = sel or all
+
 func refresh_storage_labels(buildings: Array) -> void:
+	refresh_status_labels(buildings)
 	for b in buildings:
 		var be: BuildingEntity = b
 		if be.is_under_construction or be.local_storage_capacity <= 0.0: continue
@@ -1933,6 +1957,22 @@ func _on_ferret_born(f: RefCounted) -> void:
 	fe.react_clip = "Jump_Joy"
 	fe.react_until = Time.get_ticks_msec() / 1000.0 + 1.2
 
+## v16.24: kleiner Erdhügel über einem buddelnden Frettchen.
+func _update_mound(fn: Node3D, fe: FerretEntity, ground: Vector3) -> void:
+	var m: MeshInstance3D = fn.get_meta("mound") as MeshInstance3D if fn.has_meta("mound") else null
+	if fe.dig_depth <= 0.02:
+		if m != null: m.visible = false
+		return
+	if m == null:
+		m = MeshInstance3D.new()
+		var sm := SphereMesh.new(); sm.radius = 0.34; sm.height = 0.36; sm.radial_segments = 7; sm.rings = 3
+		var mat := StandardMaterial3D.new(); mat.albedo_color = Color(0.36, 0.25, 0.15); mat.roughness = 1.0
+		sm.material = mat; m.mesh = sm
+		_ferret_root.add_child(m); fn.set_meta("mound", m)
+	m.visible = true
+	m.position = ground
+	m.scale = Vector3.ONE * (0.4 + 0.6 * fe.dig_depth)
+
 func update_ferrets(ferrets: Array) -> void:
 	if not _anim_signals_connected:
 		_anim_signals_connected = true
@@ -1973,6 +2013,7 @@ func update_ferrets(ferrets: Array) -> void:
 		var fn: Node3D = _ferret_nodes[i] as Node3D
 		if i >= ferrets.size():
 			fn.visible = false
+			if fn.has_meta("mound"): (fn.get_meta("mound") as Node3D).visible = false
 			continue
 		fn.visible = true
 		var fe: FerretEntity = ferrets[i] as FerretEntity
@@ -2065,7 +2106,8 @@ func update_ferrets(ferrets: Array) -> void:
 		fn.rotation.x = rot_x
 		fn.rotation.z = rot_z
 
-		fn.position = Vector3(wp3.x + sub_x, wp3.y + FERRET_Y + bob_y, wp3.z + sub_z)
+		fn.position = Vector3(wp3.x + sub_x, wp3.y + FERRET_Y + bob_y - fe.dig_depth * 1.1, wp3.z + sub_z)
+		_update_mound(fn, fe, Vector3(wp3.x + sub_x, wp3.y, wp3.z + sub_z))
 		var dir: Vector2 = fe.target_pos - fe.pos
 		if dir.length() > 0.05 and not is_idle_at_work:
 			fn.rotation.y = atan2(dir.x, dir.y) + FERRET_ROT_OFFSET

@@ -9,6 +9,8 @@ enum State { MAIN_MENU, WORLD_CREATION, PLAYING, PAUSED, GAME_OVER, LOAD_SCREEN,
 # Speicherstände/Zustandsnummern bleiben dadurch unverändert gültig.
 var current_state: State = State.MAIN_MENU
 var game_speed: float = 1.0
+## v16.21: Rundgänge "Systeme"/"Kolonien & Schiene" zeigen auf Knöpfe, die sonst erst später erscheinen.
+var tutorial_shows_all: bool = false
 var _speed_before_pause: float = 1.0
 var is_day: bool = true
 var dev_mode: bool = false
