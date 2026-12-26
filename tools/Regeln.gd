@@ -18,6 +18,7 @@ func _ready() -> void:
 	_fundament()
 	_look()
 	_faden()
+	_verzahnung()
 	await get_tree().process_frame
 	print("[TEST] FERTIG - %d Fehler" % fails)
 	get_tree().quit(1 if fails > 0 else 0)
@@ -133,3 +134,47 @@ func _faden() -> void:
 			if bid in (TechTreeSys.EPOCHS[e2]["unlocks"] as Array):
 				var want: int = int(TechTreeSys.EPOCHS[e2]["epoch"])
 				if int(BuildingData.BUILDINGS[bid]["epoch"]) != want: ok(false, "Epoche von %s passt nicht" % bid)
+
+func _verzahnung() -> void:
+	print("[TEST] == Verzahnung (v16.23)")
+	gc.call("start_new_game", "SMALL", "qa-seed", "QA")
+	_season(1)
+	FarmSys.register_field(20, 20, 0); FarmSys.register_field(20, 38, 0)
+	for f in FarmSys.fields.values(): f["state"] = "GROWING"
+	var ir: BuildingEntity = BuildingSys.build_free("IRRIGATION", 22, 20, gc.world)
+	ir.assign_worker(PopMgr.ferrets[0])
+	FarmSys.update(40.0)
+	var near: float = float(FarmSys.get_field(20, 20)["growth"]); var far: float = float(FarmSys.get_field(20, 38)["growth"])
+	ok(is_equal_approx(near, far * 1.5), "Bewässerung: Feld wächst 50 %% schneller (%.3f / %.3f)" % [near, far])
+	DroughtSys.is_drought = true; ResourceSys.water = 0.0
+	FarmSys.update(20.0)
+	ok(float(FarmSys.get_field(20, 20)["growth"]) - near > (float(FarmSys.get_field(20, 38)["growth"]) - far) * 5.0, "Bewässerte Felder trotzen der Dürre")
+	DroughtSys.is_drought = false
+	ok(RailSys.TRAIN_COSTS.has("MACHINES"), "Lokomotiven brauchen Maschinen")
+	# jedes Produkt hat eine Epoche, in der auch alle Zutaten herstellbar sind
+	var made: Dictionary = {"WHEAT": 2, "MEAT": 2, "BERRIES": 1, "WOOD": 1, "STONE": 1}
+	for pass_i in 6:
+		for bid in BuildingData.BUILDINGS:
+			var d: Dictionary = BuildingData.BUILDINGS[bid]
+			var out: String = str(d.get("produces", d.get("collects_resource", "")))
+			if out != "" and not made.has(out): made[out] = int(d["epoch"])
+	for bid2 in BuildingData.BUILDINGS:
+		var d2: Dictionary = BuildingData.BUILDINGS[bid2]
+		for r in d2["costs"]:
+			if int(made.get(r, 99)) > int(d2["epoch"]): ok(false, "%s kostet %s zu früh" % [bid2, r])
+		if str(d2.get("produces", "")) != "":
+			for r2 in BuildingData.PRODUCTION_CHAINS[d2["produces"]]["inputs"]:
+				if int(made.get(r2, 99)) > int(d2["epoch"]): ok(false, "%s braucht %s zu früh" % [bid2, r2])
+	# Expeditionen
+	gc.call("start_new_game", "HUGE", "qa-seed", "QA")
+	var before: float = ExploreSys.fraction()
+	var ex = ExpeditionSys.Expedition.new(); ex.days_total = 4.0
+	for i in 3: ex.ferrets.append(PopMgr.ferrets.pop_back())
+	var pop: int = PopMgr.ferrets.size()
+	ExpeditionSys._finish_expedition(ex)
+	ok(ExploreSys.fraction() > before, "Expedition deckt Nebel auf (%.0f %% -> %.0f %%)" % [before * 100.0, ExploreSys.fraction() * 100.0])
+	ok(PopMgr.ferrets.size() >= pop + 3, "alle Frettchen kommen zurück")
+	NeighborSys.check_discovery(2.0)
+	var known: int = 0
+	for cid in NeighborSys.cids(): if NeighborSys.is_discovered(cid): known += 1
+	ok(known >= 1, "lange Expedition findet ein Nachbardorf")

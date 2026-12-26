@@ -306,28 +306,6 @@ const BUILDING_VISUALS: Dictionary = {
 	"STORAGE_ADV":         {"color": Color(0.80,0.65,0.30), "h": 2.5},
 }
 
-const BUILDING_EMOJIS: Dictionary = {
-	"CONSTRUCTION_YARD_1":"🏗","CONSTRUCTION_YARD_2":"🏗",
-	"ENGINEERS_GUILD":"🏗","CONSTRUCTION_OFFICE":"🏗",
-	"LUMBERJACK":"🪓","QUARRY":"⛏","BERRY_GATHERER":"🫐",
-	"WELL":"🪣","WATER_TOWER":"⛲","WATER_PUMP":"🚿",
-	"AQUEDUCT":"🌊","IRRIGATION":"💧","RESERVOIR":"🏗",
-	"STORAGE":"📦","LARGE_STORAGE":"📦","FOOD_STORE":"🍱",
-	"WAREHOUSE":"📦","HOUSE":"🏠","GATHERING_PLACE":"🎪",
-	"TAVERN":"🍺","BATHHOUSE":"🛁","THEATER":"🎭",
-	"GARDEN":"🌻","FARMHOUSE":"🚜",
-	"FORESTER":"🌲","SAWMILL":"🪚","WORKSHOP":"🔨",
-	"COOKHOUSE":"🍲","HUNTER_HUT":"🏹","EXPEDITION_CAMP":"🗺",
-	"GRAVEYARD":"🪦","IRON_MINE":"⛏","COAL_MINE":"⚫",
-	"SMELTER":"🔥","BLAST_FURNACE":"🔥","MACHINE_FACTORY":"🤖",
-	"WATERWHEEL":"⚙","STATUE":"🗿","DYNAMITE_WORKSHOP":"🧨",
-	"DAM":"🧱","TOWN_HALL":"🏛️","STATION":"🚉","DEPOT":"🚂","OBSERVATORY":"🔭",
-	"DECO_FLOWERS":"🌸","DECO_MUSHROOM":"🍄","DECO_LANTERN":"🪔",
-	"DECO_STONES":"🪨","DECO_BUSH":"🌿",
-	"RESEARCH_HUT":"🔭","NURSERY":"🧸","DISTRICT_GATE":"🚪",
-	"WORKSHOP_ADV":"🔩","QUARRY_ADV":"⛏","DAM_ADV":"🧱",
-	"GARDEN_ADV":"🌾","HOUSE_ADV":"🏡","CONSTRUCTION_YARD_1_ADV":"🏗","STORAGE_ADV":"📦",
-}
 
 # ── State ─────────────────────────────────────────────────────────────────────
 var world:    Array = []
@@ -1429,7 +1407,7 @@ func _spawn_building(b: BuildingEntity) -> void:
 
 	# ── Symbol über dem Gebäude (v16.21) ── nur bei Auswahl, Problem oder "Symbole immer zeigen",
 	# siehe refresh_status_labels(). Vorher schwebte über jedem Haus dauerhaft ein Emoji samt Balken.
-	var lbl := _world_label(BUILDING_EMOJIS.get(b.id, "🏠"), 60, 0.008, Vector3(0.0, bh + 0.9, 0.0))
+	var lbl := _world_label(b.icon, 60, 0.008, Vector3(0.0, bh + 0.9, 0.0))
 	lbl.visible = GraphicsSettings.show_icons
 	root.add_child(lbl)
 	root.set_meta("icon_lbl", lbl)

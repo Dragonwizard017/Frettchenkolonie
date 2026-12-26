@@ -1968,7 +1968,8 @@ func _select_tile(tx: int, ty: int) -> void:
 			ResourceSys.remove("TOOLS", 5); tile["ruin"] = false
 			ResourceSys.force_add("WOOD", float(randi_range(10,30)))
 			ResourceSys.force_add("STONE", float(randi_range(5,20)))
-			GameState.notify("Ruine erkundet! Beute gefunden!"); _on_hud_update()
+			ResourceSys.add_science(20.0)
+			GameState.notify("🏛️ Ruine erkundet: Baustoffe und altes Wissen (+20 🔬) gefunden!"); _on_hud_update()
 
 func sell_selected_building() -> void:
 	if renderer.selected_building == null: return

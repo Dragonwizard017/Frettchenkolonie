@@ -134,7 +134,7 @@ const BUILDINGS: Dictionary = {
 		"name": "Wasserturm", "type": "COLLECTOR", "epoch": 2,
 		"costs": {"PLANKS": 25, "STONE": 30}, "max_workers": 2,
 		"collection_radius": 10, "collects_resource": "WATER",
-		"production_speed": 3.5, "water_capacity": 300,
+		"production_speed": 2.0, "water_capacity": 450,
 		"happiness_bonus": 4, "icon": "⛲", "construction_work": 85
 	},
 	"TAVERN": {
@@ -233,7 +233,7 @@ const BUILDINGS: Dictionary = {
 	"RESERVOIR": {
 		"name": "Wasserreservoir", "type": "STORAGE", "epoch": 2,
 		"costs": {"STONE": 40, "PLANKS": 20}, "max_workers": 0,
-		"water_capacity": 500, "icon": "🏗️", "construction_work": 90
+		"water_capacity": 500, "icon": "🌊", "construction_work": 90
 	},
 	"FOOD_STORE": {
 		"name": "Lebensmittellager", "type": "STORAGE", "epoch": 2,
@@ -271,7 +271,7 @@ const BUILDINGS: Dictionary = {
 		"icon": "🏹", "construction_work": 55
 	},
 	"DYNAMITE_WORKSHOP": {
-		"name": "Sprengstoffwerk", "type": "PROCESSOR", "epoch": 2,
+		"name": "Sprengstoffwerk", "type": "PROCESSOR", "epoch": 3,
 		"costs": {"PLANKS": 30, "STONE": 20}, "max_workers": 2,
 		"produces": "DYNAMITE", "production_speed": 1.0,
 		"needs_input": true, "input_resources": ["COAL", "IRON"],
@@ -279,7 +279,7 @@ const BUILDINGS: Dictionary = {
 	},
 	"DECO_LANTERN": {
 		"name": "Laterne", "type": "DECO", "epoch": 2,
-		"costs": {"IRON": 3, "WOOD": 2}, "max_workers": 0,
+		"costs": {"WOOD": 4, "TOOLS": 1}, "max_workers": 0,
 		"happiness_bonus": 4, "happiness_radius": 6,
 		"icon": "🪔", "construction_work": 15
 	},
@@ -299,7 +299,7 @@ const BUILDINGS: Dictionary = {
 		"name": "Kohlemine", "type": "COLLECTOR", "epoch": 3,
 		"costs": {"PLANKS": 35, "STONE": 25}, "max_workers": 3,
 		"collection_radius": 6, "collects_resource": "COAL",
-		"production_speed": 1.0, "icon": "⚫", "construction_work": 100
+		"production_speed": 1.0, "icon": "⚒️", "construction_work": 100
 	},
 	"SMELTER": {
 		"name": "Schmelze", "type": "PROCESSOR", "epoch": 3,
@@ -313,7 +313,7 @@ const BUILDINGS: Dictionary = {
 		"costs": {"STONE": 80, "PLANKS": 40}, "max_workers": 3,
 		"collection_radius": 14, "collects_resource": "WATER",
 		"production_speed": 6.0, "water_capacity": 800,
-		"happiness_bonus": 6, "icon": "🌊", "construction_work": 160
+		"happiness_bonus": 6, "icon": "🌉", "construction_work": 160
 	},
 	"THEATER": {
 		"name": "Theater", "type": "HAPPINESS", "epoch": 3,
@@ -330,7 +330,7 @@ const BUILDINGS: Dictionary = {
 		"name": "Bewässerungskanal", "type": "COLLECTOR", "epoch": 3,
 		"costs": {"STONE": 60, "PLANKS": 30}, "max_workers": 2,
 		"collection_radius": 12, "collects_resource": "WATER",
-		"production_speed": 4.0, "water_capacity": 400,
+		"production_speed": 1.5, "water_capacity": 400,
 		"icon": "💧", "construction_work": 130
 	},
 	# ── Epoche 4 ──────────────────────────────────────────────────────────────
@@ -351,7 +351,7 @@ const BUILDINGS: Dictionary = {
 		"costs": {"STONE": 80, "IRON_BARS": 20, "PLANKS": 30}, "max_workers": 4,
 		"produces": "STEEL", "production_speed": 0.6,
 		"needs_input": true, "input_resources": ["IRON_BARS", "COAL"],
-		"icon": "🔥", "construction_work": 280
+		"icon": "🌋", "construction_work": 280
 	},
 	"STATUE": {
 		"name": "Statue", "type": "HAPPINESS", "epoch": 5,
