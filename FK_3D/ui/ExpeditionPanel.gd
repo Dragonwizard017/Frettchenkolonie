@@ -40,7 +40,7 @@ func _refresh() -> void:
 			var d_elapsed: float = float(expd.get("days_elapsed") if expd is Dictionary else expd.days_elapsed)
 			var d_total:   float = float(expd.get("days_total")   if expd is Dictionary else expd.days_total)
 			var ename: String    = str(expd.get("exp_name")       if expd is Dictionary else expd.exp_name)
-			lbl.text = "%s  %.0f/%.0f Tage" % [ename, d_elapsed, d_total]
+			lbl.text = "%s  %.1f/%.0f Tage" % [ename, d_elapsed, d_total]
 			lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL; row.add_child(lbl)
 			var bar := ProgressBar.new(); bar.value = d_elapsed/maxf(1.0,d_total)*100.0
 			bar.custom_minimum_size = Vector2(80,0); row.add_child(bar)
@@ -52,7 +52,7 @@ func _refresh() -> void:
 	var fspin := SpinBox.new(); fspin.min_value=1; fspin.max_value=4; fspin.value=2
 	ctrl_row.add_child(fspin)
 	ctrl_row.add_child(_lbl("  Tage:"))
-	var dspin := SpinBox.new(); dspin.min_value=3; dspin.max_value=12; dspin.value=5
+	var dspin := SpinBox.new(); dspin.min_value=ExpeditionSys.MIN_DAYS; dspin.max_value=ExpeditionSys.MAX_DAYS; dspin.value=2
 	ctrl_row.add_child(dspin)
 
 	var send_btn := Button.new()

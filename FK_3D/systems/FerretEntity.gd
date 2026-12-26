@@ -37,7 +37,8 @@ var spec_days: float = 0.0
 ## Zähl-Logik. Schwellwert bewusst konservativ (Nutzer-Entscheidung:
 ## strenger als der ursprüngliche 30-Tage-Vorschlag) - realistisch nur
 ## 1-3 legendäre Frettchen pro Kolonie über eine sehr lange Spielzeit.
-const LEGENDARY_THRESHOLD_DAYS: float = 50.0
+const EXPERT_DAYS: float = 2.0
+const LEGENDARY_THRESHOLD_DAYS: float = 15.0   # Spieltage; entspricht in Echtzeit etwa den alten 50 "60-Sekunden-Tagen"
 var career_building_id: String = ""
 var career_days: float = 0.0
 var is_legendary: bool = false
@@ -158,7 +159,7 @@ static func create_random() -> FerretEntity:
 	return f
 
 func update(dt: float, world: Array = [], is_day: bool = true) -> void:
-	age_days += dt / 60.0
+	age_days += DayNight.to_days(dt)
 	# Feature (Tech Tree): "Ausdauertraining" (BREEDING) lässt die Grund-
 	# bedürfnisse global langsamer absinken.
 	var decay_mult: float = 1.0 - clampf(TechTreeSys.get_global_bonus("needs_decay_reduction"), 0.0, 0.9)
@@ -229,11 +230,11 @@ func update(dt: float, world: Array = [], is_day: bool = true) -> void:
 	if assigned_building != null:
 		var ab: BuildingEntity = assigned_building
 		if not ab.is_under_construction:
-			spec_days += dt / 60.0
+			spec_days += DayNight.to_days(dt)
 			# Feature (v11.8, Frettchen-Persönlichkeiten): "Naturtalent"
 			# (TALENTED) überspringt die übliche 5-Tage-Wartezeit komplett
 			# und wird an jedem neuen Arbeitsplatz sofort zum Experten.
-			var spec_threshold: float = 0.0 if trait_id == "TALENTED" else 5.0
+			var spec_threshold: float = 0.0 if trait_id == "TALENTED" else EXPERT_DAYS
 			if spec_days >= spec_threshold and specialization != ab.btype:
 				specialization = ab.btype
 			# Feature (v11.9, Legendäre Frettchen): eigener, präziserer
@@ -247,7 +248,7 @@ func update(dt: float, world: Array = [], is_day: bool = true) -> void:
 				career_building_id = ab.id
 				career_days = 0.0
 			else:
-				career_days += dt / 60.0
+				career_days += DayNight.to_days(dt)
 			if not is_legendary and career_days >= LEGENDARY_THRESHOLD_DAYS:
 				is_legendary = true
 				legendary_title = "%s-Legende" % ab.name
@@ -726,7 +727,7 @@ func get_happiness() -> float:
 func serialize() -> Dictionary:
 	return {
 		"name": ferret_name, "health": health,
-		"needs": needs.duplicate(), "age_days": age_days,
+		"needs": needs.duplicate(), "age_days": age_days, "day_unit": 180,
 		"specialization": specialization, "spec_days": spec_days,
 		"pos_x": pos.x, "pos_y": pos.y,
 		"trait_id": trait_id,
@@ -759,6 +760,9 @@ static func deserialize(data: Dictionary) -> FerretEntity:
 	# deklarierten Feld-Defaults, .get() mit Fallback reicht hier aus.
 	f.career_building_id = str(data.get("career_building_id", ""))
 	f.career_days = float(data.get("career_days", 0.0))
+	# Alte Stände (vor v16.20) zählten Alter und Erfahrung in 60-Sekunden-Tagen.
+	if not data.has("day_unit"):
+		f.age_days /= 3.0; f.spec_days /= 3.0; f.career_days /= 3.0
 	f.is_legendary = bool(data.get("is_legendary", false))
 	f.legendary_title = str(data.get("legendary_title", ""))
 	f.legendary_accessories = (data.get("legendary_accessories", []) as Array).duplicate()

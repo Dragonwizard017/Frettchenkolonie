@@ -78,7 +78,7 @@ const ACHIEVEMENTS: Dictionary = {
 		"icon": "❄️", "category": "SURVIVAL", "condition_type": "event_flag", "reward": ""
 	},
 	"OLD_TIMER": {
-		"name": "Methusalem", "desc": "Ein Frettchen erreicht ein Alter von 60 Tagen.",
+		"name": "Methusalem", "desc": "Ein Frettchen erreicht ein Alter von 20 Tagen.",
 		"icon": "🦴", "category": "SURVIVAL", "condition_type": "stat_threshold", "reward": ""
 	},
 	"EPOCH_4": {
@@ -317,7 +317,7 @@ func _on_day_changed(day: int) -> void:
 	# lebenden Frettchen zu iterieren (kein Frame-Polling).
 	for f in PopMgr.ferrets:
 		var fe: FerretEntity = f
-		if float(fe.age_days) >= 60.0:
+		if float(fe.age_days) >= 20.0:
 			_unlock("OLD_TIMER")
 			break
 

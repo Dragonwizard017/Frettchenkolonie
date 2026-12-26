@@ -125,6 +125,13 @@ static func build(bid: String) -> String:
 		"STATION": prod.append("Haltestelle für Güterzüge: Züge laden hier Waren aus dem Lager der Kolonie und liefern Waren aus anderen Kolonien ab.")
 		"DEPOT": prod.append("Hier werden Züge gekauft und abgestellt. Ein Zug braucht eine Linie (🚂-Knopf) und ein Gleisnetz zu den Bahnhöfen.")
 		"TOWN_HALL": prod.append("Gründet eine neue Kolonie mit Gebiet (Radius %d), eigenem Lager und eigener Bevölkerung. Mind. %d Kacheln Abstand zu jedem Rathaus, %d Frettchen als Siedler." % [int(d.get("territory_radius", 0)), int(ColonySys.MIN_HALL_DISTANCE), ColonySys.SETTLERS])
+	var seasonal: String = "MEAT" if t == "HUNTER" else str(d.get("collects_resource", ""))
+	if t == "FARMHOUSE":
+		need.append("Im Winter wachsen die Felder nicht.")
+	elif bid in SeasonSys.WEATHERPROOF:
+		prod.append("Unabhängig von der Jahreszeit.")
+	elif SeasonSys.YIELD.has(seasonal):
+		need.append("Im Winter nur %d %% Ertrag." % int(round(float((SeasonSys.YIELD[seasonal] as Array)[SeasonSys.WINTER]) * 100.0)))
 	if t in ["HAPPINESS", "DECO", "GRAVEYARD"] or (int(d.get("happiness_bonus", 0)) > 0 and t == "COLLECTOR"):
 		_happiness(d, prod)
 	if not prod.is_empty():
