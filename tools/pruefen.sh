@@ -30,7 +30,7 @@ cd "$TMP/proj"
 timeout 600 "$GODOT" --headless --import >"$TMP/import.log" 2>&1 || melde "Import abgebrochen"
 
 echo "== 3. Tests"
-TESTS=("$@"); [[ ${#TESTS[@]} -eq 0 ]] && TESTS=(MainFlow DevTut Colony Rail Fog Neighbor)
+TESTS=("$@"); [[ ${#TESTS[@]} -eq 0 ]] && TESTS=(MainFlow Regeln DevTut Colony Rail Fog Neighbor)
 for t in "${TESTS[@]}"; do
   log="$TMP/$t.log"; s=$(date +%s)
   timeout 600 "$GODOT" --headless --path . "res://_t/$t.tscn" >"$log" 2>&1; rc=$?

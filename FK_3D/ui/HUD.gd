@@ -132,7 +132,7 @@ func _process(_dt: float) -> void:
 		else:
 			_drought_label.hide()
 	if _season_label:
-		_season_label.text = SeasonSys.get_season_icon() + " " + SeasonSys.get_season_name()
+		_season_label.text = "%s %s · noch %d T." % [SeasonSys.get_season_icon(), SeasonSys.get_season_name(), SeasonSys.days_left()]
 
 func refresh() -> void:
 	if not is_inside_tree(): return

@@ -111,6 +111,10 @@ func _refresh() -> void:
 			_status_lbl.text = "Aktiv" if _building.is_active else "Inaktiv"
 	if _workers_lbl:
 		_workers_lbl.text = "Arbeiter: %d/%d" % [_building.assigned_workers.size(), _building.get_effective_worker_cap()] if _building.max_workers > 0 else ""
+		if not _building.assigned_workers.is_empty() and not _building.is_under_construction:
+			_workers_lbl.text += "  ·  Laune %+d %%" % int(round((_building.get_worker_mood() - 1.0) * 100.0))
+			_workers_lbl.tooltip_text = "Glückliche Frettchen arbeiten schneller (80 % bis 120 %)."
+			_workers_lbl.mouse_filter = Control.MOUSE_FILTER_PASS
 	if _worker_minus_btn or _worker_plus_btn:
 		var show_controls: bool = _building.max_workers > 0 and not _building.is_under_construction
 		if _worker_minus_btn:

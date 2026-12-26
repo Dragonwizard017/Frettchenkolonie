@@ -177,7 +177,9 @@ func _ng_generate(world_size: String, seed_str: String, world_name: String) -> v
 	current_save_slot  = _make_unique_save_slot(current_world_name)
 
 func _ng_found_colony() -> void:
-	ResourceSys.init(); BuildingSys.init(); PopMgr.init(5)
+	ResourceSys.init(); BuildingSys.init()
+	@warning_ignore("integer_division")
+	PopMgr.init(5, Vector2i(world_gen.w / 2, world_gen.h / 2))   # Start am Bauhof, egal wie groß die Karte ist
 	DayNight.init(); TechTreeSys.init(); DroughtSys.init()
 	SeasonSys.init(); ExpeditionSys.init()
 	AchievementSys.init()  # Feature (v11.8, Achievement-System)
@@ -471,7 +473,7 @@ func _touch_zoom_out() -> void:
 # ══════════════════════════════════════════════════════════════════════════════
 func _process(delta: float) -> void:
 	if not GameState.is_playing(): return
-	var dt: float = delta * GameState.game_speed * SeasonSys.production_multiplier
+	var dt: float = delta * GameState.game_speed
 	# Feature (v11.2, First-Person-Modus): die Iso-Kamera-Steuerung (WASD)
 	# wird im First-Person-Modus nicht mehr ausgewertet, da WASD dort die
 	# Spielerbewegung steuert (siehe PlayerController._physics_process()).
