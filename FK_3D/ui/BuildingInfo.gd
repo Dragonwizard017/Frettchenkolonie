@@ -170,7 +170,7 @@ func _refresh() -> void:
 				idx = BuildingData.STORAGE_FILTER_OPTIONS.find(_building.storage_filter) + 1
 			_filter_option.select(maxi(0, idx))
 	if _desc_label:
-		var desc: String = str(BuildingData.BUILDINGS.get(_building.id,{}).get("desc",""))
+		var desc: String = BuildingTooltip.description(_building.id)
 		_desc_label.text = desc; _desc_label.visible = desc != ""
 	# Feature (v11.11, Distrikt-System): zeigt den Bezirk dieses Gebäudes,
 	# eingefärbt in der jeweiligen Bezirksfarbe (siehe DistrictSystem.gd).

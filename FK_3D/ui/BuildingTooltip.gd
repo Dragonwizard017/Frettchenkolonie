@@ -65,6 +65,12 @@ const DESC: Dictionary = {
 	"COOKHOUSE": "Verarbeitet Nahrungsmittel zu höherwertigen Gerichten.",
 	"FARMHOUSE": "Arbeiter säen, ernten und bestellen die Felder, die du im Bezirk markierst.",
 	"WATERWHEEL": "Treibt Verarbeiter und Sammler in der Nähe an und steigert deren Ertrag.",
+	"SAWMILL": "Verarbeitet Holz zu Brettern für den Weiterbau und die Epoche der Schiene.",
+	"WORKSHOP": "Verarbeitet Holz und Stein zu Werkzeugen für höhere Gebäude und Umbauten.",
+	"DYNAMITE_WORKSHOP": "Stellt Dynamit aus Kohle und Eisenbarren für den Abbau größerer Vorkommen her.",
+	"SMELTER": "Schmilzt Eisenerz zu Eisenbarren für Maschinen, Stahl und die Epoche der Schiene.",
+	"MACHINE_FACTORY": "Fertigt Maschinen aus Eisenbarren und Werkzeugen für die industrielle Epoche.",
+	"BLAST_FURNACE": "Stellt aus Eisenbarren und Kohle den Stahl für Züge, Depot und Handel her.",
 }
 const DESC_BY_TYPE: Dictionary = {
 	"BUILDER": "Bauhof: hier arbeiten Frettchen als Bauarbeiter.",
@@ -73,6 +79,21 @@ const DESC_BY_TYPE: Dictionary = {
 	"DECO": "Dekoration: hebt die Stimmung im Umkreis.",
 	"DAM": "Staut Wasser auf - hält Flüsse und Seen in der Dürre länger gefüllt.",
 }
+
+## Einheitliche Kurzbeschreibung für Tooltip und Gebäude-Infopanel.
+static func description(bid: String) -> String:
+	if not BuildingData.BUILDINGS.has(bid): return ""
+	var d: Dictionary = BuildingData.BUILDINGS[bid] as Dictionary
+	var desc: String = str(DESC.get(bid, ""))
+	if desc == "": desc = str(d.get("desc", ""))
+	if desc == "": desc = str(DESC_BY_TYPE.get(str(d.get("type", "")), ""))
+	if desc == "":
+		for source in BuildingData.REBUILDS:
+			var rd: Dictionary = BuildingData.REBUILDS[source] as Dictionary
+			if str(rd.get("target", "")) == bid:
+				desc = str(rd.get("desc", ""))
+				break
+	return desc
 
 # ── Öffentliche API ──────────────────────────────────────────────────────────────────────────
 static func build(bid: String) -> String:
@@ -84,9 +105,7 @@ static func build(bid: String) -> String:
 	out.append("[font_size=18][b]%s  %s[/b][/font_size]" % [str(d.get("icon", "")), str(d.get("name", bid))])
 	out.append(_c("%s · Epoche %d" % [str(TYPE_LABELS.get(t, t)), int(d.get("epoch", 1))], UITheme.C_TEXT_MUTED))
 	# Beschreibung
-	var desc: String = str(DESC.get(bid, ""))
-	if desc == "": desc = str(d.get("desc", ""))
-	if desc == "": desc = str(DESC_BY_TYPE.get(t, ""))
+	var desc: String = description(bid)
 	if desc != "": out.append(desc)
 	# Produktion / Bedarf je Typ
 	var prod: PackedStringArray = []

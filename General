@@ -1,32 +1,7 @@
-﻿# FrettchenKolonie – Technische Dokumentation (Stand: v16.12)
+﻿# FrettchenKolonie – Technische Dokumentation
 
-## ⚠️ WICHTIGER HINWEIS FÜR DIE NÄCHSTE KI (bitte zuerst lesen!)
-
-Dieses Dokument beschreibt einen SYNC-Commit, keinen regulären, von einer KI
-schrittweise entwickelten Fortschritt. Das Repo lag zuletzt (ZIP-Historie) bei
-v13.6. Der Nutzer hat danach direkt eine v14.5-Projekt-ZIP hochgeladen (Inhalt
-nicht aus diesem Repo/dieser KI-Session heraus entstanden - Herkunft der
-Zwischenschritte v13.7 bis v14.4 ist dieser Session nicht bekannt). Diese KI hat:
-
-1. Das v14.5-Projekt entgegengenommen und entpackt
-2. Vollständig mit `gdparse` validiert (siehe unten) - keine echten Parse-Fehler
-3. Stichprobenartig auf strukturelle Integrität geprüft (project.godot
-   vorhanden, keine fehlenden Autoload-Skripte, keine `.tscn`-Referenzen auf
-   fehlende Ressourcen/Skripte, kein versehentlich mitgepackter `.godot`-Ordner)
-4. Die ZIP unverändert (keine inhaltlichen Codefixes durch diese KI) als neue
-   Repo-Version gepusht, veraltete Zwischen-ZIPs (v12.9-v13.6) gelöscht
-
-**WICHTIG:** Es gab in dieser Session einen gemeldeten Parse-Fehler
-("Expected indented block after elif block" in `GameController.gd` Zeile 730,
-Screenshot eines echten Godot-4.7.2-Editors) an der Stelle `elif best_kind ==
-"FERRET":` / `_fp_hud.set_prompt(...)`. Beim Abgleich mit der tatsächlich
-hochgeladenen ZIP-Datei war diese Stelle jedoch byte-genau korrekt (zwei Tabs
-Einrückung, kein Störzeichen). Das heisst: **die vom Nutzer tatsächlich
-lokal in Godot geöffnete Datei unterscheidet sich an dieser Stelle von der
-hochgeladenen und jetzt gepushten ZIP.** Falls der Nutzer weiterhin genau
-diesen Fehler meldet: NICHT einfach erneut pushen - erst eine frische
-Export-ZIP direkt aus dem Editor anfordern, in dem der Fehler auftritt, und
-diese byte-genau prüfen, bevor ein Fix gebaut wird.
+**Arbeitsablauf (Branches, Pull Requests, Versionen): siehe `AGENTS.md`.** Hier steht nur die Technik.
+Hinweise weiter unten zu ZIP-Packen, Lock oder Push sind veraltet, wenn sie `AGENTS.md` widersprechen.
 
 ### Echte Engine-Tests in der Sandbox (seit v14.6 möglich!)
 Die frühere Annahme "kein Godot in der Sandbox" stimmt nicht mehr: `github.com`
@@ -509,9 +484,7 @@ Ausgangspunkt gelten soll (letzteres ist die Annahme dieser Session).
 ├── world/               WorldGenerator.gd
 └── project.godot        ✅ Vorhanden und verifiziert (config/features: "4.7")
 
-Hinweis: Im Repo existiert zusätzlich ein separater, offenbar älterer
-"FK_3D/"-Ordner mit entpackten Einzeldateien (nicht Teil dieses Sync-Commits,
-nicht mit v14.5 abgeglichen - Status unklar, ggf. veraltet/verwaist).
+Seit v16.19 ist `FK_3D/` im Repo das Original, ZIPs entstehen automatisch daraus.
 ```
 ## Video-Intros (seit v15.9)
 - `ui/IntroPlayer.gd` (class_name): spielt Theora-OGVs aus `assets/videos/`

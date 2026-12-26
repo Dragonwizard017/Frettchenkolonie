@@ -1,0 +1,13 @@
+# Godot erzeugt das beim Oeffnen neu
+.godot/
+*.import
+# Import-Nebenprodukte der 3D-Modelle
+FK_3D/assets/*_atlas.png
+FK_3D/assets/*_texture*.jpg
+# Testkopie und Bauergebnisse
+_t/
+/build/
+/FrettchenKolonie_Godot4_v*.zip
+!/FrettchenKolonie_Godot4_v10_6_water_drought.zip
+# Geheimnisse gehoeren nie ins Repo
+.env*

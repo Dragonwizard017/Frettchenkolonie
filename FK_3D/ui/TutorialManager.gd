@@ -121,7 +121,7 @@ const STEPS_LOGISTICS: Array = [
 	 "text": "Klicke jetzt auf 🧭 (hier markiert): Die Weltkarte zeigt, was du schon kennst, deine Kolonie-Gebiete, Gleise und Züge. Ein Klick auf die Karte springt mit der Kamera dorthin.",
 	 "highlight_path": HUD_BTNS + "WorldMapBtn", "wait_for": "panel:WorldMapPanel"},
 	{"title": "Die Schiene",
-	 "text": "Epoche 5 schaltet auch Bahnhof, Depot und das Gleis-Werkzeug frei. Damit tauschen deine Kolonien Waren: Bretter für Eisen, Holz für Kohle ...",
+	 "text": "Epoche 5 schaltet auch Bahnhof, Depot und das Gleis-Werkzeug frei. Damit tauschen deine Kolonien Waren: Bretter für Eisen, Holz für Kohle ... Für Depot und Lokomotiven brauchst du Stahl aus dem Hochofen (Epoche 4) - plane ihn rechtzeitig ein.",
 	 "highlight_path": "../BuildMenu"},
 	{"title": "Gleise legen",
 	 "text": "Wähle 'Gleis legen' im Bau-Menü und ziehe die Strecke mit gedrückter Maustaste. Jede Kachel kostet 1 Brett und 1 Eisen. Gleise gehen nicht über Wasser oder durchs Gebirge und nicht auf Gebäude, Felder oder Vorkommen. Ist ein Hang zu steil, schütte Erde auf oder sprenge ihn ab."},

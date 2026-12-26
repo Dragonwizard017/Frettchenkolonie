@@ -81,7 +81,7 @@ func _refresh(force_base: bool) -> void:
 	if gc == null or gc.world.is_empty() or _rect == null: return
 	var w: int = gc.world_gen.w; var h: int = gc.world_gen.h
 	_scale = maxi(1, TARGET_PX / maxi(w, h))
-	var key: String = "%d_%d_%d_%d" % [w, h, ExploreSys.revealed_count, ExploreSys.enabled]
+	var key: String = "%d_%d_%d_%d" % [w, h, ExploreSys.revealed_count, int(ExploreSys.enabled)]
 	if force_base or _base == null or key != _base_key:
 		_base_key = key
 		_base = Image.create(w * _scale, h * _scale, false, Image.FORMAT_RGBA8)

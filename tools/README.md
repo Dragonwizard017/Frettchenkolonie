@@ -6,6 +6,9 @@ ZIP auswählen oder per Drag & Drop ablegen. Der Viewer listet und filtert Eintr
 und lädt einzelne Dateien lokal herunter. Nichts wird hochgeladen; für Deflate werden aktuelle
 Chrome-/Edge-Browser empfohlen.
 
+## Schnellstart
+`GODOT=/pfad/zu/godot bash tools/pruefen.sh` prüft alles wie GitHub, `bash tools/bauen.sh` baut die ZIP nach `build/`.
+
 ## Engine-Tests
 
 Alles läuft in Claudes Sandbox mit der echten Godot-Binary (siehe "General",

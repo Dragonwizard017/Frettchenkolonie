@@ -14,7 +14,8 @@ extends Node
 
 const MAX_SLOPE: float = 0.7                  # max. Höhenunterschied (Höheneinheiten) zwischen Nachbarkacheln
 const RAIL_COSTS: Dictionary = {"PLANKS": 1, "IRON": 1}                     # je Gleiskachel
-const TRAIN_COSTS: Dictionary = {"IRON_BARS": 8, "TOOLS": 8, "PLANKS": 15}  # je Zug
+# v16.18: Lokomotiven brauchen STEEL (Hochofen, Epoche 4) statt Eisenbarren - damit hat Stahl einen Verbraucher.
+const TRAIN_COSTS: Dictionary = {"STEEL": 5, "TOOLS": 8, "PLANKS": 15}  # je Zug
 const TRAIN_SPEED: float = 3.0                # Kacheln pro Sekunde
 const TRAIN_CAPACITY_PER_WAGON: float = 30.0
 const DWELL_TIME: float = 2.5

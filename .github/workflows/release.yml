@@ -1,0 +1,32 @@
+name: Neue Version
+# Läuft nach jedem Merge auf main, der das Spiel ändert: prüfen, ZIP bauen, Release anlegen.
+on:
+  push:
+    branches: [main]
+    paths: ["FK_3D/**"]
+  workflow_dispatch:
+concurrency:
+  group: release
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  pruefung:
+    uses: ./.github/workflows/pruefung.yml
+  release:
+    needs: pruefung
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: ZIP bauen und veröffentlichen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V="$(bash tools/naechste_version.sh)"
+          ZIP="$(bash tools/bauen.sh "$V")"
+          gh release create "v$V" "$ZIP" --target "$GITHUB_SHA" --title "FrettchenKolonie v$V" --generate-notes
