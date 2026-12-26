@@ -40,7 +40,7 @@ for t in "${TESTS[@]}"; do
   # MainFlow meldet kein "FERTIG", dort zaehlen nur Skriptfehler und Rueckgabewert
   [[ "$t" == MainFlow ]] || grep -aq 'FERTIG - 0 Fehler' "$log" || ok=0
   if [[ $ok -eq 1 ]]; then echo "  ok      $t ($(( $(date +%s)-s )) s)"
-  else melde "Test $t (Rueckgabewert $rc)"; grep -aE 'SCRIPT ERROR|Parse Error|FEHLER|FERTIG|   at: ' "$log" | head -30; fi
+  else melde "Test $t (Rueckgabewert $rc)"; grep -aE 'SCRIPT ERROR|Parse Error|FEHLER|FAIL|FERTIG|   at: ' "$log" | head -30; fi
 done
 [[ $FEHLER -eq 0 ]] && echo "ALLES OK" || echo "ES GIBT FEHLER"
 exit $FEHLER
