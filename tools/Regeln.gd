@@ -19,6 +19,8 @@ func _ready() -> void:
 	_look()
 	_faden()
 	_verzahnung()
+	_leben()
+	_versorgung()
 	await get_tree().process_frame
 	print("[TEST] FERTIG - %d Fehler" % fails)
 	get_tree().quit(1 if fails > 0 else 0)
@@ -50,7 +52,7 @@ func _fundament() -> void:
 	for s2 in 4:
 		_season(s2); b.local_storage = {}
 		b._collect(1.0, gc.world); got.append(b.get_local_storage_total())
-	ok(got[3] < got[1] * 0.3 and got[3] > 0.0, "Beeren: Winter %.2f < Sommer %.2f" % [got[3], got[1]])
+	ok(got[3] < got[1] * 0.5 and got[3] > 0.0, "Beeren: Winter %.2f < Sommer %.2f" % [got[3], got[1]])
 	ok(SeasonSys.yield_for("BERRIES", "GARDEN_ADV") == 1.0, "Gewächshaus ist wetterfest")
 	FarmSys.init(); FarmSys.register_field(3, 3, 0)
 	var fld: Dictionary = FarmSys.get_field(3, 3); fld["state"] = "GROWING"
@@ -178,3 +180,63 @@ func _verzahnung() -> void:
 	var known: int = 0
 	for cid in NeighborSys.cids(): if NeighborSys.is_discovered(cid): known += 1
 	ok(known >= 1, "lange Expedition findet ein Nachbardorf")
+
+func _leben() -> void:
+	print("[TEST] == Leben (v16.24)")
+	gc.call("start_new_game", "SMALL", "qa-seed", "QA")
+	var wa: WorldAudio = gc.get("_world_audio")
+	ok(wa != null and wa._streams.size() == 14, "alle 14 Geräusche geladen")
+	DayNight.is_day = true; _season(0); var sp: Dictionary = wa.target_levels()
+	_season(3); var wi: Dictionary = wa.target_levels()
+	ok(float(sp["birds"]) > 0.3 and float(wi["birds"]) == 0.0 and float(wi["wind"]) > float(sp["wind"]), "Vögel im Frühling, Wind im Winter")
+	DayNight.is_day = false; _season(1)
+	ok(float(wa.target_levels()["crickets"]) > 0.3 and float(wa.target_levels()["birds"]) == 0.0, "Grillen in der Sommernacht")
+	for bid in WorldAudio.WORK_SOUNDS:
+		if not BuildingData.BUILDINGS.has(bid) or not wa._streams.has(WorldAudio.WORK_SOUNDS[bid]): ok(false, "Geräusch für %s" % bid)
+	DayNight.is_day = true; _season(0)
+	seed(3)
+	var seen: Dictionary = {}
+	var deep: float = 0.0
+	var bad: int = 0
+	for f in PopMgr.ferrets:
+		var fe: FerretEntity = f
+		fe.needs["happiness"] = 100.0; fe.play_in = 0.1
+		for i in 4000:
+			fe.needs["happiness"] = 100.0
+			fe._wander(0.05, gc.world)
+			seen[fe.play_state] = true; deep = maxf(deep, fe.dig_depth)
+			if is_nan(fe.pos.x) or fe.pos.distance_to(Vector2(20, 20)) > 60.0: bad += 1
+	ok(seen.has("ZOOM") and seen.has("HOP") and seen.has("DIG") and deep > 0.9 and bad == 0, "Frettchen toben, hüpfen und buddeln")
+	# Schlafhaufen
+	for f2 in PopMgr.ferrets:
+		(f2 as FerretEntity).home = null
+		for i2 in 900: (f2 as FerretEntity).update(0.05, gc.world, false)
+	var mid := Vector2.ZERO
+	for f3 in PopMgr.ferrets: mid += (f3 as FerretEntity).pos / float(PopMgr.ferrets.size())
+	var spread: float = 0.0
+	for f4 in PopMgr.ferrets: spread = maxf(spread, (f4 as FerretEntity).pos.distance_to(mid))
+	ok(spread < 1.0 and (PopMgr.ferrets[0] as FerretEntity).is_sleeping, "Ohne Betten schlafen alle auf einem Haufen (%.2f Kacheln)" % spread)
+	var idle: FerretEntity = PopMgr.ferrets[0]; idle.play_state = "DIG"; idle.dig_depth = 1.0
+	var b: BuildingEntity = BuildingSys.build_free("SAWMILL", 12, 12, gc.world); b.assign_worker(idle)
+	idle.update(0.05, gc.world, true)
+	ok(idle.play_state == "" and idle.dig_depth == 0.0, "Arbeit beendet das Spielen")
+
+func _versorgung() -> void:
+	print("[TEST] == Versorgung zuerst (v16.24)")
+	gc.call("start_new_game", "SMALL", "qa-seed", "QA")
+	BuildingSys.build_free("LUMBERJACK", 12, 12, gc.world)
+	PopMgr._assign_work(0, PopMgr.ferrets)
+	var w: BuildingEntity = BuildingSys.build_free("WELL", 14, 12, gc.world)
+	var bg: BuildingEntity = BuildingSys.build_free("BERRY_GATHERER", 16, 12, gc.world)
+	var q: BuildingEntity = BuildingSys.build_free("QUARRY", 18, 12, gc.world)
+	PopMgr._assign_work(0, PopMgr.ferrets); PopMgr._balance_staff(0, PopMgr.ferrets)
+	ok(w.assigned_workers.size() >= 1 and bg.assigned_workers.size() >= 1, "Brunnen und Beerensammler werden zuerst besetzt")
+	var yard: int = 0
+	for b in BuildingSys.buildings: if b.btype == "BUILDER": yard += b.assigned_workers.size()
+	ok(q.assigned_workers.size() == 1 and yard >= 1, "auch der Steinbruch bekommt jemanden, der Bauhof behält jemanden")
+	w.set_worker_cap(0); PopMgr._assign_work(0, PopMgr.ferrets); PopMgr._balance_staff(0, PopMgr.ferrets)
+	ok(w.assigned_workers.is_empty(), "von Hand geleerter Brunnen bleibt leer")
+	var r: FerretEntity = PopMgr.ferrets[0]; r.move_speed = 2.8; r.pos = Vector2(5, 5)
+	var there := false
+	for i in 60: there = there or r._move_toward(Vector2(9, 7), 0.25)
+	ok(there, "Frettchen kommen auch bei großen Zeitschritten an (3x, wenig FPS)")

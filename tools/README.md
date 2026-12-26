@@ -18,6 +18,9 @@ ausführen (nach neuen `class_name`-Skripten Pflicht!), dann:
 
 | Datei | Zweck | Aufruf |
 |---|---|---|
+| `Regeln.tscn` | Spielregeln ab v16.20 (Jahreszeiten, Tageslänge, Laune, Kapitel, Epochen, Bewässerung, Expeditionen, Spieltrieb). Teil von `pruefen.sh`. Neue Regel = neue Prüfung hier | `godot --headless --path . res://_t/Regeln.tscn` |
+| `Jahr.tscn` | Bot spielt eine echte Kolonie ohne Hilfen und gibt alle 2 Tage Bevölkerung, Vorräte und Laune aus (Balance) | `godot --headless --fixed-fps 60 --path . res://_t/Jahr.tscn -- 41` (41 Tage, ca. 7 Min.) |
+| `Bilder.tscn` | Screenshots aller Fenster in einem Lauf | unter xvfb: `... res://_t/Bilder.tscn -- /pfad/ordner [ansicht,ansicht]` |
 | `TestRunner.tscn` | Komplette Partie simulieren (Testwelt, Felder, Dürre, Speichern/Laden, Verkaufen, FP-Modus). Fehler = `SCRIPT ERROR` im Log | `godot --headless --path . res://_t/TestRunner.tscn` (dauert Minuten -> Hintergrund) |
 | `Exp5.tscn` | FP-Modus: Spieler neben Frettchen setzen, Streicheln-Pfad ausführen | `godot --headless --path . res://_t/Exp5.tscn` |
 | `Exp6.tscn` | Accessoire-Editor: alle Achievements freischalten, ▶/◀ klicken, Ausrüstung prüfen | `godot --headless --path . res://_t/Exp6.tscn` |

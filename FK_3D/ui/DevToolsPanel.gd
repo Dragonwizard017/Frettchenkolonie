@@ -167,6 +167,7 @@ func _build_basis(vb: VBoxContainer) -> void:
 
 func _build_welt(vb: VBoxContainer) -> void:
 	_note(vb, "Tageszeit")
+	_btn(vb, "Freddys Kapitel abschließen", func(): _call("dev_finish_chapter"))
 	_btn(vb, "➡ Morgen (06:00)", func(): _call("dev_set_time", [0.0]))
 	_btn(vb, "➡ Mittag (12:00)", func(): _call("dev_set_time", [0.25]))
 	_btn(vb, "➡ Abend (18:00)", func(): _call("dev_set_time", [0.5]))

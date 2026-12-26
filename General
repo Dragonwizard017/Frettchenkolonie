@@ -3,6 +3,21 @@
 **Arbeitsablauf (Branches, Pull Requests, Versionen): siehe `AGENTS.md`.** Hier steht nur die Technik.
 Hinweise weiter unten zu ZIP-Packen, Lock oder Push sind veraltet, wenn sie `AGENTS.md` widersprechen.
 
+## Runder machen (v16.20 bis v16.24) – neue Regeln, bitte beachten
+- **Zeit:** 1 Spieltag = `DayNight.day_length` (180 s). Dauer in Tagen IMMER über `DayNight.to_days(sekunden)`; nie wieder `/ 60.0`. Saves tragen dafür `day_unit`.
+- **Jahreszeiten** (`SeasonSys`, je 8 Tage) wirken auf den Ertrag, nicht auf die Uhr: `yield_for(rohstoff, gebäude_id)`, `field_growth()`, `appetite()`. Im Winter gibt es keine Dürre.
+- **Laune:** `BuildingEntity.get_worker_efficiency()` (Eigenschaft × Laune, 80 bis 120 %) in jeder Produktionsformel benutzen.
+- **Arbeiter:** `PopMgr._balance_staff()` besetzt leere Betriebe, Wasser und Essen zuerst. Kappe 0 = bleibt leer. `PopMgr.food_days(cid)` = Vorrat in Tagen.
+- **Symbole:** nur die mitgelieferte Schrift (`UITheme`, `allow_system_fallback = false`). Zeichen, die NotoEmoji/Nunito nicht haben (z. B. Pfeile wie U+2192, Dreiecke, Haken U+2713), erscheinen als Kästchen: stattdessen ➡ ⬆ ⬇ ▶ ◀ ✔ ✖ ⬜ nehmen. Label3D: `font = UITheme.font_icon()`.
+- **Fenster:** Kopfzeile über `UITheme.dialog_header(titel, hide)`, Farben nur `UITheme.C_*`. Rohstoffnamen: `BuildingData.res_name()`.
+- **Symbole über Gebäuden:** `WorldRenderer3D.refresh_status_labels()`; Grund für Stillstand: `BuildingEntity.get_problem()`.
+- **HUD-Knöpfe nach Fortschritt:** `ui/FeatureGate.gd` (gilt auch für Touch).
+- **Epochen:** 1 Siedlerzeit, 2 Dorfzeit, 3 Eisenzeit, 4 Eisenbahnzeit (Bahn, Erkundung, Stahl, Maschinen), 5 Goldene Zeit (Statue). `epoch` in `BuildingData` muss zu `TechTree.EPOCHS` passen (prüft `tools/Regeln.gd`).
+- **Roter Faden:** `GoalSys.CHAPTERS` (5 Kapitel, Finale), Anzeige `ui/GoalPanel.gd` und `ui/StoryPanel.gd`.
+- **Spieltrieb und Schlafhaufen:** `FerretEntity._start_playing()/_play()/_pile_spot()`.
+- **Geräusche der Welt:** `systems/WorldAudio.gd`, Dateien aus `tools/gen_welt_sfx.py`.
+- Ältere Abschnitte unten, die Epoche 5 für die Bahn, 15 Tage je Jahreszeit oder Emojis über Gebäuden nennen, sind überholt.
+
 ### Echte Engine-Tests in der Sandbox (seit v14.6 möglich!)
 Die frühere Annahme "kein Godot in der Sandbox" stimmt nicht mehr: `github.com`
 und `release-assets.githubusercontent.com` sind freigegeben, die Godot-Binary

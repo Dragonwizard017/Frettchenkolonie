@@ -86,6 +86,17 @@ var sleep_anim_t: float = 0.0
 # BuildingEntity, an der gerade gebaut wird - GameController._process_construction()
 # zählt darüber pro Baustelle, wie viele Frettchen tatsächlich vor Ort
 # sind, und skaliert den Baufortschritt entsprechend (siehe dort).
+# ── v16.24: Spieltrieb ── Frettchen ohne Aufgabe toben herum: im Kreis flitzen, Freudensprung oder
+# unter der Erde verschwinden und woanders auftauchen. dig_depth (0..1) liest der Renderer.
+const HUNGER_RATE: float = 0.31        # Sättigungspunkte je Sekunde
+const PLAY_HAPPY_MIN: float = 40.0
+var play_state: String = ""        # "" | "ZOOM" | "HOP" | "DIG"
+var play_t: float = 0.0
+var play_in: float = randf_range(4.0, 20.0)
+var play_center: Vector2 = Vector2.ZERO
+var play_exit: Vector2 = Vector2.ZERO
+var dig_depth: float = 0.0
+
 var construction_site = null
 const BUILDER_SEARCH_RANGE: float = 50.0
 
@@ -180,7 +191,7 @@ func update(dt: float, world: Array = [], is_day: bool = true) -> void:
 	# damit Kolonien auch bei nicht optimal getimtem Ausbau nicht mehr so
 	# leicht wegsterben. Die Werte fühlen sich dadurch insgesamt gut halb so
 	# schnell fallend an wie im ursprünglichen v10-Release.
-	needs["food"] = maxf(0.0, float(needs["food"]) - dt * 0.31 * decay_mult * hunger_mult)
+	needs["food"] = maxf(0.0, float(needs["food"]) - dt * HUNGER_RATE * decay_mult * hunger_mult * SeasonSys.appetite())
 	needs["water"] = maxf(0.0, float(needs["water"]) - dt * 0.43 * decay_mult)
 	needs["happiness"] = maxf(0.0, float(needs["happiness"]) - dt * 0.26 * decay_mult)
 	# Feature (v11.1, Betten): kein eigenes Bett -> zusätzlicher Glücksverlust.
@@ -190,6 +201,7 @@ func update(dt: float, world: Array = [], is_day: bool = true) -> void:
 		# Feature (Tech Tree): "Wärmende Decken" (BREEDING) lindert diesen
 		# Zusatzverlust.
 		var penalty_mult: float = 1.0 - clampf(TechTreeSys.get_global_bonus("homeless_penalty_reduction"), 0.0, 0.9)
+		if is_sleeping: penalty_mult *= PILE_COMFORT
 		needs["happiness"] = maxf(0.0, float(needs["happiness"]) - dt * HOMELESS_HAPPINESS_PENALTY * penalty_mult)
 	var avg: float = (float(needs["food"]) + float(needs["water"])) / 2.0
 	# Feature (v10.13): "zumindest am Anfang nicht so schnell sterben" - am
@@ -215,14 +227,15 @@ func update(dt: float, world: Array = [], is_day: bool = true) -> void:
 	# bei mittelmässiger statt nur guter Versorgung wieder erholen.
 	if DayNight.day_count > 4:
 		if avg < 12.0:
-			health = maxf(0.0, health - dt * (12.0 - avg) * 0.05 * mortality_mult)
+			health = maxf(0.0, health - dt * (12.0 - avg) * 0.025 * mortality_mult)
 		elif avg > 45.0:
 			health = minf(100.0, health + dt * (0.7 + regen_bonus))
 	elif avg > 45.0:
 		health = minf(100.0, health + dt * (0.7 + regen_bonus))
 
 	if not is_day:
-		_update_sleep(dt)
+		stop_playing()
+		_update_sleep(dt, world)
 		return
 	is_sleeping = false
 	sleep_anim_t = 0.0
@@ -259,7 +272,29 @@ func update(dt: float, world: Array = [], is_day: bool = true) -> void:
 
 ## Nachts: zum zugewiesenen Haus laufen und dort schlafen, oder - falls kein
 ## Haus zugewiesen ist - einfach an der aktuellen Position liegen bleiben.
-func _update_sleep(dt: float) -> void:
+## v16.24: Wer kein Bett hat, kuschelt sich mit den anderen am Rathaus zu einem Schlafhaufen zusammen
+## (statt einzeln irgendwo zu liegen). Das tröstet: weniger Glücksverlust als allein auf dem Boden.
+const PILE_COMFORT: float = 0.4
+static var _pile_spots: Dictionary = {}     # colony_id -> Kachelmitte
+
+func _pile_spot(world: Array) -> Vector2:
+	if world.is_empty(): return pos
+	var c: Vector2 = _pile_spots.get(colony_id, Vector2(-1, -1))
+	var hall: Vector2i = ColonySys.get_hall_tile(colony_id)
+	if hall.x < 0: return pos
+	if c.x < 0.0 or not _walkable(world, c) or c.distance_to(Vector2(hall)) > 5.0:
+		c = Vector2(-1, -1)
+		for r in range(1, 4):
+			for dx in range(-r, r + 1):
+				for dy in range(-r, r + 1):
+					var q := Vector2(float(hall.x + dx) + 0.5, float(hall.y + dy) + 0.5)
+					if c.x < 0.0 and _walkable(world, q): c = q
+		if c.x < 0.0: return pos
+		_pile_spots[colony_id] = c
+	var h: int = absi(hash(ferret_name))
+	return c + Vector2(cos(float(h % 628) / 100.0), sin(float(h % 628) / 100.0)) * (0.12 + 0.05 * float(h % 7))
+
+func _update_sleep(dt: float, world: Array = []) -> void:
 	work_state = "SLEEPING"
 	harvest_anim_t = 0.0
 	work_anim_t = 0.0
@@ -267,6 +302,8 @@ func _update_sleep(dt: float) -> void:
 	if home != null:
 		var hb: BuildingEntity = home
 		target = Vector2(float(hb.tile_x) + 0.5, float(hb.tile_y) + 0.5)
+	elif not is_sleeping:
+		target = _pile_spot(world)
 	if is_sleeping:
 		sleep_anim_t += dt
 		return
@@ -280,16 +317,74 @@ func _update_sleep(dt: float) -> void:
 func _move_toward(target: Vector2, dt: float) -> bool:
 	target_pos = target
 	var diff: Vector2 = target - pos
-	if diff.length() < 0.08:
+	var step: float = get_effective_move_speed() * dt
+	# v16.24: auch ankommen, wenn der nächste Schritt über das Ziel hinausginge. Vorher pendelten Frettchen
+	# bei 3x Tempo und niedriger Bildrate endlos um ihr Ziel und die Kolonie stand still.
+	if diff.length() < maxf(0.08, step):
 		pos = target
 		return true
-	pos += diff.normalized() * get_effective_move_speed() * dt
+	pos += diff.normalized() * step
 	return false
 
-func _wander(dt: float) -> void:
+static func _walkable(world: Array, p: Vector2) -> bool:
+	var x: int = int(floor(p.x)); var y: int = int(floor(p.y))
+	if x < 0 or y < 0 or x >= world.size() or y >= (world[x] as Array).size(): return false
+	var t: Dictionary = (world[x] as Array)[y] as Dictionary
+	return str(t.get("biome", "")) != "WATER" and t.get("building") == null and ExploreSys.is_revealed(x, y)
+
+func stop_playing() -> void:
+	play_state = ""; dig_depth = 0.0
+
+func _start_playing(world: Array) -> void:
+	play_t = 0.0; play_center = pos
+	var roll: float = randf()
+	if roll < 0.45:
+		# Kreisbahn frei? (sonst flitzt es durch Häuser)
+		for o in [Vector2(-0.9, 0.9), Vector2(-0.9, -0.9), Vector2(-1.8, 0.0)]:
+			if not _walkable(world, pos + o): return
+		play_state = "ZOOM"
+	elif roll < 0.75:
+		play_state = "HOP"
+		react_clip = "Jump_Joy"; react_until = Time.get_ticks_msec() / 1000.0 + 1.6
+	else:
+		for i in 8:
+			var a: float = randf() * TAU
+			var e: Vector2 = pos + Vector2(cos(a), sin(a)) * randf_range(2.0, 4.0)
+			if _walkable(world, e) and _walkable(world, pos): play_exit = e; play_state = "DIG"; break
+
+func _play(dt: float) -> void:
+	play_t += dt
+	match play_state:
+		"ZOOM":
+			var a: float = play_t * 5.5
+			var np: Vector2 = play_center + Vector2(cos(a) - 1.0, sin(a)) * 0.9
+			target_pos = np + (np - pos).normalized() * 0.5   # Blick in Laufrichtung
+			pos = np
+			if play_t > 3.4: stop_playing()
+		"HOP":
+			target_pos = pos
+			if play_t > 1.6: stop_playing()
+		"DIG":
+			target_pos = pos
+			if play_t < 0.6: dig_depth = play_t / 0.6
+			elif play_t < 1.8: dig_depth = 1.0; pos = play_center.lerp(play_exit, (play_t - 0.6) / 1.2)
+			elif play_t < 2.4: pos = play_exit; dig_depth = 1.0 - (play_t - 1.8) / 0.6
+			else: pos = play_exit; stop_playing()
+		_: stop_playing()
+
+func _wander(dt: float, world: Array = []) -> void:
+	if play_state != "":
+		_play(dt); return
+	play_in -= dt
+	if play_in <= 0.0:
+		play_in = randf_range(10.0, 28.0)
+		if not world.is_empty() and float(needs["happiness"]) >= PLAY_HAPPY_MIN:
+			_start_playing(world); return
 	var diff: Vector2 = target_pos - pos
 	if diff.length() < 0.15:
-		target_pos = pos + Vector2(randf_range(-3.5, 3.5), randf_range(-3.5, 3.5))
+		var next: Vector2 = pos + Vector2(randf_range(-3.5, 3.5), randf_range(-3.5, 3.5))
+		# nicht mehr ins Wasser oder in Häuser spazieren (außer man steht schon drin)
+		if world.is_empty() or _walkable(world, next) or not _walkable(world, pos): target_pos = next
 	else:
 		pos += diff.normalized() * get_effective_move_speed() * dt
 
@@ -300,8 +395,9 @@ func _update_work(dt: float, world: Array) -> void:
 		harvest_tile = Vector2i(-1, -1)
 		work_anim_t = 0.0
 		construction_site = null
-		_wander(dt)
+		_wander(dt, world)
 		return
+	stop_playing()
 	var ab: BuildingEntity = assigned_building
 	if ab.is_under_construction:
 		work_anim_t = 0.0

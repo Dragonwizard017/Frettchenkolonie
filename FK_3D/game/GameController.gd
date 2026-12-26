@@ -9,6 +9,7 @@ var camera:   Camera3D        = null
 var _sun_light:  DirectionalLight3D = null
 var _fill_light: DirectionalLight3D = null
 var _world_env:  Environment       = null
+var _world_audio: WorldAudio       = null   # v16.24: Geräuschkulisse
 var _season_vis: SeasonVisuals     = null   # v15.4: sichtbare Jahreszeiten
 var _realism:    RealismFX         = null   # v15.4: schaltbarer Realismus-Modus
 
@@ -99,6 +100,7 @@ func _ready() -> void:
 	# v15.4: Jahreszeiten-Optik (Schnee, Laub, Partikel, Eis) + Realismus-Modus
 	_season_vis = SeasonVisuals.new(); _season_vis.name = "SeasonVisuals"
 	add_child(_season_vis); _season_vis.setup(renderer)
+	_world_audio = WorldAudio.new(); _world_audio.name = "WorldAudio"; add_child(_world_audio)
 	_realism = RealismFX.new(); _realism.name = "RealismFX"
 	add_child(_realism); _realism.setup(_world_env, _sun_light, _fill_light, get_viewport(), _season_vis)
 	_fp_hud = get_node_or_null("GameUI/UIRoot/FPHud") as Control
@@ -473,7 +475,9 @@ func _touch_zoom_out() -> void:
 
 # ══════════════════════════════════════════════════════════════════════════════
 func _process(delta: float) -> void:
-	if not GameState.is_playing(): return
+	if not GameState.is_playing():
+		if _world_audio != null: _world_audio.fade_out(delta)
+		return
 	var dt: float = delta * GameState.game_speed
 	# Feature (v11.2, First-Person-Modus): die Iso-Kamera-Steuerung (WASD)
 	# wird im First-Person-Modus nicht mehr ausgewertet, da WASD dort die
@@ -603,6 +607,7 @@ func _update_day_night_visuals() -> void:
 		var focus: Vector3 = _cam_target
 		if _fp_mode and player != null: focus = player.global_position
 		_season_vis.process_visuals(dt_frame, focus)
+		if _world_audio != null: _world_audio.tick(dt_frame, focus, world)
 	if _realism != null:
 		_realism.update_frame(dt_frame, pct, night_t)
 
@@ -795,6 +800,7 @@ func _pet_ferret() -> void:
 	# v15.6: das Frettchen reagiert sichtbar (Streichel-Pose oder Freudensprung)
 	var joy: bool = randf() < 0.4
 	_fp_target_ferret.react_clip = "Jump_Joy" if joy else "Pet"
+	if _world_audio != null: _world_audio.play_at("dook", _fp_target_ferret.pos, 0.9)
 	_fp_target_ferret.react_until = now + (1.0 if joy else 1.5)
 	var flavor: String = str(PET_FLAVOR_TEXTS[randi() % PET_FLAVOR_TEXTS.size()])
 	GameState.notify("🐹 %s %s" % [_fp_target_ferret.ferret_name, flavor], Color(0.75, 0.4, 0.65))
@@ -2209,5 +2215,10 @@ func post_load_refresh() -> void:
 # Pausenmenü bleibt zu (siehe auch GameState.toggle_pause(): sperrt sich
 # selbst zusätzlich über den tutorial_active-Guard, falls doch mal ESC o.ä.
 # durchkommen sollte).
+## Dev: laufendes Kapitel erfüllen (nach dem letzten folgt das Finale).
+func dev_finish_chapter() -> void:
+	for g in GoalSys.current_goals(): GoalSys.completed[str((g as Dictionary)["id"])] = true
+	GoalSys._check_all()
+
 func set_simulation_paused(paused: bool) -> void:
 	GameState.game_speed = 0.0 if paused else 1.0
