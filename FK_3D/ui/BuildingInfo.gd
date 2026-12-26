@@ -54,7 +54,13 @@ func show_building(b: BuildingEntity, gc: Node) -> void:
 	_building = b; _game_ctrl = gc; show(); _refresh()
 
 func _process(_dt: float) -> void:
-	if visible and _building != null: _refresh()
+	if visible and _building != null:
+		_refresh()
+		# Immer rechts neben dem Baumenü (dessen Breite hängt vom Inhalt und vom Einklappen ab)
+		var bm := get_node_or_null("../BuildMenu") as Control
+		var x: float = 8.0 + (bm.get_global_rect().end.x if bm != null and bm.visible else 0.0)
+		offset_left = x; offset_right = x + 320.0
+		if size.y > get_combined_minimum_size().y: offset_top = offset_bottom - get_combined_minimum_size().y
 
 func _refresh() -> void:
 	if _building == null: return
@@ -109,6 +115,9 @@ func _refresh() -> void:
 			_status_lbl.text = "%s | Wasserstand: %d/%d%s" % [status2, int(ResourceSys.water), int(ResourceSys.water_capacity), hint]
 		else:
 			_status_lbl.text = "Aktiv" if _building.is_active else "Inaktiv"
+	if _status_lbl and not _building.is_under_construction:
+		var pr: Dictionary = _building.get_problem()
+		if not pr.is_empty(): _status_lbl.text = "%s %s\n%s" % [str(pr["icon"]), str(pr["text"]), _status_lbl.text]
 	if _workers_lbl:
 		_workers_lbl.text = "Arbeiter: %d/%d" % [_building.assigned_workers.size(), _building.get_effective_worker_cap()] if _building.max_workers > 0 else ""
 		if not _building.assigned_workers.is_empty() and not _building.is_under_construction:

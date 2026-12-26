@@ -74,9 +74,9 @@ func _refresh() -> void:
 	var tl := Label.new(); tl.text = "🛠️ Dev Tools"
 	tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tl.add_theme_font_size_override("font_size", 13)
-	tl.add_theme_color_override("font_color", Color(0.5, 0.95, 0.55))
+	tl.add_theme_color_override("font_color", UITheme.C_GOOD)
 	hdr.add_child(tl)
-	var tg := Button.new(); tg.text = "▸" if _collapsed else "▾"
+	var tg := Button.new(); tg.text = "▶" if _collapsed else "🔽"
 	tg.tooltip_text = "Ein-/Ausklappen"
 	tg.pressed.connect(func(): _collapsed = not _collapsed; _refresh())
 	hdr.add_child(tg)
@@ -85,7 +85,7 @@ func _refresh() -> void:
 
 	_tabs = TabContainer.new()
 	_tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_tabs.add_theme_font_size_override("font_size", 10)
+	_tabs.add_theme_font_size_override("font_size", 12)
 	vb.add_child(_tabs)
 	_build_basis(_tab("Basis"))
 	_build_welt(_tab("Welt"))
@@ -106,26 +106,26 @@ func _tab(title: String) -> VBoxContainer:
 
 func _btn(vb: VBoxContainer, text: String, cb: Callable) -> void:
 	var b := Button.new(); b.text = text
-	b.add_theme_font_size_override("font_size", 10)
+	b.add_theme_font_size_override("font_size", 12)
 	b.clip_text = true
 	b.pressed.connect(cb)
 	vb.add_child(b)
 
 func _note(vb: VBoxContainer, text: String) -> void:
 	var l := Label.new(); l.text = text
-	l.add_theme_font_size_override("font_size", 9)
-	l.add_theme_color_override("font_color", Color(0.6, 0.75, 0.6))
+	l.add_theme_font_size_override("font_size", 12)
+	l.add_theme_color_override("font_color", UITheme.C_GOOD)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	vb.add_child(l)
 
 func _toggle(vb: VBoxContainer, text: String, on: bool, cb: Callable) -> void:
 	var c := CheckButton.new(); c.text = text; c.button_pressed = on
-	c.add_theme_font_size_override("font_size", 10)
+	c.add_theme_font_size_override("font_size", 12)
 	c.toggled.connect(cb)
 	vb.add_child(c)
 
 func _say(msg: String) -> void:
-	if msg != "": GameState.notify(msg, Color(0.5, 0.95, 0.55))
+	if msg != "": GameState.notify(msg, UITheme.C_GOOD)
 
 ## ruft eine dev_*()-Funktion des GameControllers auf; Rückgabe (String) wird als Meldung gezeigt
 func _call(fn: String, args: Array = []) -> void:
@@ -167,10 +167,10 @@ func _build_basis(vb: VBoxContainer) -> void:
 
 func _build_welt(vb: VBoxContainer) -> void:
 	_note(vb, "Tageszeit")
-	_btn(vb, "→ Morgen (06:00)", func(): _call("dev_set_time", [0.0]))
-	_btn(vb, "→ Mittag (12:00)", func(): _call("dev_set_time", [0.25]))
-	_btn(vb, "→ Abend (18:00)", func(): _call("dev_set_time", [0.5]))
-	_btn(vb, "→ Nacht (02:00)", func(): _call("dev_set_time", [0.84]))
+	_btn(vb, "➡ Morgen (06:00)", func(): _call("dev_set_time", [0.0]))
+	_btn(vb, "➡ Mittag (12:00)", func(): _call("dev_set_time", [0.25]))
+	_btn(vb, "➡ Abend (18:00)", func(): _call("dev_set_time", [0.5]))
+	_btn(vb, "➡ Nacht (02:00)", func(): _call("dev_set_time", [0.84]))
 	_note(vb, "Jahreszeit & Wetter")
 	_btn(vb, "Nächste Jahreszeit", func(): _call("dev_next_season"))
 	_btn(vb, "Dürre starten", func(): _call("dev_start_drought"))
@@ -186,7 +186,7 @@ func _build_welt(vb: VBoxContainer) -> void:
 	var row := HBoxContainer.new(); vb.add_child(row)
 	for sp in [1.0, 3.0, 6.0, 12.0]:
 		var b := Button.new(); b.text = "%d×" % int(sp)
-		b.add_theme_font_size_override("font_size", 10)
+		b.add_theme_font_size_override("font_size", 12)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var spd: float = sp
 		b.pressed.connect(func(): GameState.set_game_speed(spd))

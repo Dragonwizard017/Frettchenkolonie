@@ -17,8 +17,8 @@ func _show_toast(id: String) -> void:
 
 	var panel := PanelContainer.new()
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.16, 0.12, 0.02, 0.95)
-	sb.border_color = Color(0.96, 0.78, 0.25)
+	sb.bg_color = Color(UITheme.C_PANEL, 0.97)
+	sb.border_color = UITheme.C_ACCENT
 	sb.set_border_width_all(2)
 	sb.set_corner_radius_all(10)
 	sb.content_margin_left = 18; sb.content_margin_right = 18
@@ -34,13 +34,13 @@ func _show_toast(id: String) -> void:
 	var vb := VBoxContainer.new(); hb.add_child(vb)
 	var top_lbl := Label.new()
 	top_lbl.text = "Erfolg freigeschaltet!"
-	top_lbl.add_theme_font_size_override("font_size", 11)
-	top_lbl.add_theme_color_override("font_color", Color(0.8, 0.7, 0.5))
+	top_lbl.add_theme_font_size_override("font_size", 12)
+	top_lbl.add_theme_color_override("font_color", UITheme.C_ACCENT_HI)
 	vb.add_child(top_lbl)
 	var name_lbl := Label.new()
 	name_lbl.text = str(ad.get("name", id))
 	name_lbl.add_theme_font_size_override("font_size", 16)
-	name_lbl.add_theme_color_override("font_color", Color(0.98, 0.85, 0.35))
+	name_lbl.add_theme_color_override("font_color", UITheme.C_ACCENT_HI)
 	vb.add_child(name_lbl)
 
 	add_child(panel)
@@ -49,11 +49,11 @@ func _show_toast(id: String) -> void:
 	# NotificationLayer.gd, das ab y=80 nach unten wächst).
 	panel.modulate.a = 0.0
 	await get_tree().process_frame
-	panel.position = Vector2(get_viewport_rect().size.x * 0.5 - panel.size.x * 0.5, 130)
+	panel.position = Vector2(get_viewport_rect().size.x * 0.5 - panel.size.x * 0.5, get_viewport_rect().size.y * 0.68)
 
 	var tw_in := create_tween()
 	tw_in.tween_property(panel, "modulate:a", 1.0, 0.3)
-	tw_in.parallel().tween_property(panel, "position:y", 150, 0.3)
+	tw_in.parallel().tween_property(panel, "position:y", get_viewport_rect().size.y * 0.64, 0.3)
 
 	# Bug-Fix (v11.17): Timer als Kind-Node von "panel" statt eines vom
 	# SceneTree unabhängigen get_tree().create_timer() - siehe

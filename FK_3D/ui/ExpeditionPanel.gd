@@ -18,20 +18,13 @@ func _refresh() -> void:
 	vb.add_theme_constant_override("separation", 8)
 	add_child(vb)
 
-	var hdr := HBoxContainer.new(); vb.add_child(hdr)
-	var title := Label.new(); title.text = "Expeditionen"
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title.add_theme_font_size_override("font_size", 16)
-	title.add_theme_color_override("font_color", Color(0.96,0.69,0.1))
-	hdr.add_child(title)
-	var close_btn := Button.new(); close_btn.text = "X"
-	close_btn.pressed.connect(hide); hdr.add_child(close_btn)
+	vb.add_child(UITheme.dialog_header("🗺️ Expeditionen", hide))
 
 	vb.add_child(_sep())
 
 	if ExpeditionSys.active_expeditions.is_empty():
 		var lbl := Label.new(); lbl.text = "Keine aktiven Expeditionen."
-		lbl.add_theme_color_override("font_color", Color(0.6,0.6,0.6))
+		lbl.add_theme_color_override("font_color", UITheme.C_TEXT_MUTED)
 		vb.add_child(lbl)
 	else:
 		for expd in ExpeditionSys.active_expeditions:

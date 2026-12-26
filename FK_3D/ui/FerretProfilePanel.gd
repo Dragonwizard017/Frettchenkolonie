@@ -19,10 +19,10 @@ extends PanelContainer
 var _ferret: FerretEntity = null
 var _built_legendary_state: bool = false  # für Neuaufbau bei Legendär-Wechsel
 
-const NORMAL_STYLE_COLOR := Color(0.13, 0.13, 0.15, 0.94)
-const NORMAL_BORDER := Color(0.35, 0.35, 0.4)
+const NORMAL_STYLE_COLOR := Color(UITheme.C_PANEL, 0.95)
+const NORMAL_BORDER := UITheme.C_BORDER
 const LEGENDARY_STYLE_COLOR := Color(0.20, 0.16, 0.03, 0.96)
-const LEGENDARY_BORDER := Color(0.98, 0.82, 0.25)
+const LEGENDARY_BORDER := UITheme.C_ACCENT_HI
 
 # Referenzen auf die dynamischen Teile, damit _update_dynamic() sie
 # aktualisieren kann, OHNE die Nodes (insbesondere den X-Button) neu zu bauen.
@@ -53,6 +53,10 @@ func _process(_dt: float) -> void:
 		_built_legendary_state = _ferret.is_legendary
 		_build_static_shell()
 	_update_dynamic()
+	# rechts neben dem Baumenü statt darüber
+	var bm := get_node_or_null("../BuildMenu") as Control
+	var x: float = 8.0 + (bm.get_global_rect().end.x if bm != null and bm.visible else 0.0)
+	offset_left = x; offset_right = x + 260.0
 
 func _on_any_ferret_died(f, _cause: String) -> void:
 	if f == _ferret: hide()
@@ -77,7 +81,7 @@ func _build_static_shell() -> void:
 	tl.text = ("👑 " if _ferret.is_legendary else "") + _ferret.ferret_name
 	tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tl.add_theme_font_size_override("font_size", 16)
-	tl.add_theme_color_override("font_color", LEGENDARY_BORDER if _ferret.is_legendary else Color(0.9, 0.9, 0.92))
+	tl.add_theme_color_override("font_color", LEGENDARY_BORDER if _ferret.is_legendary else UITheme.C_TEXT)
 	hdr.add_child(tl)
 	var cb := Button.new(); cb.text = "X"; cb.custom_minimum_size = Vector2(28, 0)
 	cb.pressed.connect(hide)
@@ -98,16 +102,16 @@ func _build_static_shell() -> void:
 	var trait_lbl := Label.new()
 	trait_lbl.text = str(trait_data.get("name", "Unbekannt")) + " – " + str(trait_data.get("desc", ""))
 	trait_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	trait_lbl.add_theme_font_size_override("font_size", 10)
+	trait_lbl.add_theme_font_size_override("font_size", 12)
 	trait_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	trait_row.add_child(trait_lbl)
 
 	_spec_lbl = Label.new()
-	_spec_lbl.add_theme_font_size_override("font_size", 11)
+	_spec_lbl.add_theme_font_size_override("font_size", 12)
 	vb.add_child(_spec_lbl)
 
 	_age_lbl = Label.new()
-	_age_lbl.add_theme_font_size_override("font_size", 11)
+	_age_lbl.add_theme_font_size_override("font_size", 12)
 	vb.add_child(_age_lbl)
 
 	_health_bar = _add_bar(vb, "Gesundheit", Color(0.8, 0.25, 0.25))
@@ -118,25 +122,25 @@ func _build_static_shell() -> void:
 	if _ferret.is_legendary:
 		vb.add_child(HSeparator.new())
 		var acc_hdr := Label.new(); acc_hdr.text = "Accessoires"
-		acc_hdr.add_theme_font_size_override("font_size", 11)
+		acc_hdr.add_theme_font_size_override("font_size", 12)
 		acc_hdr.add_theme_color_override("font_color", LEGENDARY_BORDER)
 		vb.add_child(acc_hdr)
 		if _ferret.legendary_accessories.is_empty():
 			var none_lbl := Label.new(); none_lbl.text = "– keine –"
-			none_lbl.add_theme_font_size_override("font_size", 10)
+			none_lbl.add_theme_font_size_override("font_size", 12)
 			vb.add_child(none_lbl)
 		for aid in _ferret.legendary_accessories:
 			var ad: Dictionary = FerretAccessories.get_accessory(str(aid))
 			var acc_lbl := Label.new()
 			acc_lbl.text = "• " + str(ad.get("name", aid))
-			acc_lbl.add_theme_font_size_override("font_size", 10)
+			acc_lbl.add_theme_font_size_override("font_size", 12)
 			vb.add_child(acc_lbl)
 		_progress_bar = null
 	else:
 		vb.add_child(HSeparator.new())
 		var prog_lbl := Label.new(); prog_lbl.text = "Karriere-Fortschritt"
-		prog_lbl.add_theme_font_size_override("font_size", 10)
-		prog_lbl.add_theme_color_override("font_color", Color(0.6, 0.6, 0.6))
+		prog_lbl.add_theme_font_size_override("font_size", 12)
+		prog_lbl.add_theme_color_override("font_color", UITheme.C_TEXT_MUTED)
 		vb.add_child(prog_lbl)
 		_progress_bar = ProgressBar.new()
 		_progress_bar.max_value = FerretEntity.LEGENDARY_THRESHOLD_DAYS
@@ -163,9 +167,15 @@ func _build_static_shell() -> void:
 
 	_update_dynamic()
 
+func _job_text() -> String:
+	var where: String = "ohne Arbeit"
+	if _ferret.assigned_building != null: where = str((_ferret.assigned_building as BuildingEntity).name)
+	if _ferret.specialization == "": return where
+	return "%s (Experte: %s)" % [where, str(BuildingTooltip.TYPE_LABELS.get(_ferret.specialization, _ferret.specialization))]
+
 func _update_dynamic() -> void:
 	if _ferret == null: return
-	_spec_lbl.text = "Beruf: %s" % (_ferret.specialization if _ferret.specialization != "" else "Ungelernt")
+	_spec_lbl.text = "Beruf: %s" % _job_text()
 	_age_lbl.text = "Alter: %d Tage" % int(_ferret.age_days)
 	_health_bar.value = clampf(_ferret.health, 0.0, 100.0)
 	_food_bar.value = clampf(float(_ferret.needs.get("food", 0.0)), 0.0, 100.0)
@@ -177,7 +187,7 @@ func _update_dynamic() -> void:
 func _add_bar(vb: VBoxContainer, label: String, color: Color) -> ProgressBar:
 	var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 6); vb.add_child(row)
 	var lbl := Label.new(); lbl.text = label; lbl.custom_minimum_size = Vector2(64, 0)
-	lbl.add_theme_font_size_override("font_size", 10)
+	lbl.add_theme_font_size_override("font_size", 12)
 	row.add_child(lbl)
 	var pb := ProgressBar.new()
 	pb.min_value = 0; pb.max_value = 100; pb.value = 0

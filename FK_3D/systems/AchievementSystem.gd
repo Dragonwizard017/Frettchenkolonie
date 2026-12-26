@@ -166,7 +166,7 @@ const ACHIEVEMENTS: Dictionary = {
 		"unlocks_accessory": "MEDAL"
 	},
 	"PLAYER_TILES_EXPLORED": {
-		"name": "Entdecker", "desc": "200 verschiedene Kacheln im Frettchenmodus betreten.",
+		"name": "Spurenleser", "desc": "200 verschiedene Kacheln im Frettchenmodus betreten.",
 		"icon": "🧭", "category": "SPIELER", "condition_type": "stat_threshold", "reward": "",
 		"unlocks_accessory": "MONOCLE"
 	},

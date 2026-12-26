@@ -55,7 +55,17 @@ func _ready() -> void:
 ## Erzeugt einen Touch-Button mit rundem Hintergrund.
 ## sz  = Größe in Pixel (quadratisch)
 ## col = Hintergrundfarbe
-func _touch_btn(label: String, sz: int = 56, col: Color = Color(0.15, 0.18, 0.25, 0.82)) -> Button:
+const TOUCH_PANELS: Array = ["TechTreePanel", "AchievementPanel", "ExpeditionPanel", "GraveyardPanel",
+	"DistrictPanel", "ColonyPanel", "LinePanel", "WorldMapPanel", "NeighborPanel"]
+var _is_fp: bool = false
+var _gated: Array = []      # [Knopf, Fenstername]
+
+func _process(_dt: float) -> void:
+	if not visible: return
+	for g in _gated:
+		(g[0] as Control).visible = not _is_fp and FeatureGate.is_open(str(g[1]))
+
+func _touch_btn(label: String, sz: int = 56, col: Color = Color(UITheme.C_PANEL, 0.88)) -> Button:
 	var b := Button.new()
 	b.text = label
 	b.custom_minimum_size = Vector2(sz, sz)
@@ -67,7 +77,7 @@ func _touch_btn(label: String, sz: int = 56, col: Color = Color(0.15, 0.18, 0.25
 	sty.corner_radius_top_right    = sz / 2
 	sty.corner_radius_bottom_left  = sz / 2
 	sty.corner_radius_bottom_right = sz / 2
-	sty.border_color = Color(0.5, 0.55, 0.65, 0.7)
+	sty.border_color = UITheme.C_BORDER
 	sty.border_width_top = 1; sty.border_width_bottom = 1
 	sty.border_width_left = 1; sty.border_width_right = 1
 	b.add_theme_stylebox_override("normal", sty)
@@ -75,7 +85,7 @@ func _touch_btn(label: String, sz: int = 56, col: Color = Color(0.15, 0.18, 0.25
 	sty_h.bg_color = Color(sty.bg_color.r + 0.12, sty.bg_color.g + 0.12, sty.bg_color.b + 0.12, 0.95)
 	b.add_theme_stylebox_override("hover", sty_h)
 	var sty_p := sty.duplicate() as StyleBoxFlat
-	sty_p.bg_color = Color(0.35, 0.50, 0.75, 0.95)
+	sty_p.bg_color = Color(UITheme.C_ACCENT_LO, 0.95)
 	b.add_theme_stylebox_override("pressed", sty_p)
 	return b
 
@@ -111,28 +121,28 @@ func _build_camera_dpad() -> void:
 	add_child(base)
 
 	# D-Pad: Hoch, Runter, Links, Rechts – im Iso-Modus als Kamera-WASD
-	var up_b := _touch_btn("▲", 52)
+	var up_b := _touch_btn("⬆", 52)
 	up_b.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	up_b.offset_left = -26; up_b.offset_right = 26; up_b.offset_top = 0; up_b.offset_bottom = 52
 	up_b.button_down.connect(func(): _send_key(KEY_W, true))
 	up_b.button_up.connect(func(): _send_key(KEY_W, false))
 	base.add_child(up_b)
 
-	var down_b := _touch_btn("▼", 52)
+	var down_b := _touch_btn("⬇", 52)
 	down_b.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	down_b.offset_left = -26; down_b.offset_right = 26; down_b.offset_top = -52; down_b.offset_bottom = 0
 	down_b.button_down.connect(func(): _send_key(KEY_S, true))
 	down_b.button_up.connect(func(): _send_key(KEY_S, false))
 	base.add_child(down_b)
 
-	var left_b := _touch_btn("◄", 52)
+	var left_b := _touch_btn("◀", 52)
 	left_b.set_anchors_preset(Control.PRESET_CENTER_LEFT)
 	left_b.offset_left = 0; left_b.offset_right = 52; left_b.offset_top = -26; left_b.offset_bottom = 26
 	left_b.button_down.connect(func(): _send_key(KEY_A, true))
 	left_b.button_up.connect(func(): _send_key(KEY_A, false))
 	base.add_child(left_b)
 
-	var right_b := _touch_btn("►", 52)
+	var right_b := _touch_btn("▶", 52)
 	right_b.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
 	right_b.offset_left = -52; right_b.offset_right = 0; right_b.offset_top = -26; right_b.offset_bottom = 26
 	right_b.button_down.connect(func(): _send_key(KEY_D, true))
@@ -153,11 +163,11 @@ func _build_camera_dpad() -> void:
 	zoom_col.add_theme_constant_override("separation", 6)
 	base.add_child(zoom_col)
 
-	var zi := _touch_btn("🔍+", 52, Color(0.10, 0.22, 0.16, 0.85))
+	var zi := _touch_btn("🔍+", 52)
 	zi.pressed.connect(_zoom_in)
 	zoom_col.add_child(zi)
 
-	var zo := _touch_btn("🔍-", 52, Color(0.22, 0.12, 0.10, 0.85))
+	var zo := _touch_btn("🔍-", 52)
 	zo.pressed.connect(_zoom_out)
 	zoom_col.add_child(zo)
 
@@ -197,11 +207,12 @@ func _build_action_buttons() -> void:
 		["🤝", "Nachbarn",       func(): _open_panel("NeighborPanel")],
 	]
 	for pd in panel_buttons:
-		var b := _touch_btn(pd[0], 48, Color(0.14, 0.16, 0.24, 0.82))
+		var b := _touch_btn(pd[0], 48)
 		b.tooltip_text = pd[1] as String
 		b.pressed.connect(pd[2])
 		top_row.add_child(b)
 		_iso_only_group.append(b)
+		_gated.append([b, TOUCH_PANELS[_gated.size()]])
 
 	# Mittlere Reihe: Spielsteuerung
 	var mid_row := HBoxContainer.new()
@@ -213,19 +224,19 @@ func _build_action_buttons() -> void:
 	base.add_child(mid_row)
 
 	# Pause-Button
-	_pause_btn = _touch_btn("⏸", 52, Color(0.20, 0.20, 0.12, 0.85))
+	_pause_btn = _touch_btn("⏸", 52)
 	_pause_btn.pressed.connect(func(): GameState.toggle_pause())
 	mid_row.add_child(_pause_btn)
 
 	# Geschwindigkeit 1x/2x/3x
 	for spd: Array in [[" 1×", 1.0], [" 2×", 2.0], [" 3×", 3.0]]:
-		var sb := _touch_btn(spd[0] as String, 52, Color(0.10, 0.15, 0.25, 0.82))
+		var sb := _touch_btn(spd[0] as String, 52)
 		var speed: float = spd[1] as float
 		sb.pressed.connect(func(): GameState.set_game_speed(speed))
 		mid_row.add_child(sb)
 
 	# FP-Toggle: Frettchenmodus starten/verlassen
-	_fp_btn = _touch_btn("🐾", 52, Color(0.18, 0.24, 0.14, 0.85))
+	_fp_btn = _touch_btn("🐾", 52)
 	_fp_btn.tooltip_text = "Frettchenmodus (F)"
 	_fp_btn.pressed.connect(func(): _send_key(KEY_F, true))
 	mid_row.add_child(_fp_btn)
@@ -240,21 +251,21 @@ func _build_action_buttons() -> void:
 	base.add_child(bot_row)
 
 	# Laufbefehl-Modus Toggle (ersetzt Mittelklick)
-	_walk_btn = _touch_btn("🚶", 52, Color(0.16, 0.22, 0.16, 0.85))
+	_walk_btn = _touch_btn("🚶", 52)
 	_walk_btn.tooltip_text = "Laufbefehl-Modus"
 	_walk_btn.pressed.connect(_toggle_walk_mode)
 	bot_row.add_child(_walk_btn)
 	_iso_only_group.append(_walk_btn)
 
 	# Baumenü öffnen/schließen
-	var build_btn := _touch_btn("🏗️", 52, Color(0.22, 0.16, 0.10, 0.85))
+	var build_btn := _touch_btn("🏗️", 52)
 	build_btn.tooltip_text = "Baumenü"
 	build_btn.pressed.connect(_toggle_build_menu)
 	bot_row.add_child(build_btn)
 	_iso_only_group.append(build_btn)
 
 	# Abbruch/ESC
-	var esc_btn := _touch_btn("✖", 52, Color(0.25, 0.12, 0.10, 0.85))
+	var esc_btn := _touch_btn("✖", 52)
 	esc_btn.tooltip_text = "Abbrechen / ESC"
 	esc_btn.pressed.connect(func(): _send_key(KEY_ESCAPE, true))
 	bot_row.add_child(esc_btn)
@@ -273,7 +284,7 @@ func _build_fp_buttons() -> void:
 	add_child(base)
 
 	# Interagieren (E)
-	var e_btn := _touch_btn("⚡\nE", 56, Color(0.22, 0.20, 0.08, 0.85))
+	var e_btn := _touch_btn("⚡\nE", 56)
 	e_btn.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	e_btn.offset_left = 0; e_btn.offset_right = 56; e_btn.offset_top = 0; e_btn.offset_bottom = 56
 	e_btn.tooltip_text = "Interagieren (E)"
@@ -282,7 +293,7 @@ func _build_fp_buttons() -> void:
 	_fp_only_group.append(e_btn)
 
 	# Sprung (Leertaste)
-	var jump_btn := _touch_btn("⬆\nSPR", 56, Color(0.10, 0.18, 0.28, 0.85))
+	var jump_btn := _touch_btn("⬆\nSPR", 56)
 	jump_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	jump_btn.offset_left = -56; jump_btn.offset_right = 0; jump_btn.offset_top = 0; jump_btn.offset_bottom = 56
 	jump_btn.tooltip_text = "Springen"
@@ -291,7 +302,7 @@ func _build_fp_buttons() -> void:
 	_fp_only_group.append(jump_btn)
 
 	# FP-Modus verlassen (ESC)
-	var leave_btn := _touch_btn("🔙\nISO", 56, Color(0.20, 0.10, 0.14, 0.85))
+	var leave_btn := _touch_btn("🔙\nISO", 56)
 	leave_btn.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	leave_btn.offset_left = 0; leave_btn.offset_right = 56; leave_btn.offset_top = -56; leave_btn.offset_bottom = 0
 	leave_btn.tooltip_text = "Zurück zur Kolonie-Ansicht"
@@ -344,10 +355,10 @@ func _update_walk_btn() -> void:
 		sty.border_width_top = 2; sty.border_width_bottom = 2
 		sty.border_width_left = 2; sty.border_width_right = 2
 		_walk_btn.add_theme_stylebox_override("normal", sty)
-		_walk_btn.text = "🚶✓"
+		_walk_btn.text = "🚶✔"
 	else:
 		# Zurücksetzen auf Standard-Stil
-		var b_tmp := _touch_btn("🚶", 52, Color(0.16, 0.22, 0.16, 0.85))
+		var b_tmp := _touch_btn("🚶", 52)
 		_walk_btn.add_theme_stylebox_override("normal", b_tmp.get_theme_stylebox("normal"))
 		b_tmp.queue_free()
 		_walk_btn.text = "🚶"
@@ -412,6 +423,7 @@ func _on_state_changed(_state: GameState.State) -> void:
 			_pause_btn.text = "⏸"
 
 func _on_fp_mode_changed(is_fp: bool) -> void:
+	_is_fp = is_fp
 	# ISO-Buttons verstecken im FP-Modus
 	for b in _iso_only_group:
 		b.visible = not is_fp

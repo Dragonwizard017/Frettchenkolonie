@@ -62,7 +62,7 @@ func _build_ui() -> void:
 		var hint := UITheme.lbl(str(gd.get("hint", "")), "Small")
 		tv.add_child(hint)
 
-		var check := UITheme.lbl("☐", "Chip")
+		var check := UITheme.lbl("⬜", "Chip")
 		check.custom_minimum_size = Vector2(18, 0)
 		check.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		row.add_child(check)
@@ -78,7 +78,7 @@ func _toggle_list() -> void:
 func _refresh() -> void:
 	if _toggle == null: return
 	_toggle.text = "🎯 Ziele  %d/%d  %s" % [GoalSys.get_completed_count(), GoalSys.get_total_count(),
-		"▸" if _collapsed else "▾"]
+		"▶" if _collapsed else "🔽"]
 	for g in GoalSys.GOALS:
 		var gd: Dictionary = g as Dictionary
 		var id: String = str(gd.get("id", ""))
@@ -96,7 +96,7 @@ func _refresh() -> void:
 		else:
 			title.remove_theme_color_override("font_color")
 			hint.text = str(gd.get("hint", ""))
-			check.text = "☐"
+			check.text = "⬜"
 	_place()
 
 func _place() -> void:

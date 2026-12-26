@@ -221,7 +221,7 @@ const BUILDINGS: Dictionary = {
 		"costs": {"PLANKS": 25, "STONE": 10}, "max_workers": 4,
 		"collects_resource": "WHEAT",
 		"icon": "🚜", "production_speed": 1.0, "construction_work": 50,
-		"desc": "Arbeiter bestellen vom Spieler gesetzte Feld-Kacheln im selben Bezirk (Saat -> Wachstum -> Ernte) - Reichweite ist bezirksweit unbegrenzt."
+		"desc": "Arbeiter bestellen vom Spieler gesetzte Feld-Kacheln im selben Bezirk (Saat ➡ Wachstum ➡ Ernte) - Reichweite ist bezirksweit unbegrenzt."
 	},
 	"WATER_PUMP": {
 		"name": "Wasserpumpe", "type": "COLLECTOR", "epoch": 2,
@@ -504,6 +504,18 @@ const RESOURCE_ICONS: Dictionary = {
 	"MEAT": "🥩", "WHEAT": "🌾", "COOKED_MEAT": "🍗",
 	"BREAD": "🍞", "STEW": "🍲", "DYNAMITE": "🧨", "SCIENCE": "🔬"
 }
+
+## Anzeigenamen: EINE Quelle für alle Fenster (früher drei Listen mit "Eisenstäbe"/"Eisenbarren").
+const RESOURCE_NAMES: Dictionary = {
+	"WOOD": "Holz", "STONE": "Stein", "BERRIES": "Beeren", "PLANKS": "Bretter", "TOOLS": "Werkzeuge",
+	"FOOD": "Essen", "IRON": "Eisen", "IRON_BARS": "Eisenbarren", "MACHINES": "Maschinen",
+	"COAL": "Kohle", "STEEL": "Stahl", "MEAT": "Fleisch", "WHEAT": "Weizen",
+	"COOKED_MEAT": "Braten", "BREAD": "Brot", "STEW": "Eintopf", "DYNAMITE": "Dynamit",
+	"SCIENCE": "Wissenspunkte", "WATER": "Wasser"
+}
+
+static func res_name(res: String) -> String:
+	return str(RESOURCE_NAMES.get(res, res))
 
 const PRODUCTION_CHAINS: Dictionary = {
 	"PLANKS":      {"inputs": {"WOOD": 2},             "output": 1, "time": 3.0},

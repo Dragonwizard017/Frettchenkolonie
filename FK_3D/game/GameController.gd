@@ -1665,7 +1665,7 @@ func dev_neighbor_line() -> String:
 	GameState.dev_all_buildings = prev_dev
 	GameState.build_menu_update_requested.emit()
 	if tmsg != "": return "🛠️ Handelslinie gebaut, aber: " + tmsg
-	return "🛠️ Handelslinie zu %s gebaut (%s → hin, %s zurück), %d Gleise, 1 Zug" % [ColonySys.get_name_of(target_cid), str(wants[0]) if not wants.is_empty() else "-", str(offers[0]) if not offers.is_empty() else "-", route.size() - 2]
+	return "🛠️ Handelslinie zu %s gebaut (%s ➡ hin, %s zurück), %d Gleise, 1 Zug" % [ColonySys.get_name_of(target_cid), str(wants[0]) if not wants.is_empty() else "-", str(offers[0]) if not offers.is_empty() else "-", route.size() - 2]
 
 func dev_cycle_colony() -> String:
 	var ids: Array = ColonySys.player_ids()
@@ -1951,6 +1951,7 @@ func _place_field(tx: int, ty: int, sub: String, silent: bool = false) -> void:
 
 func _select_tile(tx: int, ty: int) -> void:
 	renderer.set_selection(tx, ty)
+	renderer.refresh_status_labels.call_deferred(BuildingSys.buildings)
 	var tile: Dictionary = (world[tx] as Array)[ty] as Dictionary
 	var bld = tile.get("building", null)
 	if bld != null:

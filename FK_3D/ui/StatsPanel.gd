@@ -15,7 +15,7 @@ func _refresh() -> void:
 	var tl := Label.new(); tl.text="Statistiken"
 	tl.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	tl.add_theme_font_size_override("font_size",16)
-	tl.add_theme_color_override("font_color",Color(0.96,0.69,0.1)); hdr.add_child(tl)
+	tl.add_theme_color_override("font_color",UITheme.C_ACCENT_HI); hdr.add_child(tl)
 	var cb := Button.new(); cb.text="X"; cb.pressed.connect(hide); hdr.add_child(cb)
 	vb.add_child(HSeparator.new())
 	var stats: Array = [
@@ -34,4 +34,4 @@ func _refresh() -> void:
 		var row := HBoxContainer.new(); vb.add_child(row)
 		var key := Label.new(); key.text=str(sa[0]); key.size_flags_horizontal=Control.SIZE_EXPAND_FILL; row.add_child(key)
 		var val := Label.new(); val.text=str(sa[1])
-		val.add_theme_color_override("font_color",Color(0.96,0.69,0.1)); row.add_child(val)
+		val.add_theme_color_override("font_color",UITheme.C_ACCENT_HI); row.add_child(val)
