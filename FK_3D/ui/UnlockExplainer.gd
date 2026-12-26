@@ -30,11 +30,11 @@ func _ready() -> void:
 
 func _build_ui() -> void:
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.08, 0.11, 0.08, 0.96)
+	sb.bg_color = Color(UITheme.C_PANEL, 0.97)
 	sb.set_corner_radius_all(10)
 	sb.content_margin_left = 16; sb.content_margin_right = 16
 	sb.content_margin_top = 14;  sb.content_margin_bottom = 14
-	sb.border_width_left = 3; sb.border_color = Color(0.35, 0.85, 0.4)
+	sb.border_width_left = 3; sb.border_color = UITheme.C_ACCENT
 	add_theme_stylebox_override("panel", sb)
 
 	var vb := VBoxContainer.new(); vb.add_theme_constant_override("separation", 6)
@@ -44,11 +44,11 @@ func _build_ui() -> void:
 	vb.add_child(hdr)
 	var badge := Label.new(); badge.text = "🆕"
 	badge.add_theme_font_size_override("font_size", 13)
-	badge.add_theme_color_override("font_color", Color(0.35, 0.85, 0.4))
+	badge.add_theme_color_override("font_color", UITheme.C_GOOD)
 	hdr.add_child(badge)
 	var badge_txt := Label.new(); badge_txt.text = "Neu verfügbar"
-	badge_txt.add_theme_font_size_override("font_size", 11)
-	badge_txt.add_theme_color_override("font_color", Color(0.6, 0.85, 0.6))
+	badge_txt.add_theme_font_size_override("font_size", 12)
+	badge_txt.add_theme_color_override("font_color", UITheme.C_GOOD)
 	hdr.add_child(badge_txt)
 
 	var title_row := HBoxContainer.new(); title_row.add_theme_constant_override("separation", 8)
@@ -57,7 +57,7 @@ func _build_ui() -> void:
 	title_row.add_child(_icon_lbl)
 	_title_lbl = Label.new()
 	_title_lbl.add_theme_font_size_override("font_size", 15)
-	_title_lbl.add_theme_color_override("font_color", Color(0.95, 0.95, 0.85))
+	_title_lbl.add_theme_color_override("font_color", UITheme.C_TEXT)
 	title_row.add_child(_title_lbl)
 
 	_summary_lbl = Label.new()
@@ -67,14 +67,14 @@ func _build_ui() -> void:
 
 	_tip_lbl = Label.new()
 	_tip_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
-	_tip_lbl.add_theme_font_size_override("font_size", 11)
-	_tip_lbl.add_theme_color_override("font_color", Color(0.8, 0.75, 0.4))
+	_tip_lbl.add_theme_font_size_override("font_size", 12)
+	_tip_lbl.add_theme_color_override("font_color", UITheme.C_ACCENT_HI)
 	vb.add_child(_tip_lbl)
 
 	var row := HBoxContainer.new(); vb.add_child(row)
 	_count_lbl = Label.new()
-	_count_lbl.add_theme_font_size_override("font_size", 10)
-	_count_lbl.add_theme_color_override("font_color", Color(0.55, 0.55, 0.55))
+	_count_lbl.add_theme_font_size_override("font_size", 12)
+	_count_lbl.add_theme_color_override("font_color", UITheme.C_TEXT_MUTED)
 	_count_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(_count_lbl)
 	_next_btn = Button.new(); _next_btn.text = "Verstanden"

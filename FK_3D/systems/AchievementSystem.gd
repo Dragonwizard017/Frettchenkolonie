@@ -78,11 +78,11 @@ const ACHIEVEMENTS: Dictionary = {
 		"icon": "❄️", "category": "SURVIVAL", "condition_type": "event_flag", "reward": ""
 	},
 	"OLD_TIMER": {
-		"name": "Methusalem", "desc": "Ein Frettchen erreicht ein Alter von 60 Tagen.",
+		"name": "Methusalem", "desc": "Ein Frettchen erreicht ein Alter von 20 Tagen.",
 		"icon": "🦴", "category": "SURVIVAL", "condition_type": "stat_threshold", "reward": ""
 	},
 	"EPOCH_4": {
-		"name": "Moderne Zeitalter", "desc": "Epoche 4 (Moderne) erreicht.",
+		"name": "Volldampf", "desc": "Die Eisenbahnzeit (Epoche 4) erreicht.",
 		"icon": "🏭", "category": "SURVIVAL", "condition_type": "tech_progress", "reward": ""
 	},
 	"FIRST_EXPEDITION": {
@@ -166,7 +166,7 @@ const ACHIEVEMENTS: Dictionary = {
 		"unlocks_accessory": "MEDAL"
 	},
 	"PLAYER_TILES_EXPLORED": {
-		"name": "Entdecker", "desc": "200 verschiedene Kacheln im Frettchenmodus betreten.",
+		"name": "Spurenleser", "desc": "200 verschiedene Kacheln im Frettchenmodus betreten.",
 		"icon": "🧭", "category": "SPIELER", "condition_type": "stat_threshold", "reward": "",
 		"unlocks_accessory": "MONOCLE"
 	},
@@ -317,7 +317,7 @@ func _on_day_changed(day: int) -> void:
 	# lebenden Frettchen zu iterieren (kein Frame-Polling).
 	for f in PopMgr.ferrets:
 		var fe: FerretEntity = f
-		if float(fe.age_days) >= 60.0:
+		if float(fe.age_days) >= 20.0:
 			_unlock("OLD_TIMER")
 			break
 

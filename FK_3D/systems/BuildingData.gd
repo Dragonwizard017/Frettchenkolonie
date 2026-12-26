@@ -134,7 +134,7 @@ const BUILDINGS: Dictionary = {
 		"name": "Wasserturm", "type": "COLLECTOR", "epoch": 2,
 		"costs": {"PLANKS": 25, "STONE": 30}, "max_workers": 2,
 		"collection_radius": 10, "collects_resource": "WATER",
-		"production_speed": 3.5, "water_capacity": 300,
+		"production_speed": 2.0, "water_capacity": 450,
 		"happiness_bonus": 4, "icon": "⛲", "construction_work": 85
 	},
 	"TAVERN": {
@@ -181,7 +181,7 @@ const BUILDINGS: Dictionary = {
 	# Gleisnetzes (siehe RailSystem.gd); sie stehen im Gebiet einer Kolonie, die Gleise
 	# dazwischen dürfen auch durch Niemandsland führen.
 	"STATION": {
-		"name": "Bahnhof", "type": "STATION", "epoch": 5,
+		"name": "Bahnhof", "type": "STATION", "epoch": 4,
 		"costs": {"PLANKS": 40, "STONE": 30, "TOOLS": 6},
 		"max_workers": 0, "icon": "🚉", "construction_work": 12,
 		"desc": "Halt der Güterzüge: tauscht Waren mit dem Lager der Kolonie"
@@ -191,13 +191,13 @@ const BUILDINGS: Dictionary = {
 	# collection_radius, +50% je Upgrade-Stufe (14 -> 21 -> 28). In klassischen Welten ohne Nebel nutzlos
 	# (das Baumenü blendet sie dort aus).
 	"OBSERVATORY": {
-		"name": "Erkundungsstation", "type": "EXPLORER", "epoch": 5,
+		"name": "Erkundungsstation", "type": "EXPLORER", "epoch": 4,
 		"costs": {"PLANKS": 80, "STONE": 60, "TOOLS": 15, "IRON_BARS": 10},
 		"max_workers": 2, "collection_radius": 14, "icon": "🔭", "construction_work": 16,
 		"desc": "Deckt den Nebel um sich herum nach und nach auf"
 	},
 	"DEPOT": {
-		"name": "Depot", "type": "DEPOT", "epoch": 5,
+		"name": "Depot", "type": "DEPOT", "epoch": 4,
 		"costs": {"PLANKS": 50, "STONE": 30, "STEEL": 8, "TOOLS": 8},
 		"max_workers": 0, "icon": "🚂", "construction_work": 14,
 		"desc": "Hier stehen und starten deine Züge"
@@ -221,7 +221,7 @@ const BUILDINGS: Dictionary = {
 		"costs": {"PLANKS": 25, "STONE": 10}, "max_workers": 4,
 		"collects_resource": "WHEAT",
 		"icon": "🚜", "production_speed": 1.0, "construction_work": 50,
-		"desc": "Arbeiter bestellen vom Spieler gesetzte Feld-Kacheln im selben Bezirk (Saat -> Wachstum -> Ernte) - Reichweite ist bezirksweit unbegrenzt."
+		"desc": "Arbeiter bestellen vom Spieler gesetzte Feld-Kacheln im selben Bezirk (Saat ➡ Wachstum ➡ Ernte) - Reichweite ist bezirksweit unbegrenzt."
 	},
 	"WATER_PUMP": {
 		"name": "Wasserpumpe", "type": "COLLECTOR", "epoch": 2,
@@ -233,7 +233,7 @@ const BUILDINGS: Dictionary = {
 	"RESERVOIR": {
 		"name": "Wasserreservoir", "type": "STORAGE", "epoch": 2,
 		"costs": {"STONE": 40, "PLANKS": 20}, "max_workers": 0,
-		"water_capacity": 500, "icon": "🏗️", "construction_work": 90
+		"water_capacity": 500, "icon": "🌊", "construction_work": 90
 	},
 	"FOOD_STORE": {
 		"name": "Lebensmittellager", "type": "STORAGE", "epoch": 2,
@@ -271,7 +271,7 @@ const BUILDINGS: Dictionary = {
 		"icon": "🏹", "construction_work": 55
 	},
 	"DYNAMITE_WORKSHOP": {
-		"name": "Sprengstoffwerk", "type": "PROCESSOR", "epoch": 2,
+		"name": "Sprengstoffwerk", "type": "PROCESSOR", "epoch": 3,
 		"costs": {"PLANKS": 30, "STONE": 20}, "max_workers": 2,
 		"produces": "DYNAMITE", "production_speed": 1.0,
 		"needs_input": true, "input_resources": ["COAL", "IRON"],
@@ -279,7 +279,7 @@ const BUILDINGS: Dictionary = {
 	},
 	"DECO_LANTERN": {
 		"name": "Laterne", "type": "DECO", "epoch": 2,
-		"costs": {"IRON": 3, "WOOD": 2}, "max_workers": 0,
+		"costs": {"WOOD": 4, "TOOLS": 1}, "max_workers": 0,
 		"happiness_bonus": 4, "happiness_radius": 6,
 		"icon": "🪔", "construction_work": 15
 	},
@@ -299,7 +299,7 @@ const BUILDINGS: Dictionary = {
 		"name": "Kohlemine", "type": "COLLECTOR", "epoch": 3,
 		"costs": {"PLANKS": 35, "STONE": 25}, "max_workers": 3,
 		"collection_radius": 6, "collects_resource": "COAL",
-		"production_speed": 1.0, "icon": "⚫", "construction_work": 100
+		"production_speed": 1.0, "icon": "⚒️", "construction_work": 100
 	},
 	"SMELTER": {
 		"name": "Schmelze", "type": "PROCESSOR", "epoch": 3,
@@ -313,7 +313,7 @@ const BUILDINGS: Dictionary = {
 		"costs": {"STONE": 80, "PLANKS": 40}, "max_workers": 3,
 		"collection_radius": 14, "collects_resource": "WATER",
 		"production_speed": 6.0, "water_capacity": 800,
-		"happiness_bonus": 6, "icon": "🌊", "construction_work": 160
+		"happiness_bonus": 6, "icon": "🌉", "construction_work": 160
 	},
 	"THEATER": {
 		"name": "Theater", "type": "HAPPINESS", "epoch": 3,
@@ -330,12 +330,12 @@ const BUILDINGS: Dictionary = {
 		"name": "Bewässerungskanal", "type": "COLLECTOR", "epoch": 3,
 		"costs": {"STONE": 60, "PLANKS": 30}, "max_workers": 2,
 		"collection_radius": 12, "collects_resource": "WATER",
-		"production_speed": 4.0, "water_capacity": 400,
+		"production_speed": 1.5, "water_capacity": 400,
 		"icon": "💧", "construction_work": 130
 	},
 	# ── Epoche 4 ──────────────────────────────────────────────────────────────
 	"CONSTRUCTION_OFFICE": {
-		"name": "Konstruktionsamt", "type": "BUILDER", "epoch": 4,
+		"name": "Konstruktionsamt", "type": "BUILDER", "epoch": 5,
 		"costs": {"PLANKS": 80, "STONE": 60, "IRON_BARS": 20}, "max_workers": 8,
 		"icon": "🏢", "construction_work": 200
 	},
@@ -351,10 +351,10 @@ const BUILDINGS: Dictionary = {
 		"costs": {"STONE": 80, "IRON_BARS": 20, "PLANKS": 30}, "max_workers": 4,
 		"produces": "STEEL", "production_speed": 0.6,
 		"needs_input": true, "input_resources": ["IRON_BARS", "COAL"],
-		"icon": "🔥", "construction_work": 280
+		"icon": "🌋", "construction_work": 280
 	},
 	"STATUE": {
-		"name": "Statue", "type": "HAPPINESS", "epoch": 4,
+		"name": "Statue", "type": "HAPPINESS", "epoch": 5,
 		"costs": {"STONE": 100, "IRON_BARS": 30, "MACHINES": 5}, "max_workers": 0,
 		"happiness_bonus": 30, "happiness_radius": 20,
 		"icon": "🗿", "construction_work": 200
@@ -504,6 +504,18 @@ const RESOURCE_ICONS: Dictionary = {
 	"MEAT": "🥩", "WHEAT": "🌾", "COOKED_MEAT": "🍗",
 	"BREAD": "🍞", "STEW": "🍲", "DYNAMITE": "🧨", "SCIENCE": "🔬"
 }
+
+## Anzeigenamen: EINE Quelle für alle Fenster (früher drei Listen mit "Eisenstäbe"/"Eisenbarren").
+const RESOURCE_NAMES: Dictionary = {
+	"WOOD": "Holz", "STONE": "Stein", "BERRIES": "Beeren", "PLANKS": "Bretter", "TOOLS": "Werkzeuge",
+	"FOOD": "Essen", "IRON": "Eisen", "IRON_BARS": "Eisenbarren", "MACHINES": "Maschinen",
+	"COAL": "Kohle", "STEEL": "Stahl", "MEAT": "Fleisch", "WHEAT": "Weizen",
+	"COOKED_MEAT": "Braten", "BREAD": "Brot", "STEW": "Eintopf", "DYNAMITE": "Dynamit",
+	"SCIENCE": "Wissenspunkte", "WATER": "Wasser"
+}
+
+static func res_name(res: String) -> String:
+	return str(RESOURCE_NAMES.get(res, res))
 
 const PRODUCTION_CHAINS: Dictionary = {
 	"PLANKS":      {"inputs": {"WOOD": 2},             "output": 1, "time": 3.0},

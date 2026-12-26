@@ -59,7 +59,7 @@ func _ready() -> void:
 
 	# Feature (v13.6, Minigame-Redesign): dunklerer, leicht wärmerer
 	# Abdunkel-Hintergrund statt reinem Schwarz - wirkt weniger hart.
-	_bg = ColorRect.new(); _bg.color = Color(0.04, 0.05, 0.07, 0.72)
+	_bg = ColorRect.new(); _bg.color = Color(0.06, 0.04, 0.02, 0.6)
 	_bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_bg.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(_bg)
@@ -74,25 +74,25 @@ func _ready() -> void:
 	# Rand statt Standard-Godot-Panel - passt zum restlichen UI-Stil
 	# (siehe TutorialManager.gd, PauseMenu.gd).
 	var panel_sb := StyleBoxFlat.new()
-	panel_sb.bg_color = Color(0.09, 0.10, 0.13, 0.97)
+	panel_sb.bg_color = Color(UITheme.C_PANEL, 0.98)
 	panel_sb.set_corner_radius_all(12)
 	panel_sb.content_margin_left = 22; panel_sb.content_margin_right = 22
 	panel_sb.content_margin_top = 18;  panel_sb.content_margin_bottom = 18
 	panel_sb.border_width_top = 2; panel_sb.border_width_bottom = 2
 	panel_sb.border_width_left = 2; panel_sb.border_width_right = 2
-	panel_sb.border_color = Color(0.96, 0.69, 0.1, 0.85)
+	panel_sb.border_color = UITheme.C_BORDER
 	_panel.add_theme_stylebox_override("panel", panel_sb)
 	cc.add_child(_panel)
 	var vb := VBoxContainer.new(); vb.add_theme_constant_override("separation", 12)
 	_panel.add_child(vb)
 
 	_title_lbl = Label.new(); _title_lbl.add_theme_font_size_override("font_size", 24)
-	_title_lbl.add_theme_color_override("font_color", Color(0.98, 0.85, 0.4))
+	_title_lbl.add_theme_color_override("font_color", UITheme.C_ACCENT_HI)
 	_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(_title_lbl)
 
 	_instr_lbl = Label.new(); _instr_lbl.add_theme_font_size_override("font_size", 13)
-	_instr_lbl.add_theme_color_override("font_color", Color(0.78, 0.78, 0.85))
+	_instr_lbl.add_theme_color_override("font_color", UITheme.C_TEXT_MUTED)
 	_instr_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_instr_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
 	vb.add_child(_instr_lbl)
@@ -103,7 +103,7 @@ func _ready() -> void:
 	# unterscheidbar statt eines neutralen grauen Kastens.
 	var stage_wrap := PanelContainer.new()
 	_stage_bg_sb = StyleBoxFlat.new()
-	_stage_bg_sb.bg_color = Color(0.14, 0.16, 0.19)
+	_stage_bg_sb.bg_color = UITheme.C_PANEL_DEEP
 	_stage_bg_sb.set_corner_radius_all(8)
 	_stage_bg_sb.content_margin_left = 8; _stage_bg_sb.content_margin_right = 8
 	_stage_bg_sb.content_margin_top = 8;  _stage_bg_sb.content_margin_bottom = 8
@@ -131,7 +131,7 @@ func _ready() -> void:
 	_build_balance_visuals()
 
 	_progress_lbl = Label.new(); _progress_lbl.add_theme_font_size_override("font_size", 14)
-	_progress_lbl.add_theme_color_override("font_color", Color(0.85, 0.9, 0.95))
+	_progress_lbl.add_theme_color_override("font_color", UITheme.C_TEXT)
 	_progress_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(_progress_lbl)
 
@@ -170,22 +170,22 @@ func _apply_stage_theme(resource: String) -> void:
 
 # ── Visuals: Timing-Leiste ───────────────────────────────────────────────────
 func _build_timing_visuals() -> void:
-	_tb_track = ColorRect.new(); _tb_track.color = Color(0.15, 0.15, 0.18)
+	_tb_track = ColorRect.new(); _tb_track.color = UITheme.C_PANEL_DEEP
 	_tb_track.position = Vector2(0.0, 60.0); _tb_track.size = Vector2(STAGE_SIZE.x, 26.0)
 	_stage.add_child(_tb_track)
-	_tb_zone = ColorRect.new(); _tb_zone.color = Color(0.30, 0.85, 0.30, 0.85)
+	_tb_zone = ColorRect.new(); _tb_zone.color = Color(UITheme.C_GOOD, 0.9)
 	_tb_zone.position = Vector2(0.0, 60.0); _tb_zone.size = Vector2(40.0, 26.0)
 	_stage.add_child(_tb_zone)
-	_tb_marker = ColorRect.new(); _tb_marker.color = Color(1.0, 0.92, 0.3)
+	_tb_marker = ColorRect.new(); _tb_marker.color = UITheme.C_ACCENT_HI
 	_tb_marker.position = Vector2(0.0, 56.0); _tb_marker.size = Vector2(4.0, 34.0)
 	_stage.add_child(_tb_marker)
 
 # ── Visuals: Mash ─────────────────────────────────────────────────────────
 func _build_mash_visuals() -> void:
-	_mash_track = ColorRect.new(); _mash_track.color = Color(0.15, 0.15, 0.18)
+	_mash_track = ColorRect.new(); _mash_track.color = UITheme.C_PANEL_DEEP
 	_mash_track.position = Vector2(0.0, 60.0); _mash_track.size = Vector2(STAGE_SIZE.x, 26.0)
 	_stage.add_child(_mash_track)
-	_mash_fill = ColorRect.new(); _mash_fill.color = Color(0.95, 0.55, 0.2)
+	_mash_fill = ColorRect.new(); _mash_fill.color = UITheme.C_ACCENT
 	_mash_fill.position = Vector2(0.0, 60.0); _mash_fill.size = Vector2(0.0, 26.0)
 	_stage.add_child(_mash_fill)
 
@@ -207,7 +207,7 @@ func _build_rock_visuals() -> void:
 		lbl.size = Vector2(spacing, 56.0)
 		_stage.add_child(lbl)
 		_rock_labels.append(lbl)
-	_rock_progress_track = ColorRect.new(); _rock_progress_track.color = Color(0.15, 0.15, 0.18)
+	_rock_progress_track = ColorRect.new(); _rock_progress_track.color = UITheme.C_PANEL_DEEP
 	_rock_progress_track.position = Vector2(total_w * 0.15, 90.0); _rock_progress_track.size = Vector2(total_w * 0.7, 18.0)
 	_stage.add_child(_rock_progress_track)
 	_rock_progress_fill = ColorRect.new(); _rock_progress_fill.color = Color(0.75, 0.75, 0.78)
@@ -228,13 +228,13 @@ func _build_reaction_visuals() -> void:
 
 # ── Visuals: Balance ──────────────────────────────────────────────────────
 func _build_balance_visuals() -> void:
-	_bal_track = ColorRect.new(); _bal_track.color = Color(0.15, 0.15, 0.18)
+	_bal_track = ColorRect.new(); _bal_track.color = UITheme.C_PANEL_DEEP
 	_bal_track.position = Vector2(0.0, 65.0); _bal_track.size = Vector2(STAGE_SIZE.x, 18.0)
 	_stage.add_child(_bal_track)
 	_bal_center_marker = ColorRect.new(); _bal_center_marker.color = Color(0.4, 0.9, 1.0, 0.6)
 	_bal_center_marker.position = Vector2(STAGE_SIZE.x * 0.5 - 2.0, 60.0); _bal_center_marker.size = Vector2(4.0, 28.0)
 	_stage.add_child(_bal_center_marker)
-	_bal_knob = ColorRect.new(); _bal_knob.color = Color(0.3, 0.7, 1.0)
+	_bal_knob = ColorRect.new(); _bal_knob.color = UITheme.C_WATER
 	_bal_knob.position = Vector2(STAGE_SIZE.x * 0.5 - 7.0, 58.0); _bal_knob.size = Vector2(14.0, 34.0)
 	_stage.add_child(_bal_knob)
 
@@ -434,7 +434,7 @@ func _process(dt: float) -> void:
 			bm.update(dt, left, right)
 			var t: float = clampf((bm.value + 1.5) / 3.0, 0.0, 1.0)
 			_bal_knob.position.x = t * STAGE_SIZE.x - _bal_knob.size.x * 0.5
-			_bal_knob.color = Color(0.95, 0.3, 0.25) if absf(bm.value) >= bm.spill_limit else Color(0.3, 0.7, 1.0)
+			_bal_knob.color = UITheme.C_DANGER if absf(bm.value) >= bm.spill_limit else UITheme.C_WATER
 			_progress_lbl.text = "Balance halten...   Zeit: %.0fs" % maxf(0.0, bm.max_time - bm.elapsed)
 			if bm.is_finished(): _finish_current()
 
