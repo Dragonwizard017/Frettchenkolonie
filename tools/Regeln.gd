@@ -16,6 +16,7 @@ func _ready() -> void:
 	gc = main.get("_game_ctrl")
 	set_process(false)
 	_fundament()
+	_look()
 	await get_tree().process_frame
 	print("[TEST] FERTIG - %d Fehler" % fails)
 	get_tree().quit(1 if fails > 0 else 0)
@@ -68,3 +69,22 @@ func _fundament() -> void:
 	sd.erase("day_unit")
 	ok(is_equal_approx(FerretEntity.deserialize(sd).age_days, 10.0), "alter Stand: Alter umgerechnet")
 	ok(DayNight.to_days(DroughtSys.drought_duration) == 3.0, "Dürre dauert 3 Tage")
+
+func _look() -> void:
+	print("[TEST] == Look (v16.21)")
+	gc.call("start_new_game", "SMALL", "qa-seed", "QA")
+	SeasonSys.update(0); DayNight.time = 0.0
+	(gc.get("_season_vis") as Node).call("_recompute")
+	ok(float(gc.get("_season_vis").snow) < 0.01, "kein Schnee am ersten Frühlingstag")
+	for p in ["ExpeditionPanel", "LinePanel", "NeighborPanel", "GraveyardPanel"]:
+		ok(not FeatureGate.is_open(p), "Knopf für %s am Anfang verborgen" % p)
+	ok(FeatureGate.is_open("TechTreePanel"), "Forschung immer sichtbar")
+	TechTreeSys.unlocked_epochs = ["EPOCH_1", "EPOCH_2"]
+	ok(FeatureGate.is_open("ExpeditionPanel"), "Expeditionen ab Epoche 2 sichtbar")
+	var b: BuildingEntity = BuildingEntity.from_type("SAWMILL", 5, 5); b.is_under_construction = false
+	ok(str(b.get_problem().get("text", "")) == "Keine Arbeiter", "Problem: keine Arbeiter")
+	b.assign_worker(PopMgr.ferrets[0]); ResourceSys.resources["WOOD"] = 0.0
+	ok(str(b.get_problem().get("text", "")).contains("Holz"), "Problem: Rohstoff fehlt")
+	ResourceSys.resources["WOOD"] = 50.0
+	ok(b.get_problem().is_empty(), "kein Problem, wenn alles da ist")
+	b.remove_all_workers()

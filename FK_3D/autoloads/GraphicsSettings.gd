@@ -16,6 +16,8 @@ var realistic: bool = false
 ## v15.7: UI-Größe (skaliert nur die Oberfläche, nicht die 3D-Welt). Wählbar im Pause-Menü.
 const UI_SCALES: Array = [0.85, 1.0, 1.15]
 var ui_scale: float = 1.0
+## v16.21: Symbole über allen Gebäuden dauerhaft zeigen (Standard: nur bei Auswahl oder Problem)
+var show_icons: bool = false
 ## Feature (v16.12, Fenstermodus): Vollbild? Persistiert; auch per F11/Alt+Enter umschaltbar.
 var window_fullscreen: bool = false
 ## v16.12: Minimale Fenstergröße. v16.14: von 960x540 auf 480x320 gesenkt - mit Stretch
@@ -42,6 +44,7 @@ func _ready() -> void:
 		realistic = bool(cf.get_value("graphics", "realistic", false))
 		ui_scale = float(cf.get_value("graphics", "ui_scale", 1.0))
 		if not UI_SCALES.has(ui_scale): ui_scale = 1.0
+		show_icons = bool(cf.get_value("graphics", "show_icons", false))
 		# Feature (v16.12): Fenstereinstellungen laden
 		window_fullscreen = bool(cf.get_value("window", "fullscreen", false))
 		win_maximized = bool(cf.get_value("window", "win_maximized", false))
@@ -64,6 +67,12 @@ func set_realistic(v: bool) -> void:
 	if v == realistic: return
 	realistic = v
 	_push_globals()
+	_save()
+	changed.emit()
+
+func set_show_icons(v: bool) -> void:
+	if v == show_icons: return
+	show_icons = v
 	_save()
 	changed.emit()
 
@@ -193,6 +202,7 @@ func _save() -> void:
 	var cf := ConfigFile.new()
 	cf.set_value("graphics", "realistic", realistic)
 	cf.set_value("graphics", "ui_scale", ui_scale)
+	cf.set_value("graphics", "show_icons", show_icons)
 	# Feature (v16.12): Fenstereinstellungen persistieren
 	cf.set_value("window", "fullscreen", window_fullscreen)
 	cf.set_value("window", "win_maximized", win_maximized)

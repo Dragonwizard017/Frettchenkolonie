@@ -6,12 +6,6 @@
 ## DistrictPanel.gd/ColonyPanel.gd.
 extends PanelContainer
 
-const RES_NAMES: Dictionary = {
-	"WOOD": "Holz", "STONE": "Stein", "BERRIES": "Beeren", "PLANKS": "Bretter", "TOOLS": "Werkzeuge",
-	"FOOD": "Essen", "IRON": "Eisen", "IRON_BARS": "Eisenstäbe", "MACHINES": "Maschinen",
-	"COAL": "Kohle", "STEEL": "Stahl", "MEAT": "Fleisch", "WHEAT": "Weizen",
-	"COOKED_MEAT": "Braten", "BREAD": "Brot", "STEW": "Eintopf", "DYNAMITE": "Dynamit",
-}
 var _selected: int = -1
 
 func _ready() -> void:
@@ -31,7 +25,7 @@ func _is_busy() -> bool:
 	return false
 
 func _res_label(res: String) -> String:
-	return "%s %s" % [BuildingData.RESOURCE_ICONS.get(res, ""), RES_NAMES.get(res, res)]
+	return "%s %s" % [BuildingData.RESOURCE_ICONS.get(res, ""), BuildingData.RESOURCE_NAMES.get(res, res)]
 
 func _station_options() -> Array:
 	var out: Array = []
@@ -49,7 +43,7 @@ func _train_state_text(t: TrainEntity) -> String:
 		"BLOCKED": return "wartet (keine Strecke)"
 		_: return "im Depot"
 
-func _label(text: String, size: int = 11, col: Color = Color(0.75, 0.75, 0.75), wrap: bool = true) -> Label:
+func _label(text: String, size: int = 12, col: Color = UITheme.C_TEXT_MUTED, wrap: bool = true) -> Label:
 	var l := Label.new(); l.text = text
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", col)
@@ -71,13 +65,7 @@ func _refresh() -> void:
 		_selected = int(ids[0]) if not ids.is_empty() else -1
 	var vb := VBoxContainer.new(); vb.add_theme_constant_override("separation", 6); add_child(vb)
 
-	var hdr := HBoxContainer.new(); vb.add_child(hdr)
-	var tl := Label.new(); tl.text = "🚂 Linien & Züge"
-	tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	tl.add_theme_font_size_override("font_size", 15)
-	tl.add_theme_color_override("font_color", Color(0.95, 0.80, 0.45))
-	hdr.add_child(tl)
-	var cb := Button.new(); cb.text = "X"; cb.pressed.connect(hide); hdr.add_child(cb)
+	vb.add_child(UITheme.dialog_header("🚂 Linien & Züge", hide))
 	vb.add_child(HSeparator.new())
 
 	# Linienwahl
@@ -102,7 +90,7 @@ func _refresh() -> void:
 	sc.add_child(inner)
 
 	if _selected < 0:
-		inner.add_child(_label("Noch keine Linie. Baue zwei Bahnhöfe, verbinde sie mit Gleisen und erstelle hier eine Linie. 🚉 → 🛤️ → 🚉"))
+		inner.add_child(_label("Noch keine Linie. Baue zwei Bahnhöfe, verbinde sie mit Gleisen und erstelle hier eine Linie. 🚉 ➡ 🛤️ ➡ 🚉"))
 		_add_depot_trains(inner)
 		return
 	var ln: Dictionary = RailSys.lines[_selected] as Dictionary
@@ -124,21 +112,21 @@ func _refresh() -> void:
 	inner.add_child(_label("Geliefert: %d Einheiten · Züge auf der Linie: %d" % [int(float(ln.get("delivered", 0.0))), _trains_of(_selected).size()]))
 
 	# Haltestellen
-	inner.add_child(_label("Haltestellen (Reihenfolge = Fahrtroute, am Ende zurück zum ersten)", 12, Color(0.95, 0.80, 0.45)))
+	inner.add_child(_label("Haltestellen (Reihenfolge = Fahrtroute, am Ende zurück zum ersten)", 12, UITheme.C_ACCENT_HI))
 	for i in stops.size():
 		var r := HBoxContainer.new(); inner.add_child(r)
 		var sl := Label.new(); sl.text = "%d. %s" % [i + 1, _stop_name(int(stops[i]))]
 		sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(sl)
 		var idx: int = i
-		var up := Button.new(); up.text = "▲"; up.disabled = i == 0
+		var up := Button.new(); up.text = "⬆"; up.disabled = i == 0
 		up.pressed.connect(func(): _swap_stops(sel, idx, idx - 1)); r.add_child(up)
-		var dn := Button.new(); dn.text = "▼"; dn.disabled = i == stops.size() - 1
+		var dn := Button.new(); dn.text = "⬇"; dn.disabled = i == stops.size() - 1
 		dn.pressed.connect(func(): _swap_stops(sel, idx, idx + 1)); r.add_child(dn)
-		var rm := Button.new(); rm.text = "✕"
+		var rm := Button.new(); rm.text = "✖"
 		rm.pressed.connect(func(): RailSys.remove_stop(sel, idx); _refresh()); r.add_child(rm)
 	var stations: Array = _station_options()
 	if stations.is_empty():
-		inner.add_child(_label("Es gibt noch keinen fertigen Bahnhof.", 11, Color(0.95, 0.65, 0.25)))
+		inner.add_child(_label("Es gibt noch keinen fertigen Bahnhof.", 12, UITheme.C_ACCENT))
 	else:
 		var arow := HBoxContainer.new(); inner.add_child(arow)
 		var opt := _opt()
@@ -151,7 +139,7 @@ func _refresh() -> void:
 		arow.add_child(add)
 
 	# Frachten
-	inner.add_child(_label("Frachten (was fährt von wo nach wo)", 12, Color(0.95, 0.80, 0.45)))
+	inner.add_child(_label("Frachten (was fährt von wo nach wo)", 12, UITheme.C_ACCENT_HI))
 	var ships: Array = ln["shipments"] as Array
 	for si in ships.size():
 		var sd: Dictionary = ships[si]
@@ -159,7 +147,7 @@ func _refresh() -> void:
 		var row1 := HBoxContainer.new(); row1.add_theme_constant_override("separation", 4); box.add_child(row1)
 		var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 4); box.add_child(row)
 		var ro := _opt()
-		var res_keys: Array = RES_NAMES.keys()
+		var res_keys: Array = BuildingData.STORAGE_FILTER_OPTIONS.duplicate()
 		for rk in res_keys: ro.add_item(_res_label(str(rk)))
 		ro.selected = maxi(0, res_keys.find(str(sd["res"])))
 		ro.item_selected.connect(func(i): sd["res"] = str(res_keys[i]))
@@ -173,11 +161,11 @@ func _refresh() -> void:
 		to.selected = clampi(int(sd["to"]), 0, maxi(0, stops.size() - 1))
 		fo.item_selected.connect(func(i): sd["from"] = i)
 		to.item_selected.connect(func(i): sd["to"] = i)
-		row.add_child(_label("   von", 11, Color(0.75, 0.75, 0.75), false))
+		row.add_child(_label("   von", 12, UITheme.C_TEXT_MUTED, false))
 		row.add_child(fo)
-		row.add_child(_label("→ nach", 11, Color(0.75, 0.75, 0.75), false))
+		row.add_child(_label("➡ nach", 12, UITheme.C_TEXT_MUTED, false))
 		row.add_child(to)
-		var srm := Button.new(); srm.text = "✕"
+		var srm := Button.new(); srm.text = "✖"
 		var sidx: int = si
 		srm.pressed.connect(func(): RailSys.remove_shipment(sel, sidx); _refresh())
 		row1.add_child(srm)
@@ -187,7 +175,7 @@ func _refresh() -> void:
 	inner.add_child(addship)
 
 	# Züge der Linie
-	inner.add_child(_label("Züge dieser Linie", 12, Color(0.95, 0.80, 0.45)))
+	inner.add_child(_label("Züge dieser Linie", 12, UITheme.C_ACCENT_HI))
 	for t in _trains_of(_selected):
 		var tr: TrainEntity = t
 		var trow := HBoxContainer.new(); inner.add_child(trow)
@@ -229,7 +217,7 @@ func _add_depot_trains(inner: VBoxContainer) -> void:
 	for t in RailSys.trains:
 		if (t as TrainEntity).line_id < 0: parked.append(t)
 	if parked.is_empty(): return
-	inner.add_child(_label("Züge im Depot", 12, Color(0.95, 0.80, 0.45)))
+	inner.add_child(_label("Züge im Depot", 12, UITheme.C_ACCENT_HI))
 	for t in parked:
 		var tr: TrainEntity = t
 		var r := HBoxContainer.new(); inner.add_child(r)
@@ -245,10 +233,10 @@ func _add_depot_trains(inner: VBoxContainer) -> void:
 func _add_buy_row(inner: VBoxContainer) -> void:
 	var depots: Array = RailSys.get_buildings_of("DEPOT")
 	var cost_txt: String = ""
-	for k in RailSys.TRAIN_COSTS: cost_txt += "%d %s  " % [int(RailSys.TRAIN_COSTS[k]), RES_NAMES.get(k, k)]
-	inner.add_child(_label("Zug kaufen: " + cost_txt, 11))
+	for k in RailSys.TRAIN_COSTS: cost_txt += "%d %s  " % [int(RailSys.TRAIN_COSTS[k]), BuildingData.RESOURCE_NAMES.get(k, k)]
+	inner.add_child(_label("Zug kaufen: " + cost_txt, 12))
 	if depots.is_empty():
-		inner.add_child(_label("Du brauchst ein fertiges Depot.", 11, Color(0.95, 0.65, 0.25)))
+		inner.add_child(_label("Du brauchst ein fertiges Depot.", 12, UITheme.C_ACCENT))
 		return
 	var row := HBoxContainer.new(); inner.add_child(row)
 	var opt := _opt()
@@ -260,6 +248,6 @@ func _add_buy_row(inner: VBoxContainer) -> void:
 	var line_id: int = _selected
 	buy.pressed.connect(func():
 		var err: String = RailSys.buy_train(depots[opt.selected] as BuildingEntity, line_id)
-		if err != "": GameState.notify(err, Color(0.85, 0.55, 0.15))
+		if err != "": GameState.notify(err, UITheme.C_ACCENT)
 		_refresh())
 	row.add_child(buy)

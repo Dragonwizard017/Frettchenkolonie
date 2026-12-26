@@ -162,7 +162,7 @@ func _on_save_as() -> void:
 	if gc == null or input == null: return
 	var raw_name: String = input.text.strip_edges()
 	if raw_name.is_empty():
-		GameState.notify("Bitte zuerst einen Namen eingeben.", Color(0.8,0.2,0.1)); return
+		GameState.notify("Bitte zuerst einen Namen eingeben.", UITheme.C_DANGER); return
 	var new_slot: String = str(gc.call("_make_unique_save_slot", raw_name))
 	gc.current_save_slot = new_slot
 	gc.current_world_name = raw_name
@@ -197,9 +197,9 @@ func _on_dev_mode_activate() -> void:
 	var input: LineEdit = get_node_or_null("Row/Panel/Scroll/VBox/Dev/DevModeRow/DevPasswordInput")
 	if input == null: return
 	if DevMode.try_enable(input.text):
-		GameState.notify("🛠️ Dev Mode aktiviert!", Color(0.3, 0.85, 0.4))
+		GameState.notify("🛠️ Dev Mode aktiviert!", UITheme.C_GOOD)
 	else:
-		GameState.notify("Falsches Passwort.", Color(0.8, 0.2, 0.1))
+		GameState.notify("Falsches Passwort.", UITheme.C_DANGER)
 	input.text = ""
 	_update_dev_mode_status()
 
@@ -208,10 +208,10 @@ func _update_dev_mode_status() -> void:
 	if status == null: return
 	if DevMode.enabled:
 		status.text = "🛠️ Dev Mode: AN"
-		status.add_theme_color_override("font_color", Color(0.3, 0.85, 0.4))
+		status.add_theme_color_override("font_color", UITheme.C_GOOD)
 	else:
 		status.text = "🛠️ Dev Mode: AUS"
-		status.add_theme_color_override("font_color", Color(0.5, 0.5, 0.5))
+		status.add_theme_color_override("font_color", UITheme.C_TEXT_DIM)
 
 func _on_state_changed(state: GameState.State) -> void:
 	visible = (state == GameState.State.PAUSED)

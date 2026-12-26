@@ -424,6 +424,25 @@ func get_worker_trait_bonus() -> float:
 			total += 0.10
 	return total / float(assigned_workers.size())
 
+## Warum steht dieses Gebäude still? {} = alles in Ordnung, sonst {"icon", "text"}.
+## Wird über dem Gebäude und im Infofenster gezeigt.
+func get_problem() -> Dictionary:
+	if is_under_construction: return {}
+	var needs_staff: bool = max_workers > 0 and not (btype in ["STORAGE", "HAPPINESS", "DECO", "GRAVEYARD", "HOUSING"])
+	if needs_staff and assigned_workers.is_empty() and get_effective_worker_cap() > 0:
+		return {"icon": "👥", "text": "Keine Arbeiter"}
+	if is_local_storage_full() and not has_hauler():
+		return {"icon": "📦", "text": "Zwischenlager voll"}
+	if btype == "PROCESSOR" and needs_input and not assigned_workers.is_empty():
+		var chain: Dictionary = BuildingData.PRODUCTION_CHAINS.get(produces, {}) as Dictionary
+		var missing: PackedStringArray = []
+		for r in (chain.get("inputs", {}) as Dictionary):
+			if not ResourceSys.pool_has(colony_id, str(r), float((chain["inputs"] as Dictionary)[r])): missing.append(BuildingData.res_name(str(r)))
+		if not missing.is_empty(): return {"icon": "⏳", "text": "Es fehlt: " + ", ".join(missing)}
+	if btype == "FARMHOUSE" and not assigned_workers.is_empty() and FarmSys.count_in_district(district_id) == 0:
+		return {"icon": "🌾", "text": "Keine Felder im Bezirk"}
+	return {}
+
 ## Laune -> Arbeitstempo: 0 Glück = 80 %, 50 = 100 %, 100 = 120 % (Durchschnitt der Arbeiter).
 const MOOD_MIN: float = 0.8
 const MOOD_RANGE: float = 0.4

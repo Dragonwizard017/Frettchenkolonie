@@ -23,14 +23,14 @@ func _ready() -> void:
 
 	_crosshair = Label.new(); _crosshair.text = "+"
 	_crosshair.add_theme_font_size_override("font_size", 22)
-	_crosshair.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 0.85))
+	_crosshair.add_theme_color_override("font_color", Color(UITheme.C_TEXT, 0.85))
 	_crosshair.set_anchors_preset(Control.PRESET_CENTER)
 	_crosshair.position = Vector2(-7.0, -16.0)
 	add_child(_crosshair)
 
 	_prompt_lbl = Label.new(); _prompt_lbl.text = ""
 	_prompt_lbl.add_theme_font_size_override("font_size", 16)
-	_prompt_lbl.add_theme_color_override("font_color", Color(1.0, 0.92, 0.55))
+	_prompt_lbl.add_theme_color_override("font_color", UITheme.C_ACCENT_HI)
 	_prompt_lbl.set_anchors_preset(Control.PRESET_CENTER)
 	_prompt_lbl.position = Vector2(-140.0, 30.0)
 	_prompt_lbl.custom_minimum_size = Vector2(280.0, 0.0)
@@ -39,7 +39,7 @@ func _ready() -> void:
 
 	_floaty_lbl = Label.new(); _floaty_lbl.text = ""
 	_floaty_lbl.add_theme_font_size_override("font_size", 20)
-	_floaty_lbl.add_theme_color_override("font_color", Color(0.4, 1.0, 0.5))
+	_floaty_lbl.add_theme_color_override("font_color", UITheme.C_GOOD)
 	_floaty_lbl.set_anchors_preset(Control.PRESET_CENTER)
 	_floaty_lbl.position = Vector2(-100.0, -70.0)
 	_floaty_lbl.custom_minimum_size = Vector2(200.0, 0.0)
@@ -50,7 +50,7 @@ func _ready() -> void:
 	_help_lbl = Label.new()
 	_help_lbl.text = "WASD: Bewegen | Maus: Umsehen | E: Interagieren | ESC: Zurück zur Kolonie"
 	_help_lbl.add_theme_font_size_override("font_size", 12)
-	_help_lbl.add_theme_color_override("font_color", Color(0.85, 0.85, 0.85, 0.8))
+	_help_lbl.add_theme_color_override("font_color", Color(UITheme.C_TEXT_MUTED, 0.8))
 	_help_lbl.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	_help_lbl.position.y = -28.0
 	_help_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -60,7 +60,7 @@ func _ready() -> void:
 	_accessory_lbl = Label.new()
 	_accessory_lbl.text = ""
 	_accessory_lbl.add_theme_font_size_override("font_size", 12)
-	_accessory_lbl.add_theme_color_override("font_color", Color(0.75, 0.85, 1.0, 0.85))
+	_accessory_lbl.add_theme_color_override("font_color", Color(UITheme.C_WATER, 0.85))
 	_accessory_lbl.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	_accessory_lbl.position = Vector2(14.0, 14.0)
 	_accessory_lbl.custom_minimum_size = Vector2(260.0, 0.0)

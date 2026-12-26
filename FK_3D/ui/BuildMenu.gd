@@ -180,9 +180,9 @@ func _update_epoch_btn() -> void:
 	if not req_met:
 		var cur_count: int = TechTreeSys.get_epoch_unlocked_count(cur)
 		var cur_total: int = TechTreeSys.get_node_ids_for_epoch(cur).size()
-		_epoch_btn.text = "Epoche %d -> %s\nForschung: %d/%d" % [cur, str(ed.get("name", next_id)), cur_count, cur_total]
+		_epoch_btn.text = "Epoche %d ➡ %s\nForschung: %d/%d" % [cur, str(ed.get("name", next_id)), cur_count, cur_total]
 	else:
-		_epoch_btn.text = "Epoche %d -> %s\n🔬%d" % [cur, str(ed.get("name", next_id)), int(cost)]
+		_epoch_btn.text = "Epoche %d ➡ %s\n🔬%d" % [cur, str(ed.get("name", next_id)), int(cost)]
 	_epoch_btn.disabled = not can
 	_epoch_btn.theme_type_variation = "PrimaryButton" if can else ""
 

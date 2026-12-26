@@ -181,6 +181,11 @@ func remove(res_type: String, amount: float) -> bool:
 func has(res_type: String, amount: float) -> bool:
 	return float(resources.get(res_type, 0.0)) >= amount
 
+## Bestand eines bestimmten Kolonie-Pools prüfen, ohne den Kontext zu wechseln.
+func pool_has(cid: int, res: String, amount: float) -> bool:
+	if cid == current_colony or not pools.has(cid): return has(res, amount)
+	return float(((pools[cid] as Dictionary)["resources"] as Dictionary).get(res, 0.0)) >= amount
+
 func can_afford(costs: Dictionary) -> bool:
 	for res in costs:
 		if res == "WATER":

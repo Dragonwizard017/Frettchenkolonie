@@ -191,7 +191,7 @@ func _new_request(cid: int, day: int) -> void:
 	var value: float = float(VALUE.get(res, 1.0))
 	var amount: int = int(clampf(round(120.0 / value / 10.0) * 10.0, 20.0, 120.0))
 	nb["request"] = {"res": res, "amount": amount, "delivered": 0.0, "deadline": day + 10, "reward_rep": 12.0}
-	GameState.notify("📜 %s bittet um %d × %s (bis Tag %d)." % [ColonySys.get_name_of(cid), amount, res, day + 10], Color(0.7, 0.6, 0.95))
+	GameState.notify("📜 %s bittet um %d × %s (bis Tag %d)." % [ColonySys.get_name_of(cid), amount, BuildingData.res_name(res), day + 10], Color(0.7, 0.6, 0.95))
 	neighbors_changed.emit()
 
 # ── Handel (vom RailSystem aufgerufen) ───────────────────────────────────────

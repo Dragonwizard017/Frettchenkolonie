@@ -22,8 +22,8 @@ func show_toast(f) -> void:
 	btn.flat = true
 	btn.mouse_filter = Control.MOUSE_FILTER_STOP
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.20, 0.15, 0.02, 0.96)
-	sb.border_color = Color(0.98, 0.82, 0.25)
+	sb.bg_color = Color(UITheme.C_PANEL, 0.98)
+	sb.border_color = UITheme.C_ACCENT_HI
 	sb.set_border_width_all(3)
 	sb.set_corner_radius_all(12)
 	sb.content_margin_left = 20; sb.content_margin_right = 20
@@ -40,29 +40,29 @@ func show_toast(f) -> void:
 	var top_lbl := Label.new()
 	top_lbl.text = "👑 Ein Frettchen wird legendär!"
 	top_lbl.add_theme_font_size_override("font_size", 12)
-	top_lbl.add_theme_color_override("font_color", Color(0.85, 0.72, 0.4))
+	top_lbl.add_theme_color_override("font_color", UITheme.C_ACCENT_HI)
 	top_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vb.add_child(top_lbl)
 
 	var name_lbl := Label.new()
 	name_lbl.text = fe.ferret_name
 	name_lbl.add_theme_font_size_override("font_size", 18)
-	name_lbl.add_theme_color_override("font_color", Color(0.98, 0.85, 0.35))
+	name_lbl.add_theme_color_override("font_color", UITheme.C_ACCENT_HI)
 	name_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vb.add_child(name_lbl)
 
 	if fe.legendary_title != "":
 		var title_lbl := Label.new()
 		title_lbl.text = fe.legendary_title
-		title_lbl.add_theme_font_size_override("font_size", 11)
-		title_lbl.add_theme_color_override("font_color", Color(0.8, 0.8, 0.8))
+		title_lbl.add_theme_font_size_override("font_size", 12)
+		title_lbl.add_theme_color_override("font_color", UITheme.C_TEXT_MUTED)
 		title_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		vb.add_child(title_lbl)
 
 	var hint_lbl := Label.new()
 	hint_lbl.text = "Klicken für Profil"
-	hint_lbl.add_theme_font_size_override("font_size", 9)
-	hint_lbl.add_theme_color_override("font_color", Color(0.6, 0.6, 0.55))
+	hint_lbl.add_theme_font_size_override("font_size", 12)
+	hint_lbl.add_theme_color_override("font_color", UITheme.C_TEXT_MUTED)
 	hint_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vb.add_child(hint_lbl)
 
