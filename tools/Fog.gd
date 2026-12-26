@@ -24,6 +24,15 @@ func fog_tile() -> Vector2i:
 			if not ExploreSys.is_revealed(x, y): return Vector2i(x, y)
 	return Vector2i(-1, -1)
 func ts() -> int: return Time.get_ticks_usec()
+## Dauer eines _process in ms: 100 Schritte in 5 Bloecken, der schnellste zaehlt.
+## Ein Aussetzer des Rechners (GitHub, Hintergrundlast) verfaelscht so nicht das Ergebnis.
+func tick_ms() -> float:
+	var best: float = INF
+	for block in 5:
+		var t0 := ts()
+		for i in 20: gc.call("_process", 0.1)
+		best = minf(best, float(ts() - t0) / 20.0 / 1000.0)
+	return best
 ## Im Headless-Modus (Dummy-Renderer) gibt es keine globalen Shader-Parameter -> -1, dann wird nicht geprüft.
 func gp(pname: String) -> float:
 	var v = RenderingServer.global_shader_parameter_get(pname)
@@ -44,9 +53,7 @@ func _ready() -> void:
 	check(not ExploreSys.enabled, "MEDIUM: kein Nebel")
 	check(ExploreSys.is_revealed(0, 0) and ExploreSys.fraction() == 1.0, "MEDIUM: alles bekannt")
 	check((gp("explore_enabled") < 0.0 or gp("explore_enabled") == 0.0), "Shader-Parameter explore_enabled=0")
-	var t1 := ts()
-	for i in 100: gc.call("_process", 0.1)
-	var per_medium: float = float(ts() - t1) / 100.0 / 1000.0
+	var per_medium: float = tick_ms()
 	_log("   MEDIUM: Start %.0f ms, _process %.3f ms" % [t_medium, per_medium])
 
 	_log("── 1. Entdeckerkarte (HUGE 120x120)")
@@ -60,9 +67,7 @@ func _ready() -> void:
 	check(not ExploreSys.is_revealed(2, 2) and not ExploreSys.is_revealed(117, 117), "Ecken im Nebel")
 	var frac: float = ExploreSys.fraction()
 	check(frac > 0.10 and frac < 0.20, "Heimatbereich ~15%% der Karte (%.1f%%)" % (frac * 100.0))
-	var t2 := ts()
-	for i in 100: gc.call("_process", 0.1)
-	var per_huge: float = float(ts() - t2) / 100.0 / 1000.0
+	var per_huge: float = tick_ms()
 	_log("   HUGE: Start %.0f ms, _process %.3f ms (MEDIUM: %.0f ms / %.3f ms)" % [t_huge, per_huge, t_medium, per_medium])
 	check(per_huge < 20.0 and per_huge < per_medium * 3.0, "_process auf der großen Karte unter 20 ms und < 3x MEDIUM (%.2f vs %.2f)" % [per_huge, per_medium])
 	var iron_in := 0; var iron_out := 0
