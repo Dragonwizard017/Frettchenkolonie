@@ -526,7 +526,7 @@ func _process(delta: float) -> void:
 	# still. Jetzt läuft die Konstruktion JEDEN Frame kontinuierlich weiter.
 	_process_construction(dt)
 	renderer.apply_drought(DroughtSys.is_drought)
-	renderer.update_ferrets(PopMgr.ferrets)
+	renderer.update_ferrets(PopMgr.ferrets, dt)
 	# Wasserphysik: Oberflächen-Mesh nur gedrosselt neu bauen (kein voller
 	# Terrain-Rebuild, aber trotzdem zu teuer für jeden einzelnen Frame) -
 	# ca. 3x/Sekunde reicht aus, um Fluss/Verdunstung sichtbar zu machen.
@@ -592,13 +592,7 @@ func _update_day_night_visuals() -> void:
 	else:
 		night_t = 1.0 - smoothstep(0.95, 1.0, pct)
 
-	_sun_light.light_energy = lerpf(1.15, 0.08, night_t)
-	_sun_light.light_color = Color(1.0, 0.95, 0.85).lerp(Color(0.55, 0.62, 0.85), night_t)
-	if _fill_light != null:
-		_fill_light.light_energy = lerpf(0.35, 0.05, night_t)
-	_world_env.ambient_light_color = Color(0.30, 0.34, 0.44).lerp(Color(0.06, 0.07, 0.12), night_t)
-	_world_env.ambient_light_energy = lerpf(0.55, 0.18, night_t)
-	_world_env.background_color = Color(0.52, 0.65, 0.78).lerp(Color(0.03, 0.04, 0.09), night_t)
+	WarmLight.anwenden(_sun_light, _fill_light, _world_env, pct, night_t)
 
 	# v15.4: Saison-Töne überlagern, Partikel dem Fokus folgen lassen, Realismus-Modus aktualisieren
 	var dt_frame: float = get_process_delta_time()
@@ -671,7 +665,7 @@ func _process_construction(dt: float) -> void:
 # KAMERA
 # ══════════════════════════════════════════════════════════════════════════════
 func _handle_camera_keys(delta: float) -> void:
-	if camera == null: return
+	if camera == null or get_viewport().gui_get_focus_owner() is LineEdit: return   # beim Tippen (Suche) nicht scrollen
 	var basis := camera.global_transform.basis
 	var cam_right := Vector3(basis.x.x, 0.0, basis.x.z).normalized()
 	var cam_fwd   := Vector3(-basis.z.x, 0.0, -basis.z.z).normalized()

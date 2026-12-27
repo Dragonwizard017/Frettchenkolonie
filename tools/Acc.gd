@@ -25,7 +25,7 @@ func _ready() -> void:
 		fn.rotation_degrees.y = 0.0
 		var inst: Node = rend.FERRET_SCENE.instantiate(); fn.add_child(inst)
 		svp.add_child(fn)
-		rend.call("_attach_ferret_accessories", fn, groups[gi])
+		FerretLook.anziehen(inst as Node3D, {"fell": FerretLook.FELL_ICH}, groups[gi])
 		var ap: AnimationPlayer = inst.find_child("AnimationPlayer", true, false)
 		if ap and ap.has_animation(pose): ap.play(pose); ap.seek(0.0 if pose != "Run" else 0.2, true)
 	var cam := Camera3D.new(); svp.add_child(cam)

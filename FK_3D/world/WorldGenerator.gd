@@ -131,7 +131,9 @@ func generate(world_size: String, seed_str: String) -> Array:
 			# (quadratisch, damit niedriges Land flach bleibt und hohe Berge
 			# überproportional aufsteigen) - an Biom-Grenzen ändert sich
 			# dadurch nichts Abruptes mehr, der Übergang ist immer stetig.
-			var height_val: float = n * n * 20.0
+			# v16.25: klare Terrassen statt einer eigenen Höhe je Kachel (das ergab ein dunkles Gitter
+			# aus Mini-Klippen). Die Höhe folgt nur der glatten Basis, damit die Stufenkanten ruhig sind.
+			var height_val: float = terrace_height(biome, n_smooth)
 
 			col.append({
 				"biome": biome, "height": height_val,
@@ -145,6 +147,7 @@ func generate(world_size: String, seed_str: String) -> Array:
 			})
 		world.append(col)
 
+	_smooth_terraces(world)
 	_place_resource_nodes(world, noise)
 	# Feature (v14.4, gemeldet: "ich sehe auf der ganzen Karte kein Eisen/
 	# Stein"): HILLS (Stein) und vor allem MOUNTAIN (Eisen) brauchen einen
@@ -158,6 +161,33 @@ func generate(world_size: String, seed_str: String) -> Array:
 	_place_ruins(world)
 	_place_water_sources(world)
 	return world
+
+## v16.25: Land liegt auf ganzen Stufen + LAND_OFFSET, Seebetten auf 0. Der Versatz hält das Ufer knapp
+## über dem normalen Wasserspiegel (Bett 0 + Pegel 1.0).
+const LAND_OFFSET: float = 0.25
+
+static func terrace_height(biome: String, n_smooth: float) -> float:
+	if biome == "WATER": return 0.0
+	var n: float = clampf(n_smooth, 0.0, 1.0)
+	return maxf(1.0, roundf(n * n * 20.0 * 0.8)) + LAND_OFFSET
+
+## Einzelne Kacheln, die aus einer Fläche herausstechen, an die Nachbarn angleichen.
+func _smooth_terraces(world: Array) -> void:
+	for _pass in 2:
+		for x in w:
+			for y in h:
+				var t: Dictionary = world[x][y]
+				if t["biome"] == "WATER": continue
+				var count: Dictionary = {}
+				for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+					var nx: int = x + d.x
+					var ny: int = y + d.y
+					if nx < 0 or ny < 0 or nx >= w or ny >= h: continue
+					if world[nx][ny]["biome"] == "WATER": continue
+					var nh: float = float(world[nx][ny]["height"])
+					count[nh] = int(count.get(nh, 0)) + 1
+				for nh2 in count:
+					if int(count[nh2]) >= 3: t["height"] = nh2
 
 ## Stellt sicher, dass von JEDEM Grundressourcentyp (WOOD/STONE/BERRIES/IRON)
 ## eine spielbare Mindestmenge an Nodes existiert. Fehlt einer, werden

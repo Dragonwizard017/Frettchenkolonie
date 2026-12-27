@@ -76,7 +76,7 @@ func _build_finale() -> void:
 	row.add_child(go)
 
 ## Während des Finales tanzen alle (die Clips laufen auch, wenn die Spielzeit steht).
-const DANCE: Array = ["Jump_Joy", "Balance_Wobble", "Pet"]
+const DANCE: Array = ["Jump_Joy", "Dance", "Pet"]
 func _dance() -> void:
 	var now: float = Time.get_ticks_msec() / 1000.0
 	for i in PopMgr.ferrets.size():

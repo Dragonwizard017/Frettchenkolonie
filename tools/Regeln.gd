@@ -21,6 +21,12 @@ func _ready() -> void:
 	_verzahnung()
 	_leben()
 	_versorgung()
+	_aussehen()
+	_bahn_und_baustelle()
+	_bewegungen()
+	_gelaende()
+	await _bauleiste()
+	await _untermenues()
 	await get_tree().process_frame
 	print("[TEST] FERTIG - %d Fehler" % fails)
 	get_tree().quit(1 if fails > 0 else 0)
@@ -240,3 +246,288 @@ func _versorgung() -> void:
 	var there := false
 	for i in 60: there = there or r._move_toward(Vector2(9, 7), 0.25)
 	ok(there, "Frettchen kommen auch bei großen Zeitschritten an (3x, wenig FPS)")
+
+func _bewegungen() -> void:
+	print("[TEST] == Bewegungen der Frettchen (v16.25)")
+	var m: Node3D = WorldRenderer3D.FERRET_SCENE.instantiate(); add_child(m)
+	var ap: AnimationPlayer = m.find_child("AnimationPlayer", true, false); FerretAnimUtil.ensure_loops(ap)
+	var skel: Skeleton3D = m.find_child("Skeleton3D", true, false)
+	ok(skel.find_bone("Brust") >= 0 and skel.find_bone("Werkzeug") >= 0, "Skelett hat Brust und Werkzeug")
+	var clips := {}
+	for l in FerretAnimDirector.ARBEIT.values() + [FerretAnimDirector.HARVEST_CLIPS.values()]:
+		for c in l: clips[c] = true
+	for c in clips:
+		ok(ap.has_animation(c) and ap.get_animation(c).loop_mode == Animation.LOOP_LINEAR and FerretAnimDirector.is_one_shot(c) == false, "Bewegung %s vorhanden und endlos" % c)
+	for c in FerretEntity.RAST.keys() + ["Idle", "Run", "Carry", "Sleep", "Sleep_LieDown", "Jump_Joy", "Pet", "Nod", "Death", "Balance_Wobble"]: ok(ap.has_animation(c), "Bewegung %s vorhanden" % c)
+	for w in FerretTools.CLIPS.values() + [{"last": "x"}]:
+		for n in (FerretTools.LASTEN.values() if w.has("last") else w.values()):
+			if not FerretTools.hat(n): ok(false, "Werkzeug %s fehlt" % n)
+	# Nach einem Wechsel darf keine verbogene Haltung stehen bleiben: Clip B nach A muss aussehen wie B allein
+	var krumm: Array = []
+	ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	for c in ["Idle", "Pet", "Nod", "Death", "Run", "Sleep"]:
+		var allein: Array = []
+		for vorher in ["", "Mine", "Sleep", "Stack"]:
+			ap.stop()
+			if vorher == "": skel.reset_bone_poses()
+			else: ap.play(vorher); ap.seek(ap.get_animation(vorher).length * 0.5, true); ap.advance(0.0)
+			ap.play(c, 0.0); ap.seek(0.1, true); ap.advance(0.0)
+			var lage: Array = range(skel.get_bone_count()).map(func(b): return skel.get_bone_pose(b))
+			if vorher == "": allein = lage
+			else:
+				for b in lage.size():
+					if not (lage[b] as Transform3D).origin.is_equal_approx(allein[b].origin) or (lage[b] as Transform3D).basis.get_rotation_quaternion().angle_to(allein[b].basis.get_rotation_quaternion()) > 0.02:
+						krumm.append("%s nach %s: %s" % [c, vorher, skel.get_bone_name(b)])
+	ok(krumm.is_empty(), "nach dem Wechsel bleibt kein Knochen verbogen %s" % str(krumm.slice(0, 5)))
+	# Der Korbhenkel liegt beim Tragen die ganze Zeit im Maul
+	var weit: float = 0.0
+	ap.play("Carry")
+	for i in 12:
+		ap.seek(ap.get_animation("Carry").length * i / 12.0, true); skel.force_update_all_bone_transforms()
+		var kopf: Transform3D = skel.get_bone_global_pose(skel.find_bone("Head")) * skel.get_bone_global_rest(skel.find_bone("Head")).affine_inverse()
+		var maul: Vector3 = kopf * (skel.get_bone_global_rest(skel.find_bone("Head")).origin + Vector3(0, -0.024, 0.088))
+		weit = maxf(weit, maul.distance_to(skel.get_bone_global_pose(skel.find_bone("Werkzeug")).origin))
+	ok(weit < 0.01, "Korb hängt im Maul (Abstand %.3f)" % weit)
+	m.free()
+	# Jedes Gebäude mit Arbeitern hat eine Arbeit, außer wer draußen sammelt oder baut
+	var ohne: Array = []
+	for id in BuildingData.BUILDINGS:
+		var b: BuildingEntity = BuildingEntity.from_type(id, 5, 5)
+		if b.max_workers <= 0 or b.btype == "BUILDER": continue
+		var fe: FerretEntity = FerretEntity.create_random(); fe.assigned_building = b; b.assigned_workers.append(fe); fe.work_state = "WORKING"; b.is_active = true; b.needs_input = false; b.is_under_construction = false
+		var draussen: bool = b.btype == "COLLECTOR" and b.collects_resource in FerretEntity.NODE_RESOURCE_TYPES
+		if (FerretAnimDirector.arbeit(fe) == "") != draussen: ohne.append(id)
+		if draussen and FerretAnimDirector.ARBEIT.has(id): ohne.append(id + " (überflüssig)")
+		b.needs_input = true
+		if b.btype == "PROCESSOR" and FerretAnimDirector.arbeit(fe) != "": ohne.append(id + " arbeitet ohne Ware")
+		fe.work_state = "HARVESTING"
+		if draussen and FerretAnimDirector.arbeit(fe) == "": ohne.append(id + " erntet nicht")
+	ok(ohne.is_empty(), "jede Arbeit hat ihre Bewegung %s" % str(ohne))
+
+func _bahn_und_baustelle() -> void:
+	print("[TEST] == Zug, Kurven und Baustelle (v16.25)")
+	var lok: Node = RailRenderer.LOCO_SCENE.instantiate(); var wagen: Node = RailRenderer.WAGON_SCENE.instantiate()
+	for n in ["Kamera_Sitz", "Hebel_Gas", "Hebel_Bremse", "Achse_1", "Achse_2", "Achse_3"]: ok(lok.find_child(n, true, false) != null, "Lok hat " + n)
+	for n in ["Ladung", "Achse_1", "Achse_2"]: ok(wagen.find_child(n, true, false) != null, "Wagen hat " + n)
+	lok.free(); wagen.free()
+	# Ein Zug um die Ecke fährt genau auf dem gezeichneten Bogen
+	var rr: RailRenderer = gc.get_node("RailRenderer")
+	var t := TrainEntity.new(); t.head = Vector2(10, 8); t.heading = Vector2(0, -1); t.trail = [Vector2(10, 10), Vector2(7, 10)]
+	var spur: Dictionary = rr._spur(t); var ab: float = 0.0
+	for i in 11:
+		var q: float = i / 10.0
+		var soll: Vector2 = Vector2(10, 10) + Vector2(0, -0.5) * (1.0 - q) * (1.0 - q) + Vector2(-0.5, 0) * q * q
+		ab = maxf(ab, soll.distance_to(rr._spur_punkt(t, spur, 1.5 + q)[0]))
+	ok(ab < 0.02, "Zug folgt dem Gleisbogen (Abweichung %.3f Kacheln)" % ab)
+	# Baustelle wächst mit dem Fortschritt
+	var b := BuildingEntity.new(); b.construction_work_needed = 30.0
+	var root := Node3D.new(); add_child(root)
+	var site: Node = WorldRenderer3D.SITE_SCENE.instantiate(); root.add_child(site); root.set_meta("site", site)
+	var stufen: Array = []
+	for f in [0.0, 0.3, 0.6, 0.9]:
+		b.construction_progress = f * b.construction_work_needed
+		gc.renderer._update_site(root, b)
+		stufen.append(range(1, 4).filter(func(i): return (site.find_child("Stufe%d" % i, true, false) as Node3D).visible).size())
+	ok(stufen == [0, 1, 2, 3], "Baustelle zeigt Gerüst, Mauern, Dachstuhl nacheinander %s" % str(stufen))
+	root.queue_free()
+
+func _aussehen() -> void:
+	print("[TEST] == Aussehen der Frettchen (v16.25)")
+	var felle: Dictionary = {}; var kleider: Dictionary = {}; var nackt: int = 0
+	for i in 400:
+		var l: Dictionary = FerretLook.aus_zahl(i * 7919 + 13)
+		felle[l["fell"]] = true; kleider[str(l["teile"])] = true
+		if (l["teile"] as Array).is_empty(): nackt += 1
+	ok(felle.size() == 5 and not felle.has(FerretLook.FELL_ICH), "5 Fellfarben in der Kolonie, Silberblau nur fürs Frettchen-Ich")
+	ok(kleider.size() == FerretLook.OUTFITS.size(), "alle %d Outfits kommen vor" % kleider.size())
+	ok(nackt > 80 and nackt < 170, "etwa jedes dritte Frettchen trägt nichts (%d von 400)" % nackt)
+	var f: FerretEntity = FerretEntity.create_random()
+	var d: Dictionary = JSON.parse_string(JSON.stringify(f.serialize()))
+	ok(FerretEntity.deserialize(d).look_seed == f.look_seed, "Aussehen übersteht Speichern und Laden")
+	d.erase("look_seed")
+	ok(FerretEntity.deserialize(d).look_seed == FerretEntity.deserialize(d).look_seed, "alter Spielstand: Aussehen folgt aus dem Namen")
+	var n: Node3D = WorldRenderer3D.FERRET_SCENE.instantiate(); add_child(n)
+	var skel: Skeleton3D = n.find_child("Skeleton3D", true, false)
+	for o in FerretLook.OUTFITS:
+		FerretLook.anziehen(n, {"fell": 1, "teile": o[1], "farbe": Color.RED})
+		if skel.find_children("Kleid_*", "MeshInstance3D", false, false).size() != (o[1] as Array).size(): ok(false, "Outfit %s vollständig" % str(o[1]))
+	ok((skel.get_node("Frettchen") as MeshInstance3D).mesh != (skel.get_node("Frettchen") as MeshInstance3D).get_meta("honig"), "Fellfarbe wechselt")
+	for aid in FerretAccessories.ACCESSORIES:
+		FerretLook.anziehen(n, {"fell": 5, "teile": ["Halstuch"]}, [aid])
+		if skel.get_node_or_null("AccessoryItem_" + aid) == null: ok(false, "Accessoire %s sitzt am Skelett" % aid)
+	FerretLook.anziehen(n, {"fell": 5, "teile": ["Halstuch"]}, ["CROWN", "SCARF"])
+	ok(skel.get_node_or_null("Kleid_Halstuch") == null and skel.get_child_count() == 3, "Schal ersetzt das Halstuch, alte Teile sind weg")
+	n.queue_free()
+
+func _gelaende() -> void:
+	print("[TEST] == Gelände in Stufen (v16.25)")
+	gc.call("start_new_game", "MEDIUM", "qa-seed", "QA")
+	var stufen := true; var seen := {}; var land := 0; var gleich := 0
+	for x in gc.world.size() - 1:
+		for y in gc.world[x].size():
+			var t: Dictionary = gc.world[x][y]
+			var hv: float = float(t["height"])
+			if t["biome"] == "WATER": continue
+			land += 1; seen[hv] = true
+			if absf(fposmod(hv, 1.0) - WorldGenerator.LAND_OFFSET) > 0.001 and hv != 0.0: stufen = false
+			if is_equal_approx(hv, float(gc.world[x + 1][y]["height"])): gleich += 1
+	ok(stufen, "Land liegt nur auf ganzen Stufen (%d Höhen)" % seen.size())
+	ok(float(gleich) / float(land) > 0.7, "große ebene Flächen: %d %% der Nachbarn gleich hoch" % int(100.0 * gleich / land))
+	ok(WorldGenerator.terrace_height("BEACH", 0.26) > 1.0, "Ufer liegt über dem normalen Wasserspiegel")
+
+func _taste(code: Key) -> void:
+	var e := InputEventKey.new(); e.keycode = code; e.pressed = true
+	get_viewport().push_input(e)
+
+func _bids(bm: Node) -> Array:
+	var r: Array = []
+	for c in bm._container.get_children(): if c.has_meta("bid"): r.append(str(c.get_meta("bid")))
+	return r
+
+## Echter Linksklick auf ein Control (null = mitten in die Welt).
+func _klick(c: Control) -> void:
+	var vp := get_viewport()
+	var pos: Vector2 = c.get_global_rect().get_center() if c != null else vp.get_visible_rect().size * 0.5
+	pos = vp.get_final_transform() * pos
+	var mm := InputEventMouseMotion.new(); mm.position = pos; mm.global_position = pos
+	vp.push_input(mm); await get_tree().process_frame   # ohne Bewegung weiß Godot nicht, was unter der Maus liegt
+	for druck in [true, false]:
+		var e := InputEventMouseButton.new(); e.button_index = MOUSE_BUTTON_LEFT; e.pressed = druck
+		e.position = pos; e.global_position = pos
+		vp.push_input(e); await get_tree().process_frame
+
+func _untermenues() -> void:
+	print("[TEST] == Untermenüs (v16.25)")
+	gc.call("start_new_game", "SMALL", "qa-seed", "QA")
+	for i in 3: await get_tree().process_frame
+	var ui: Node = gc.get_node("GameUI/UIRoot")
+	var hud: Node = ui.get_node("HUD")
+	# Knöpfe rechts
+	ok(not hud._grp_btns["WELT"].visible and hud._grp_btns["FORTSCHRITT"].visible, "neue Welt: leere Gruppen fehlen")
+	GameState.dev_all_buildings = true; hud._update_gates()
+	ok(hud._grp_btns.values().all(func(b): return b.visible), "alles frei: drei Gruppen sichtbar")
+	var fehler: Array = []
+	for n in hud._items:
+		var it: Dictionary = hud._items[n]
+		var b: Button = it["btn"]
+		hud._grp_btns[it["gruppe"]].pressed.emit()
+		if b.is_visible_in_tree():
+			b.pressed.emit()
+			var p := ui.get_node(str(it["panel"])) as Control
+			if not p.visible or hud._flyout.visible: fehler.append(n)
+			p.hide()
+		elif FeatureGate.is_open(str(it["panel"])): fehler.append(n + " unsichtbar")
+		hud.close_popups()
+	ok(hud._items.size() == 9 and fehler.is_empty(), "alle 9 Knöpfe öffnen ihr Fenster (Fehler: %s)" % str(fehler))
+	hud.open_group("KOLONIE"); _taste(KEY_ESCAPE)
+	ok(hud._gruppe == "" and GameState.is_playing(), "ESC schließt die Gruppe, ohne zu pausieren")
+	GameState.dev_all_buildings = false
+	hud._bekannt.erase("AchievementBtn"); hud._update_gates()
+	ok(hud._grp_btns["FORTSCHRITT"].text.ends_with("•"), "neuer Knopf bekommt einen Punkt")
+	hud.open_group("FORTSCHRITT"); hud.open_group("")
+	ok(not hud._grp_btns["FORTSCHRITT"].text.ends_with("•"), "Punkt verschwindet nach dem Ansehen")
+	# Echte Mausklicks, auch bei größerer Menügröße
+	for c in ui.get_node("StoryPanel").get_children(): if c is Control: c.hide()   # Finale aus einem früheren Abschnitt
+	get_window().size = Vector2i(1280, 720)
+	for sk in [1.0, 1.15]:
+		get_window().content_scale_factor = sk
+		for i in 4: await get_tree().process_frame
+		await _klick(hud._grp_btns["FORTSCHRITT"])
+		var auf: bool = hud._flyout.visible
+		await _klick(hud._items["AchievementBtn"]["btn"])
+		var ap := ui.get_node("AchievementPanel") as Control
+		ok(auf and ap.visible and not hud._flyout.visible, "Mausklick: Gruppe auf, Fenster auf, Gruppe zu (Größe %.2f)" % sk)
+		ap.hide(); await _klick(hud._waren_btn)
+		var w_auf: bool = hud._waren.visible
+		await _klick(hud._waren_btn); var w_zu: bool = not hud._waren.visible
+		hud.open_goods(true); await get_tree().process_frame; await _klick(null)
+		ok(w_auf and w_zu and not hud._waren.visible, "Mausklick: Warenfenster auf, zu und zu durch Klick daneben")
+	get_window().content_scale_factor = 1.0
+	# Waren
+	var alle: Array = []
+	for w in hud.ALLE_WAREN: alle.append_array(w[1])
+	var fehlt: Array = ResourceSys.resources.keys().filter(func(r): return not r in alle and not r in ["WATER", "SCIENCE"])
+	ok(fehlt.is_empty(), "jede Ware steht unter 'Mehr' (fehlt: %s)" % str(fehlt))
+	ResourceSys.resources["BERRIES"] = 7.0; ResourceSys.resources["BREAD"] = 5.0; hud.open_goods(true); hud.refresh()
+	ok(hud._menge("NAHRUNG") >= 12.0 and hud._waren_lbl["BREAD"][1].text == "5" and hud._chips.size() == 5, "Nahrung zählt alles Essbare, oben stehen nur 5 Waren")
+	hud.close_popups()
+	# Gebäude-Info
+	var bi: Node = ui.get_node("BuildingInfo")
+	var geb: BuildingEntity = BuildingSys.buildings[0]
+	bi.show_building(geb, gc)
+	bi._more_btn.button_pressed = false; bi._refresh()
+	ok(not bi._sell_btn.is_visible_in_tree() and bi._upgrade_btn.is_visible_in_tree(), "Gebäude-Info: Verkaufen erst unter 'Mehr'")
+	bi._more_btn.button_pressed = true; bi._refresh()
+	ok(bi._sell_btn.is_visible_in_tree() and bi._desc_label.is_visible_in_tree() and bi._priority_slider != null and bi._filter_option != null and bi._rebuild_btn != null and bi._district_label != null, "'Mehr' zeigt den Rest")
+	bi._more_btn.button_pressed = false; bi.hide()
+	# Einstellungen
+	GameState.toggle_pause()
+	var pm: Node = ui.get_node("PauseMenu")
+	pm._show_page("NavSettings")
+	var hoehen: Array = []
+	for t in ["Ton", "Grafik", "Steuerung", "Spiel"]:
+		(pm._tab_row.get_node("Tab_" + t) as Button).pressed.emit()
+		var offen: Array = pm._tabs.keys().filter(func(k): return pm._tabs[k].is_visible_in_tree())
+		if offen != [t]: hoehen.append("falsch: " + str(offen))
+		hoehen.append(pm._tabs[t].get_combined_minimum_size().y)
+	ok(hoehen.size() == 4 and hoehen.min() == hoehen.max(), "vier Reiter, immer nur einer offen, alle gleich hoch (%s)" % str(hoehen))
+	ok(pm._vol_master != null and pm._vol_music != null and pm._vol_sfx != null, "Lautstärkeregler sind verbunden")
+	(pm._tabs["Spiel"].get_node("Speed/Btn2") as Button).pressed.emit()
+	ok(GameState.game_speed == 2.0 and GameState.is_playing(), "Tempo-Knopf wirkt")
+	GameState.set_game_speed(1.0)
+
+func _bauleiste() -> void:
+	print("[TEST] == Bauleiste (v16.25)")
+	gc.call("start_new_game", "SMALL", "qa-seed", "QA")
+	var bm: Node = gc.get_node("GameUI/UIRoot/BuildMenu")
+	# Jedes baubare Gebäude genau einmal in einer Kategorie und mit Vorschaubild
+	var alle: Array = []; var doppelt: Array = []
+	for k in bm.KATEGORIEN:
+		for e in k["items"]:
+			if e in alle: doppelt.append(e)
+			alle.append(e)
+	var ziele: Array = BuildingData.REBUILDS.values().map(func(r): return str(r["target"]))   # nur per Umbau
+	var fehlt: Array = []; var ohne_bild: Array = []
+	for id in BuildingData.BUILDINGS:
+		if id in ziele: continue
+		if not id in alle: fehlt.append(id)
+		if not ResourceLoader.exists("res://assets/build_icons/%s.png" % id): ohne_bild.append(id)
+	ok(bm.KATEGORIEN.size() == 7 and fehlt.is_empty() and doppelt.is_empty(), "7 Kategorien, jedes Gebäude genau einmal (fehlt: %s, doppelt: %s)" % [fehlt, doppelt])
+	ok(ohne_bild.is_empty(), "jedes Gebäude hat ein Vorschaubild (fehlt: %s)" % str(ohne_bild))
+	# Auf- und zuklappen
+	bm.open_category("ROHSTOFFE")
+	ok("LUMBERJACK" in _bids(bm) and not "WELL" in _bids(bm) and bm._strip.visible, "Kategorie zeigt nur ihre Gebäude")
+	(bm._kat_btns["ROHSTOFFE"] as Button).pressed.emit()
+	ok(not bm._strip.visible and _bids(bm).is_empty(), "zweiter Klick schließt die Reihe")
+	bm.open_category("ROHSTOFFE"); GameState.cancel_placement()
+	_taste(KEY_ESCAPE)
+	ok(not bm._strip.visible and GameState.is_playing(), "ESC schließt die Reihe, ohne zu pausieren")
+	# Suche
+	bm._suchfeld.text = "wasser"; bm.refresh()
+	ok("WELL" in _bids(bm) and bm._info.text.contains("Wasserturm"), "Suche nach Ware findet den Brunnen und nennt Gesperrtes")
+	bm._suchfeld.text = "xyzxyz"; bm.refresh()
+	ok(_bids(bm).is_empty() and bm._info.text == "Nichts gefunden.", "Suche ohne Treffer sagt das")
+	bm._suchfeld.text = "holzf"; bm.refresh(); GameState.dev_all_buildings = true
+	bm._on_suche_enter("")
+	ok(GameState.placement_mode == "BUILDING" and str(GameState.placement_sub) == "LUMBERJACK", "Enter wählt den ersten Treffer")
+	GameState.cancel_placement(); GameState.dev_all_buildings = false
+	# Beim Tippen darf die Kamera nicht mitlaufen, und 1/2/3/F/Leertaste gehören dem Suchfeld
+	bm._suchfeld.text = ""; bm._suchfeld.grab_focus()
+	var ziel: Vector3 = gc._cam_target
+	Input.action_press("move_right"); gc.call("_handle_camera_keys", 0.5)
+	var still: bool = gc._cam_target == ziel
+	bm._suchfeld.release_focus(); gc.call("_handle_camera_keys", 0.5); Input.action_release("move_right")
+	ok(still and gc._cam_target != ziel, "Kamera steht beim Tippen still und läuft danach wieder")
+	# Zuletzt gebaut
+	bm._zuletzt.clear()
+	for id in ["WELL", "HOUSE", "WELL"]:
+		GameState.set_placement("BUILDING", id)
+		GameState.building_placed.emit(BuildingEntity.from_type(id, 5, 5))
+		GameState.cancel_placement()
+	GameState.building_placed.emit(BuildingEntity.from_type("STORAGE", 5, 5))   # geschenktes Gebäude zählt nicht
+	bm.open_category("ZULETZT")
+	ok(_bids(bm) == ["WELL", "HOUSE"], "Zuletzt gebaut: neueste zuerst, nichts doppelt (%s)" % str(_bids(bm)))
+	bm._zuletzt.clear(); bm._lade_zuletzt()
+	ok(bm._zuletzt == ["WELL", "HOUSE"], "Zuletzt gebaut bleibt gespeichert")
+	bm.open_category("")
+	await get_tree().process_frame

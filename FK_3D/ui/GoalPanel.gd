@@ -103,8 +103,14 @@ func _place() -> void:
 	if col != null: top = col.get_global_rect().end.y + 8.0
 	_box.size = Vector2(WIDTH, 0)
 	# Bei kleinen Höhen nach oben rücken, statt unten aus dem Bild zu laufen.
-	top = clampf(top, 44.0, maxf(44.0, vp.y - _box.size.y - MARGIN))
-	_box.position = Vector2(vp.x - WIDTH - MARGIN, top)
+	var platz: float = maxf(44.0, UITheme.free_bottom(self) - _box.size.y - MARGIN)
+	var x: float = vp.x - WIDTH - MARGIN
+	# Reicht der Platz unter der HUD-Spalte nicht, links daneben statt darüber
+	if col != null and top > platz: x = col.get_global_rect().position.x - WIDTH - MARGIN
+	_box.position = Vector2(x, clampf(top, 44.0, platz))
+	# Offene Liste aus dem HUD geht vor (läge sonst darunter und bekäme keine Klicks)
+	var hud := get_node_or_null("../HUD")
+	_box.visible = hud == null or not (hud.call("popup_rect") as Rect2).intersects(_box.get_global_rect())
 
 func _process(dt: float) -> void:
 	var show_it: bool = GameState.current_state == GameState.State.PLAYING and not GoalSys.finished \

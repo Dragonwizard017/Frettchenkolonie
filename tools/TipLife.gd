@@ -9,7 +9,7 @@ func _ready() -> void:
 	gc.call("bootstrap_test_colony")
 	for i in 20: await get_tree().process_frame
 	var bm = gc.get_node("GameUI/UIRoot/BuildMenu")
-	bm.call("refresh"); await get_tree().process_frame; await get_tree().process_frame
+	bm.call("open_category", "ROHSTOFFE"); await get_tree().process_frame; await get_tree().process_frame
 	# einen echten Gebäude-Eintrag wählen
 	var btn: Control = null
 	for c in bm._container.get_children():
@@ -25,7 +25,7 @@ func _ready() -> void:
 		await get_tree().create_timer(0.25).timeout           # Wächter-Timer läuft dazwischen
 		if not bm._tip.visible: print("[TIPLIFE] FEHLER: nach Neuaufbau ", k + 1, " unsichtbar")
 	print("[TIPLIFE] 40 Neuaufbauten überstanden: sichtbar=", bm._tip.visible)
-	bm.debug_mouse = Vector2(900, 600)                         # Maus weg
+	bm.debug_mouse = Vector2(900, 60)                          # Maus weg
 	await get_tree().create_timer(0.35).timeout
 	print("[TIPLIFE] Maus weg: sichtbar=", bm._tip.visible)
 	get_tree().quit()

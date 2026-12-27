@@ -26,7 +26,7 @@ const CHAPTERS: Array = [
 	 "text": "Es läuft! Aber der Winter kommt bestimmt: Dann ruhen die Felder und Beeren werden knapp. Lass uns vorsorgen.",
 	 "reward": {"PLANKS": 40, "TOOLS": 10}, "science": 80,
 	 "goals": [
-		{"id": "EPOCH_2", "icon": "🔬", "title": "Dorfzeit erreichen", "hint": "Forschen, dann oben im Baumenü aufsteigen", "type": "epoch", "count": 2},
+		{"id": "EPOCH_2", "icon": "🔬", "title": "Dorfzeit erreichen", "hint": "Forschen, dann unten links in der Bauleiste aufsteigen", "type": "epoch", "count": 2},
 		{"id": "FIELDS", "icon": "🌾", "title": "6 Felder anlegen", "hint": "Braucht einen Bauernhof", "type": "fields", "count": 6},
 		{"id": "COOKHOUSE", "icon": "🍲", "title": "Kochhaus bauen", "hint": "Gekochtes macht länger satt", "type": "building", "target": "COOKHOUSE"},
 		{"id": "FOOD_150", "icon": "📦", "title": "150 Essen im Vorrat", "hint": "Beeren und alle Gerichte zählen", "type": "food", "count": 150},

@@ -422,6 +422,7 @@ func _move(t: TrainEntity, dt: float) -> void:
 		if dist <= left:
 			if dist > 0.0001: t.heading = to_target / dist
 			t.head = target; left -= dist; t.path_i += 1
+			t.trail.push_front(target)          # Ecken bleiben genau in der Spur
 		else:
 			t.heading = to_target / dist
 			t.head += t.heading * left; left = 0.0

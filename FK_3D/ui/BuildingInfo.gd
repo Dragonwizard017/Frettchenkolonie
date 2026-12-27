@@ -18,6 +18,9 @@ var _desc_label: Label = null
 var _filter_row: HBoxContainer = null
 var _filter_option: OptionButton = null
 var _district_label: Label = null
+var _more: Control = null
+var _more_btn: Button = null
+static var _mehr: bool = false      # bleibt beim Wechsel zwischen Gebäuden offen bzw. zu
 
 func _ready() -> void:
 	hide()
@@ -29,14 +32,17 @@ func _ready() -> void:
 	_worker_plus_btn  = get_node_or_null("VBox/WorkerRow/WorkerPlusBtn")
 	_progress_bar   = get_node_or_null("VBox/ProgressBar")
 	_upgrade_btn    = get_node_or_null("VBox/Buttons/UpgradeBtn")
-	_sell_btn       = get_node_or_null("VBox/Buttons/SellBtn")
-	_rebuild_btn    = get_node_or_null("VBox/RebuildRow/RebuildBtn")
-	_priority_slider = get_node_or_null("VBox/PriorityRow/PrioritySlider")
-	_priority_label = get_node_or_null("VBox/PriorityRow/PriorityLabel")
-	_desc_label     = get_node_or_null("VBox/DescLabel")
-	_filter_row     = get_node_or_null("VBox/FilterRow")
-	_filter_option  = get_node_or_null("VBox/FilterRow/FilterOption")
-	_district_label = get_node_or_null("VBox/DistrictLabel")
+	_sell_btn       = get_node_or_null("VBox/More/SellBtn")
+	_rebuild_btn    = get_node_or_null("VBox/More/RebuildRow/RebuildBtn")
+	_priority_slider = get_node_or_null("VBox/More/PriorityRow/PrioritySlider")
+	_priority_label = get_node_or_null("VBox/More/PriorityRow/PriorityLabel")
+	_desc_label     = get_node_or_null("VBox/More/DescLabel")
+	_filter_row     = get_node_or_null("VBox/More/FilterRow")
+	_filter_option  = get_node_or_null("VBox/More/FilterRow/FilterOption")
+	_district_label = get_node_or_null("VBox/More/DistrictLabel")
+	_more = get_node_or_null("VBox/More")
+	_more_btn = get_node_or_null("VBox/Buttons/MoreBtn")
+	if _more_btn: _more_btn.toggled.connect(func(on: bool): _mehr = on; _refresh())
 	var close: Button = get_node_or_null("VBox/TitleRow/CloseBtn")
 	if close: close.pressed.connect(func(): GameState.building_deselected.emit())
 	if _sell_btn:    _sell_btn.pressed.connect(_on_sell)
@@ -56,14 +62,17 @@ func show_building(b: BuildingEntity, gc: Node) -> void:
 func _process(_dt: float) -> void:
 	if visible and _building != null:
 		_refresh()
-		# Immer rechts neben dem Baumenü (dessen Breite hängt vom Inhalt und vom Einklappen ab)
-		var bm := get_node_or_null("../BuildMenu") as Control
-		var x: float = 8.0 + (bm.get_global_rect().end.x if bm != null and bm.visible else 0.0)
-		offset_left = x; offset_right = x + 320.0
+		# immer direkt über der Bauleiste (deren Höhe wechselt beim Auf- und Zuklappen)
+		offset_bottom = UITheme.free_bottom(self) - get_viewport_rect().size.y - 8.0
+		offset_top = minf(offset_top, offset_bottom - 1.0)
 		if size.y > get_combined_minimum_size().y: offset_top = offset_bottom - get_combined_minimum_size().y
 
 func _refresh() -> void:
 	if _building == null: return
+	if _more: _more.visible = _mehr
+	if _more_btn:
+		_more_btn.set_pressed_no_signal(_mehr)
+		_more_btn.text = "Weniger" if _mehr else "Mehr …"
 	if _title_lbl: _title_lbl.text = "%s %s (Stufe %d)" % [_building.icon, _building.name, _building.level]
 	if _status_lbl:
 		if _building.is_under_construction:
@@ -142,6 +151,7 @@ func _refresh() -> void:
 	if _upgrade_btn:
 		var uc: Dictionary = _building.get_upgrade_costs()
 		_upgrade_btn.text = "Max. Stufe" if uc.is_empty() else "Upgrade (%s)" % _costs_str(uc)
+		_upgrade_btn.tooltip_text = _upgrade_btn.text
 		_upgrade_btn.disabled = uc.is_empty() or not ResourceSys.can_afford(uc)
 	if _sell_btn:
 		# Feature (v11.0): Erstattung basiert jetzt auf tatsächlich

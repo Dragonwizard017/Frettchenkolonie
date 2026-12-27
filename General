@@ -18,6 +18,24 @@ Hinweise weiter unten zu ZIP-Packen, Lock oder Push sind veraltet, wenn sie `AGE
 - **Geräusche der Welt:** `systems/WorldAudio.gd`, Dateien aus `tools/gen_welt_sfx.py`.
 - Ältere Abschnitte unten, die Epoche 5 für die Bahn, 15 Tage je Jahreszeit oder Emojis über Gebäuden nennen, sind überholt.
 
+## Holzspielzeug-Stil (v16.25) – Boden und Modelle
+- **Gelände:** `WorldGenerator.terrace_height()` legt Land auf ganze Stufen + `LAND_OFFSET`, Seebetten auf 0. Alte Spielstände behalten ihre Höhen.
+- **Bodennetz:** `WorldRenderer3D._add_top_quad()` rundet nur Kanten zu tieferen Nachbarn (`LIP_*`), `_add_side_quads()` zeichnet nur sichtbare Wände (mit Nebel bis ganz unten). Normalen werden von Hand gesetzt, kein `generate_normals()`.
+- **Bodenfarben:** `BIOME_COLOR` / `BIOME_EARTH`. `_update_biome_map()` schreibt sie in eine Karte (1 Pixel je Kachel), der Shader blendet Biome weich. Die alten Kachel-Texturen sind nur noch ein Hauch (`tex_detail`).
+- **Modelle:** `tools/gen_modelle.py` (HOUSE, SAWMILL, Baum, Frettchen, Boden) und `tools/gen_gebaeude.py` (alle übrigen Gebäude, Deko, Busch, Felsen) bauen sie in Blender aus wenigen Helfern und EINER Palette `PAL`. Einzeln neu bauen: `blender --background --python tools/gen_gebaeude.py -- tavern`. Arbeits-Clip heißt weiter `<ID>_Work`.
+- **Dachfarbe = Gruppe:** Wohnen/Freude rot, Essen/Wasser honiggelb, Rohstoffe kastanie, Werkstätten petrol, Lager/Bauen pflaume, Reisen/Wissen blau.
+- **Maßstab:** 1 Modelleinheit = 1 Meter, Kachel 2 x 2, Modell höchstens etwa 2 breit. `raw_h` in `BUILDING_MODEL_OVERRIDES` ist "h" aus `BUILDING_VISUALS` x 1.15 (nicht die gemessene Höhe), damit alle Türen und Kisten gleich groß bleiben. Ausnahmen: HOUSE und SAWMILL.
+- **Frettchen:** nur die Körperteile sind abgerundet, Skelett und 16 Clips sind unverändert.
+- **Gemalte Struktur:** `STRUKTUR` in `gen_modelle.py` ordnet jeder Farbe ein graues Muster zu (Holz, Putz, Stein, Dach, Nadeln, Fell), das mit der Farbe multipliziert wird. Ecken-Schatten und kleine Helligkeitsunterschiede stecken in den Eckpunktfarben. Boden: `assets/tiles/boden_detail.png` (Kanäle: Gras, Sand, Fels, Erde), Stärke über `paint_strength` im Boden-Shader, neu erzeugen mit `gen_modelle.py -- boden`.
+- **ferret.glb** wird in `ferret()` komplett neu geformt: Cartoon-Figur nach denselben Regeln wie die Häuser: wenige große runde Formen, klare Farbflächen (`FELL`), angeformte Fellzacken (`zacken()`), ein Netz mit weichen Knochengewichten statt 36 Einzelteile, ohne Kleidung. Nur Skelett und Clips kommen aus der vorhandenen Datei, das Skript lässt sich also beliebig oft ausführen. Hinterpfoten zeigen nach vorn (im alten Modell verdreht). Ändert sich die Form, danach auch `gen_accessoires.py` laufen lassen.
+- **Godot-Falle:** Beim glTF-Import schaltet Godot 4.7.2 Eckpunktfarben für die erste Fläche jedes Netzes nicht ein. `leeres_material()` umgeht das mit einem unbenutzten Netz.
+- **Fell und Kleidung:** `ferret()` schreibt zusätzlich `ferret_teile.glb` (gleiches Skelett): fünf weitere Fellfarben (`FELLE`) und Halsband, Gurt, Taschen, Decke, Rucksack, Halstuch, Blume, Strohhut. `rendering/FerretLook.gd` zieht die Frettchen an: `aus_zahl(fe.look_seed)` legt Fell, Outfit und Stofffarbe fest (Gewichte in `OUTFITS`, etwa 30 % tragen nichts), `anziehen()` setzt es um, `ich()` ist das Frettchen-Ich (eigenes silberblaues Fell statt der alten Einfärbung). `look_seed` steht im Spielstand, alte Stände leiten ihn aus dem Namen ab. Neue Frettchen-Instanzen immer über `FerretLook` anziehen. Material "Farbe" im Modell = wird im Spiel eingefärbt.
+- **Accessoires:** `tools/gen_accessoires.py` baut alle zehn direkt am Frettchen (gleicher Nullpunkt, keine Versätze mehr in `FerretAccessories.gd`). Sie hängen per `BoneAttachment3D` an Kopf oder Rumpf und machen jede Bewegung mit. `VERDECKT` regelt, welche Alltagskleidung dafür wegbleibt.
+- **Licht:** alle Grundwerte (Sonne, Gegenlicht, Schattenfarbe, Himmel; morgens, abends, nachts) stehen nur in `rendering/WarmLight.gd`. Danach legen `SeasonVisuals.apply_lighting()` und `RealismFX` ihre Töne darüber. Vorsicht mit Rot/Orange: das Gras wird schnell olivbraun.
+- **Bahn und Baustelle:** `tools/gen_bahn.py` baut `loco.glb`, `wagon.glb`, `baustelle.glb` und die zwei grauen Muster `tiles/gleis_*.png`. Namen, die der Code braucht: `Kamera_Sitz`, `Hebel_Gas`, `Hebel_Bremse`, `Achse_*` (dreht `RailRenderer._place_part()`), `Ladung` (sichtbar, wenn der Wagen beladen ist), Material `M_Linie` (Linienfarbe), `Stufe1` bis `Stufe3` (Gerüst, Mauern, Dachstuhl ab 20/45/75 % Baufortschritt, `WorldRenderer3D._update_site()`). Der Kessel bleibt niedrig, sonst sieht man vom Sitz die Strecke nicht.
+- **Gleise** zeichnet weiter `RailRenderer.gd`: Schotterbett, Schwellen, Schienen als Querschnitte (`BETT`, `SCHIENE`) entlang einer Linie. Kurven sind Bögen (`_bogen_punkt()`); Züge fahren über `_spur_punkt()` denselben Bogen. `TrainEntity.head` läuft unverändert von Kachelmitte zu Kachelmitte, für die sichtbare Position also immer den Lok-Knoten nehmen.
+- Noch im alten Stil: Intro-Videos und Hauptmenü-Hintergrund (zeigen altes Licht und alte Frettchen). `building.glb` ist nur noch Ersatz für Gebäude ohne eigenes Modell.
+
 ### Echte Engine-Tests in der Sandbox (seit v14.6 möglich!)
 Die frühere Annahme "kein Godot in der Sandbox" stimmt nicht mehr: `github.com`
 und `release-assets.githubusercontent.com` sind freigegeben, die Godot-Binary
@@ -66,15 +84,28 @@ sind aber gültiges GDScript (von Godot selbst korrekt geparst):
 - HUD-Struktur: `HUD/TopBar/Row/...` (Ressourcen-Chips in `ResourceDisplay`, Meter), rechts
   `HUD/RightColumn/{InfoPanel, SpeedPanel/SpeedButtons, ExtraPanel/ExtraButtons}`. `HUD.gd` findet
   Nodes per `find_child` (Position egal). Das Tutorial referenziert `../HUD/RightColumn/...`.
-- Baumenü-Einträge: `BuildMenu._make_btn(titel, bbcode_untertitel, enabled)`, Kosten per
-  `_costs_rich()` (fehlende Ressourcen rot).
+- Knöpfe rechts (v16.25): drei Gruppen, die Liste klappt links daneben auf (`HUD/Flyout/Box/<Knopf>`). Neues Fenster = eine
+  Zeile in `HUD.GRUPPEN` (gilt auch für `TouchOverlay`), Freischaltung in `FeatureGate`. Eine leere Gruppe bleibt unsichtbar,
+  neu Freigeschaltetes bekommt einen Punkt. Per Code: `open_group(id)`, `open_goods(bool)`, `close_popups()`.
+- Leiste oben zeigt nur `HUD.HAUPTWAREN` ("NAHRUNG" = Summe von `PopMgr.EAT_OPTIONS`), alles andere steht unter "Mehr".
+  Neue Ware: in `HUD.ALLE_WAREN` eintragen, `tools/Regeln.gd` meldet, wenn sie fehlt.
+- Gebäude-Info: Seltenes gehört in den Knoten `VBox/More` (hinter "Mehr").
+- Einstellungen: vier Reiter in `Main._build_pause_menu` (`tabs["Ton" | "Grafik" | "Steuerung" | "Spiel"]`), Schalter mit
+  `_pm_schalter`. Umgeschaltet wird in `PauseMenu._show_tab`.
+- Bauleiste (v16.25, `ui/BuildMenu.gd`, Knotenname bleibt `BuildMenu`): unten mittig, wächst beim Öffnen nach oben.
+  Was wo steht, legt nur `KATEGORIEN` fest: Gebäude-ID oder Werkzeug `"MODUS:UNTERART"` (Text dazu in `WERKZEUGE`).
+  Neues Gebäude = dort eintragen + Vorschaubild `assets/build_icons/<ID>.png` mit `tools/Vorschaubilder.tscn` rendern;
+  `tools/Regeln.gd` meldet, wenn eins fehlt. Ändert sich ein Modell, das Bild neu rendern.
+  Steuern per Code: `open_category(id)`, `""` schließt. "Zuletzt gebaut" liegt in `user://bauleiste.cfg`.
+- Fenster am unteren Rand fragen `UITheme.free_bottom(self)`, wo die Bauleiste beginnt (sie wechselt ihre Höhe).
+- Die Kamera läuft nicht, solange ein Eingabefeld aktiv ist (`GameController._handle_camera_keys`).
 
 ## Hauptmenü-Panorama (seit v15.0)
 - `ui/PanoramaBackground.gd` + `assets/panorama/panorama.gdshader`: kein 3D, ein Shader projiziert den
   Equirect-Streifen `colony_panorama.jpg` (6144x1536, ±45° Breitengrad) und dreht ihn (~2.2°/s).
   Läuft nur sichtbar; `Main` zeigt es in MAIN_MENU / WORLD_CREATION / LOAD_SCREEN (Dialog-Seiten dimmen).
-- Neu rendern: siehe `tools/README.md` im Repo-Root (seit v15.5 `Pano2.gd` mit Realismus-Modus + stitch.py). Mapping muss in Shader und
-  stitch.py identisch bleiben (lon = atan2(d.x,-d.z), lat = asin(d.y)).
+- Seit v16.25 kommt es aus `tools/Film.tscn` (eigenes Filmdorf aus den echten Spielmodellen), neu rendern: siehe `tools/README.md`.
+  Mapping muss in Shader und `film_schnitt.py` identisch bleiben (lon = atan2(d.x,-d.z), lat = asin(d.y)).
 
 - **Lambda-Falle:** GDScript-Lambdas kopieren lokale Variablen -> Änderungen darin sind nach außen unsichtbar (Index/Zähler in Dictionary/Array halten). Prüfen mit `tools/lambda_scan.py` (im Projektordner ausführen).
 
@@ -123,8 +154,19 @@ sind aber gültiges GDScript (von Godot selbst korrekt geparst):
   `pip install dulwich`.
 
 ## Frettchen-Animation (seit v15.6)
-- Clip-Auswahl zentral in `rendering/FerretAnimDirector.gd` (Priorität: Schlafen > Reaktion > Arbeit > Bewegung > Idle).
+- Clip-Auswahl zentral in `rendering/FerretAnimDirector.gd` (Priorität: Schlafen > Reaktion > Arbeit > Freizeit > Bewegung > Idle).
   Neuer Zustand/Clip = dort ergänzen; `is_one_shot()` listet Clips, die nicht loopen dürfen.
+- **v16.25, neue Bewegungen:** `tools/gen_bewegungen.py` schreibt sie direkt in `ferret.glb` (Teil `clips`, läuft auch ohne Blender) und baut
+  die Werkzeuge `ferret_werkzeug.glb` (Teil `werkzeug`). Reihenfolge nach Änderungen am Frettchen: erst `gen_modelle.py -- ferret`, dann `gen_bewegungen.py`.
+  Eine Bewegung ist eine Funktion `f(q)`, q = 0..1; Pfoten greifen von selbst nach den Griffstellen des Werkzeugs. Alte Clips Work, Build, Harvest, Smash, Mash_Shake, Drink sind weg.
+- Skelett: `Brust` (biegsamer Rücken, trägt Kopf und Vorderpfoten) und `Werkzeug` (führt, was in den Pfoten liegt).
+  `FerretAnimUtil.ensure_loops()` stellt den AnimationPlayer auf `deterministic`, sonst bleiben nach einem Clip-Wechsel Knochen verbogen
+  (`.import`-Dateien liegen nicht im Repo, dort eingestellte Optionen gehen verloren).
+- Gebäude -> Bewegung: `FerretAnimDirector.ARBEIT`, Ressource -> Bewegung: `HARVEST_CLIPS`, Bewegung -> Werkzeug und Arbeitsplatz: `FerretTools.CLIPS`, Ware -> gefüllter Korb: `FerretTools.LASTEN` (der Henkel liegt im Maul, siehe `MAUL` in `gen_bewegungen.py`).
+  Neues Gebäude mit Arbeitern = in `ARBEIT` eintragen, sonst wird dort gefegt. Ohne Ware, Baustelle oder Quelle steht der Arbeiter nur da.
+- Für die Spielregeln stehen Arbeiter in der Mitte ihrer Kachel. `WorldRenderer3D._arbeitsort()` zeigt sie nur versetzt davor.
+- Freizeit: `play_state "REST"` mit `play_clip` (Look, Groom, Eat). Bewegungen folgen `GameState.game_speed`, Gesten und Schlaf nicht.
+- Sichtprüfung: `tools/Arbeitsbild.tscn` (Dorf bei der Arbeit), `tools/Bewegungen.tscn` (Bildfolge je Bewegung), Laufprobe: `tools/Ruckler.tscn`.
 - Loop-Modi setzt `FerretAnimUtil.ensure_loops()` (Godot importiert GLB-Clips ohne Loop).
 - Reaktionen von außen: `fe.react_clip = "<Clip>"; fe.react_until = Time.get_ticks_msec()/1000.0 + <Sekunden>`.
 - Der Renderer ordnet Frettchen-Knoten nach LISTENINDEX zu (`_ferret_nodes[i]` <-> `PopMgr.ferrets[i]`);
@@ -201,7 +243,7 @@ Leitidee: eine Karte, mehrere Kolonien; spaeter Logistik (Zuege) zwischen ihnen.
   `GameController._place_rail()`. Gebaeude auf Gleisen blockiert `BuildingSys.build()` (ausser
   STATION/DEPOT, die das Gleis ersetzen).
 - Save v8: Block `rail`. Test: `tools/Rail.tscn` (+ Screenshot-Modus `-- /pfad/praefix`).
-- Offen: Zug-Kollisionen/Signale, Bruecken/Tunnel, eigene Modelle fuer Bahnhof/Depot.
+- Offen: Zug-Kollisionen/Signale, Bruecken/Tunnel.
 
 ## Mitfahren im Zug (seit v16.4) - Logistik-Update Phase 3
 - Einsteigen nur, wenn ein Zug HAELT (`TrainEntity.state == "DWELL"`, Linie gesetzt) und der Spieler innerhalb
@@ -516,6 +558,7 @@ Seit v16.19 ist `FK_3D/` im Repo das Original, ZIPs entstehen automatisch daraus
   oder Laden. Skip ist jederzeit möglich (IntroPlayer-Guard + Loading-Guard).
 - Nahtlosigkeit: Video-Endframe == Menü-Hintergrund (Panorama-Yaw 0,35);
   `PanoramaBackground` friert den Yaw ein, solange es versteckt ist.
-- Hinweis Größe: OGVs in der Repo-ZIP sind Theora-q5-Kopien (GitHub-API-
-  Limit); q7-Master liegen lokal bei der Blender-Quelle. Neue Intros: gleiche
-  Dateinamen ersetzen, Dauer/Seitenverhältnis 16:9 beibehalten.
+- Seit v16.25 werden beide Videos mit `tools/Film.tscn` im Spiel selbst gedreht (Dorf in `DORF`, Kamerafahrten in `_menu()`
+  und `_story()`), die Musik stammt unverändert aus den alten Videos. Zusammenbau mit `tools/film_schnitt.py`.
+  Ändert sich das Panorama, muss auch `intro_menu.ogv` neu gedreht werden (es endet auf dem Menübild).
+  Gleiche Dateinamen, Dauer und 16:9 beibehalten.

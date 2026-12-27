@@ -51,6 +51,11 @@ const RES_COLORS: Dictionary = {
 	"STEW": Color("e08d58"), "DYNAMITE": Color("ec6a48"), "WATER": Color("71b6e8"),
 	"SCIENCE": Color("7fd6b0")}
 
+## Farbe je Baumenü-Kategorie, passend zu den Dächern der Gebäude (für dunklen Grund aufgehellt)
+const CAT_COLORS: Dictionary = {
+	"WOHNEN": Color("e8806a"), "ESSEN": Color("f0bb58"), "ROHSTOFFE": Color("cf9468"), "WERK": Color("74b8b9"),
+	"LAGER": Color("c18fbb"), "REISEN": Color("80aae6"), "GESTALTEN": Color("9ccb76")}
+
 # ── Maße ─────────────────────────────────────────────────────────────────────
 const U:        int = 8          # Rastereinheit
 const R_PANEL:  int = 12
@@ -85,6 +90,12 @@ static func dialog_header(title: String, on_close: Callable) -> HBoxContainer:
 	cb.pressed.connect(on_close)
 	h.add_child(cb)
 	return h
+
+## Höhe (y), ab der unten die Bauleiste beginnt. Für Fenster, die direkt unter UIRoot hängen und Platz lassen müssen.
+static func free_bottom(ui: Control) -> float:
+	var bm := ui.get_node_or_null("../BuildMenu") as Control
+	if bm != null and bm.is_visible_in_tree(): return bm.get_global_rect().position.y
+	return ui.get_viewport_rect().size.y
 
 static func font_title() -> Font:
 	get_theme(); return _font_title

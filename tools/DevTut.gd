@@ -93,6 +93,7 @@ func _ready() -> void:
 	TutorialManager.reset_progress()
 	var bm0: Control = ui("BuildMenu") as Control
 	var base_btn: Button = null
+	bm0.call("open_category", "ROHSTOFFE"); await frames(3)   # Kartenreihe öffnen
 	for c in bm0.find_children("*", "Button", true, false):
 		var b0 := c as Button
 		if b0.is_visible_in_tree() and not b0.disabled and b0.get_global_rect().size.y > 10 and b0.get_global_rect().end.y < get_viewport().get_visible_rect().size.y - 40 and b0.name != "ToggleBtn" and b0.name != "EpochBtn":
@@ -104,6 +105,7 @@ func _ready() -> void:
 	check(hov0 != null and bm0.is_ancestor_of(hov0) or hov0 == bm0, "Kontrolle: ohne Tutorial nimmt das Bau-Menü die Maus an (%s)" % str(hov0))
 	tut.call("start", "basic")
 	await frames(3)
+	pos = base_btn.get_global_rect().get_center() if is_instance_valid(base_btn) else pos
 	check(GameState.game_speed == 0.0, "Spiel pausiert im Tutorial")
 	check(tut.mouse_filter == Control.MOUSE_FILTER_IGNORE, "Vollbild-Overlay schluckt keine Klicks")
 	var hov1: Control = topmost_at(root_ui, pos)
@@ -199,7 +201,16 @@ func _ready() -> void:
 		tut.call("start", "basic"); await frames(3)
 		var box: Control = tut._box
 		check(not overlaps(dt, box), "%s: Tutorial-Box überlappt das Dev-Fenster nicht" % str(sz))
-		check(not overlaps(ui("BuildMenu") as Control, box), "%s: Tutorial-Box überlappt das Bau-Menü nicht" % str(sz))
+		var bm1 := ui("BuildMenu") as Control
+		for kat in ["", "GESTALTEN"]:   # Bauleiste zu und offen
+			bm1.call("open_category", kat); await frames(4)
+			dt._relayout(); await frames(2)
+			var br: Rect2 = bm1.get_global_rect()
+			var fall: String = "%s, Leiste %s" % [str(sz), "offen" if kat != "" else "zu"]
+			check(not overlaps(bm1, box), fall + ": Tutorial-Box überlappt die Bauleiste nicht")
+			check(not overlaps(bm1, dt), fall + ": Dev-Fenster überlappt die Bauleiste nicht")
+			check(br.position.x >= 0.0 and br.end.x <= vp.x + 0.5 and br.end.y <= vp.y + 0.5, fall + ": Bauleiste liegt komplett im Bild (%s)" % str(br))
+		bm1.call("open_category", ""); await frames(2)
 		tut.call("_on_skip"); await frames(2)
 		cp.call("open"); lp.call("open"); await frames(3)
 		check(not overlaps(dt, cp) and not overlaps(dt, lp), "%s: Kolonien-/Linien-Fenster überlappen das Dev-Fenster nicht" % str(sz))

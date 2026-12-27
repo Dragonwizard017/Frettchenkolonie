@@ -49,11 +49,11 @@ func _show_toast(id: String) -> void:
 	# NotificationLayer.gd, das ab y=80 nach unten wächst).
 	panel.modulate.a = 0.0
 	await get_tree().process_frame
-	panel.position = Vector2(get_viewport_rect().size.x * 0.5 - panel.size.x * 0.5, get_viewport_rect().size.y * 0.68)
+	panel.position = Vector2(get_viewport_rect().size.x * 0.5 - panel.size.x * 0.5, _ziel_y(panel) + 24.0)
 
 	var tw_in := create_tween()
 	tw_in.tween_property(panel, "modulate:a", 1.0, 0.3)
-	tw_in.parallel().tween_property(panel, "position:y", get_viewport_rect().size.y * 0.64, 0.3)
+	tw_in.parallel().tween_property(panel, "position:y", _ziel_y(panel), 0.3)
 
 	# Bug-Fix (v11.17): Timer als Kind-Node von "panel" statt eines vom
 	# SceneTree unabhängigen get_tree().create_timer() - siehe
@@ -69,3 +69,7 @@ func _show_toast(id: String) -> void:
 		tw_out.tween_callback(panel.queue_free)
 	)
 	t.start()
+
+## Zielhöhe: unteres Drittel, aber immer über der Bauleiste.
+func _ziel_y(panel: Control) -> float:
+	return minf(get_viewport_rect().size.y * 0.64, UITheme.free_bottom(self) - panel.size.y - 16.0)

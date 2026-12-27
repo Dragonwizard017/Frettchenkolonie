@@ -84,6 +84,7 @@ func _build_ferret() -> void:
 	_view.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	_ferret_box.add_child(_view)
 	var inst: Node3D = FERRET_SCENE.instantiate() as Node3D
+	inst.name = "Ich"
 	inst.rotation_degrees.y = 90.0                  # Blick nach rechts (+X), wie die Laufrichtung des Balkens
 	_view.add_child(inst)
 	_anim = inst.find_child("AnimationPlayer", true, false) as AnimationPlayer
@@ -110,6 +111,7 @@ func run(title: String, steps: Array, ctx: Dictionary = {}) -> void:
 	modulate.a = 1.0
 	visible = true
 	_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	FerretLook.ich(_view.get_node("Ich") as Node3D)
 	if _anim != null and _anim.has_animation("Run"):
 		_anim.play("Run"); _anim.speed_scale = 1.5
 	set_process(true)

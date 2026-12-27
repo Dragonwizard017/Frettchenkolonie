@@ -10,7 +10,7 @@ func _ready() -> void:
 	var rend = gc.renderer
 	var hist := {}
 	var states := {}
-	var steps := 4200
+	var steps := 2200
 	for t in steps:
 		gc.call("_process", 0.25)
 		if t % 12 == 0:

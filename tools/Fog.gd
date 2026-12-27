@@ -205,18 +205,18 @@ func _ready() -> void:
 	gc.call("dev_unlock_all_epochs", 99)
 	GameState.dev_all_buildings = false
 	var bm: Node = main.find_child("BuildMenu", true, false)
-	bm.call("refresh", true); await frames(2)
+	bm.call("open_category", "REISEN"); await frames(2)
 	var has_obs := false
-	for c in bm.find_children("*", "Label", true, false):
-		if (c as Label).text.to_lower() == "erkundung": has_obs = true
-	check(not has_obs, "SMALL: keine Rubrik 'Erkundung' im Baumenü")
+	for c in bm._container.get_children():
+		if str(c.get_meta("bid", "")) == "OBSERVATORY": has_obs = true
+	check(not has_obs, "SMALL: keine Erkundungsstation in der Bauleiste")
 	await start("HUGE")
 	gc.call("dev_unlock_all_epochs", 99)
-	bm.call("refresh", true); await frames(2)
+	bm.call("open_category", "REISEN"); await frames(2)
 	has_obs = false
-	for c in bm.find_children("*", "Label", true, false):
-		if (c as Label).text.to_lower() == "erkundung": has_obs = true
-	check(has_obs, "HUGE: Rubrik 'Erkundung' im Baumenü")
+	for c in bm._container.get_children():
+		if str(c.get_meta("bid", "")) == "OBSERVATORY": has_obs = true
+	check(has_obs, "HUGE: Erkundungsstation in der Bauleiste")
 
 	_log("── 8. Dev-Werkzeuge + Test-Linie im Nebel")
 	check(str(gc.call("dev_reveal_ring", 40.0)).begins_with("🛠️"), "dev_reveal_ring")

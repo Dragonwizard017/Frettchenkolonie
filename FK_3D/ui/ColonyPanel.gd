@@ -79,7 +79,7 @@ func _refresh() -> void:
 		inner.add_child(lbl)
 
 	var hint := Label.new()
-	hint.text = "Neue Kolonie gründen: Baumenü ➡ Kolonie ➡ Rathaus (ab Epoche 2). Es braucht mindestens %d Kacheln Abstand zu jedem Rathaus, die Gründerkolonie mind. %d Frettchen; %d ziehen als Siedler mit. Das Gründungspaket (Baukosten) wird zum Startbestand der neuen Kolonie, dazu gibt es Bauhof und Lager gratis. Jede Kolonie hat eigene Lager, eigenes Wasser und eigene Bevölkerung - gebaut wird nur im Gebiet der aktiven Kolonie. Forschung gilt für alle." % [int(ColonySys.MIN_HALL_DISTANCE), ColonySys.MIN_FERRETS_TO_FOUND, ColonySys.SETTLERS]
+	hint.text = "Neue Kolonie gründen: Bauleiste ➡ Wohnen ➡ Rathaus (ab Epoche 2). Es braucht mindestens %d Kacheln Abstand zu jedem Rathaus, die Gründerkolonie mind. %d Frettchen; %d ziehen als Siedler mit. Das Gründungspaket (Baukosten) wird zum Startbestand der neuen Kolonie, dazu gibt es Bauhof und Lager gratis. Jede Kolonie hat eigene Lager, eigenes Wasser und eigene Bevölkerung - gebaut wird nur im Gebiet der aktiven Kolonie. Forschung gilt für alle." % [int(ColonySys.MIN_HALL_DISTANCE), ColonySys.MIN_FERRETS_TO_FOUND, ColonySys.SETTLERS]
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.add_theme_font_size_override("font_size", 12)
 	hint.add_theme_color_override("font_color", UITheme.C_TEXT_MUTED)

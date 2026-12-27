@@ -14,7 +14,7 @@ func _ready() -> void:
 	for i in 10: await get_tree().process_frame
 	var rend = gc.renderer
 	# Zeit: Nacht für Schlaf (Frettchen schlafen nachts), sonst Tag
-	var want_clip: Dictionary = {"sleep": "Sleep", "work": "Work", "carry": "Carry"}
+	var want_clip: Dictionary = {"sleep": "Sleep", "work": "Hammer", "carry": "Carry"}
 	var found: Node3D = null
 	var t := 0
 	while found == null and t < 3000:
