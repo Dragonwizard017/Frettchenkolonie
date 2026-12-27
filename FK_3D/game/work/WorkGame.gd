@@ -5,7 +5,7 @@ extends Node3D
 
 signal klang(name: String, hoehe: float)
 
-const REQUISITEN: String = "res://assets/innen/requisiten.glb"
+const REQUISITEN: Array = ["res://assets/innen/requisiten.glb", "res://assets/innen/requisiten_dorf.glb"]
 const SPIELE: Dictionary = {
 	"PLANKS": "res://game/work/SawGame.gd",
 	"STEW": "res://game/work/StewGame.gd",
@@ -20,11 +20,22 @@ const SPIELE: Dictionary = {
 	"TOOLS": "res://game/work/ForgeGame.gd",
 	"SCIENCE": "res://game/work/LabGame.gd",
 	"BUILD": "res://game/work/BeamGame.gd",
+	"WHEAT": "res://game/work/WinnowGame.gd",
+	"MEAT": "res://game/work/BowGame.gd",
+	"PUMP": "res://game/work/PumpGame.gd",
+	"PACK": "res://game/work/PackGame.gd",
+	"DANCE": "res://game/work/DanceGame.gd",
+	"BATH": "res://game/work/BathGame.gd",
+	"STAMP": "res://game/work/StampGame.gd",
+	"BEETE": "res://game/work/PlantGame.gd",
+	"SCOUT": "res://game/work/ScoutGame.gd",
 }
 const TAETIGKEIT: Dictionary = {"PLANKS": "Bretter sägen", "STEW": "Eintopf rühren", "BREAD": "Brot backen",
 	"COOKED_MEAT": "Braten drehen", "FOOD": "Bunte Schalen füllen", "IRON": "Erzader erlauschen",
 	"WOOD": "Holz spalten", "STONE": "Keile setzen", "BERRIES": "Reife Beeren fangen", "WATER": "Eimer hochkurbeln",
-	"TOOLS": "Heiß schmieden", "SCIENCE": "Versuchsreihe mischen", "BUILD": "Balken einpassen"}
+	"TOOLS": "Heiß schmieden", "SCIENCE": "Versuchsreihe mischen", "BUILD": "Balken einpassen",
+	"WHEAT": "Weizen worfeln", "MEAT": "Ruhige Pfote am Bogen", "PUMP": "Im Takt pumpen", "PACK": "Kisten packen",
+	"DANCE": "Im Takt tanzen", "BATH": "Badewasser mischen", "STAMP": "Anträge stempeln", "BEETE": "Beete pflegen", "SCOUT": "Ausschau halten"}
 
 var dauer: float = 25.0
 var zeit: float = 0.0
@@ -40,8 +51,9 @@ var blickpunkt: Vector3 = Vector3.ZERO          # dorthin schaut die Kamera am A
 var im_freien: bool = false                      # am Baum, Fels, Busch, Ufer oder auf der Baustelle statt im Gebäude
 var am_haus: bool = false                        # am echten Gebäude: Brunnenring und Pfosten stehen schon da
 var feld_kamera: Vector3 = Vector3(0.0, 1.0, 1.15)      # Blick auf die Arbeit, wenn sie draußen steht
+var feld_breite: float = 0.0                    # > 0: braucht draußen so viel ebenen Platz nach links und rechts
 var feld_hoehe: float = 0.0                     # so hoch über dem Boden liegt der Ursprung draußen
-var _kit: Node = null
+var _kits: Array = []
 
 static var _ebene_jetzt: int = InteriorRoom.EBENE         # Räume und Kolonie liegen auf verschiedenen Darstellungsebenen
 
@@ -60,7 +72,8 @@ func starten() -> void:
 	aufbauen()
 
 func _exit_tree() -> void:
-	if _kit != null and is_instance_valid(_kit): _kit.free()
+	for k in _kits:
+		if is_instance_valid(k): (k as Node).free()
 
 func spielen(dt: float, z: Vector2, druck: bool) -> void:
 	if fertig: return
@@ -77,6 +90,8 @@ func schritt(_dt: float) -> void: pass
 func guete() -> float: return 0.0               # Können bisher, 0..1
 ## Auswahlspiele: so viele Felder gibt es nebeneinander und übereinander. Ein Tastendruck springt genau ein Feld weiter. 0 = Zeiger gleitet.
 func felder() -> Vector2i: return Vector2i.ZERO
+## Runde vorbei oder abgebrochen: eigene Musik ausblenden
+func ausklingen() -> void: pass
 func verlauf() -> float: return clampf(zeit / dauer, 0.0, 1.0)      # 0 = Anfang, 1 = vorbei
 func hilfe() -> String: return ""               # was man tun muss, kurz
 func meldung() -> String: return ""             # was gerade los ist
@@ -84,8 +99,12 @@ func meldung() -> String: return ""             # was gerade los ist
 # ── Werkzeuge für die Spiele ────────────────────────────────────────────────
 
 func teil(name_: String, eltern: Node3D = null) -> Node3D:
-	if _kit == null: _kit = (load(REQUISITEN) as PackedScene).instantiate()
-	var n: Node3D = (_kit.find_child(name_, true, false) as Node3D).duplicate() as Node3D
+	var vorlage: Node3D = null
+	for i in REQUISITEN.size():
+		if _kits.size() <= i: _kits.append((load(REQUISITEN[i]) as PackedScene).instantiate())
+		vorlage = (_kits[i] as Node).get_node_or_null(name_) as Node3D
+		if vorlage != null: break
+	var n: Node3D = vorlage.duplicate() as Node3D
 	n.transform = Transform3D(); (eltern if eltern != null else self).add_child(n)
 	ebene(n)
 	return n

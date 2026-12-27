@@ -18,6 +18,8 @@ func bild(n: String = "") -> void:
 	nr += 1
 	get_viewport().get_texture().get_image().save_jpg(ordner + (n if n != "" else "%04d" % nr) + ".jpg", 0.93)
 
+var _zuletzt: BuildingEntity = null
+
 func taste(a: String, an: bool) -> void:
 	if an: Input.action_press(a)
 	else: Input.action_release(a)
@@ -70,12 +72,16 @@ func _ready() -> void:
 	for id in ids:
 		if ordner == "" and id == ids[0]: await _pruefen(str(id), false)      # das vorhandene Haus steht auf einer Geländestufe
 		await _pruefen(str(id), true)
+		if _zuletzt != null and _zuletzt.btype != "TOWN_HALL" and ids.size() > 1 and not gc.innen.drinnen:         # wieder abreißen, sonst wird auf der kleinen Karte der Platz knapp
+			var k := Vector2i(_zuletzt.tile_x, _zuletzt.tile_y); BuildingSys.sell(_zuletzt, gc.world); gc.renderer.remove_building(k.x, k.y); _zuletzt = null
+			for i in 3: await get_tree().process_frame
 	if ordner == "": await _sonderfaelle()
 	print("[TEST] FERTIG - %d Fehler" % fehler); get_tree().quit(1 if fehler > 0 else 0)
 
 func _pruefen(id: String, eben: bool) -> void:
 	var b: BuildingEntity = haus(id, eben)
 	if b == null: ok(false, "%s: kein Bauplatz" % id); return
+	if eben: _zuletzt = b
 	for f in PopMgr.ferrets:
 		if b.assigned_workers.size() < mini(2, b.max_workers) and (f as FerretEntity).assigned_building != b: b.assign_worker(f)
 	var im: InteriorManager = gc.innen; var p: PlayerController = gc.player

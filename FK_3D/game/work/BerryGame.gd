@@ -22,7 +22,7 @@ var _hopp: float = 0.0
 func _init() -> void:
 	blickpunkt = Vector3(0.0, 0.56, 0.0); feld_kamera = Vector3(0.0, 0.72, 1.45); feld_hoehe = 0.04
 
-func hilfe() -> String: return "Maus oder ◀ ▶: Korb bewegen. Reife Beeren fangen, grüne fallen lassen"
+func hilfe() -> String: return "Maus oder Pfeiltasten: Korb bewegen. Reife Beeren fangen, grüne fallen lassen"
 func meldung() -> String: return _wort
 func verlauf() -> float: return float(_nr) / anzahl
 func guete() -> float: return clampf((gefangen - 0.8 * unreif) / maxf(1.0, reife), 0.0, 1.0)

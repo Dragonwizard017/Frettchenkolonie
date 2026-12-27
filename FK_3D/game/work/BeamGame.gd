@@ -25,7 +25,7 @@ var _wort: String = "Über die Lücke fahren"
 func _init() -> void:
 	blickpunkt = Vector3(0.0, 0.62, 0.0); feld_kamera = Vector3(0.0, 0.95, 1.85)
 
-func hilfe() -> String: return "Maus oder ◀ ▶: Kran fahren. Auspendeln lassen, dann mit [E] ablassen"
+func hilfe() -> String: return "Maus oder Pfeiltasten: Kran fahren. Auspendeln lassen, dann mit [E] ablassen"
 func meldung() -> String: return "%s   (%d von %d)" % [_wort, mini(_nr + 1, anzahl), anzahl]
 func verlauf() -> float: return maxf(zeit / dauer, float(_nr) / anzahl)
 func guete() -> float: return clampf(_punkte / anzahl, 0.0, 1.0)

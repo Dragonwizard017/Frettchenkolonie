@@ -17,6 +17,7 @@ from mathutils import Matrix
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gen_gebaeude as gb  # noqa: E402
+import klein  # noqa: E402
 from gen_gebaeude import bogen, busch, fass, fels, feuer, kiste, korb, laterne, runde, sack, schwing, zahnrad  # noqa: E402
 from gen_modelle import ball, box, ecken_schatten, finish, g, join_static, lathe, mesh, rod, roof, write  # noqa: E402
 
@@ -845,6 +846,7 @@ KLEIN = ("eingang", "blatt", "treppe", "requisiten")
 
 
 def schreiben(name, weite):
+    klein.unsichtbares_weg(huelle=name not in KLEIN)
     ecken_schatten(0.60, weite, 26, 0.02)
     join_static()
     dreiecke = 0
@@ -854,6 +856,7 @@ def schreiben(name, weite):
             dreiecke += len(o.data.loop_triangles)
     write("innen/" + name, bool(bpy.data.actions), "NLA_TRACKS")
     pfad = os.path.join(gb.sys.modules["gen_modelle"].ASSETS, "innen", name + ".glb")
+    klein.verdichten(pfad)
     print("[M] innen/%s: dreiecke=%d anker=%d kB=%d" % (name, dreiecke, sum(o.type == "EMPTY" for o in bpy.data.objects), os.path.getsize(pfad) // 1024))
 
 

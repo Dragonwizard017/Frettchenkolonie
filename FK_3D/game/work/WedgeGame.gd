@@ -23,7 +23,7 @@ func _init() -> void:
 	blickpunkt = Vector3(0.0, 0.36, 0.0); feld_kamera = Vector3(0.0, 1.20, 1.15)
 
 func felder() -> Vector2i: return Vector2i(KEILE, 0)
-func hilfe() -> String: return "Maus oder ◀ ▶: Keil wählen. [E]: schlagen, wenn der Ring klein ist. Den höchsten Keil zuerst"
+func hilfe() -> String: return "Maus oder Pfeiltasten: Keil wählen. [E]: schlagen, wenn der Ring klein ist. Den höchsten Keil zuerst"
 func meldung() -> String: return _wort
 func verlauf() -> float: return maxf(zeit / dauer, _fortschritt())
 func guete() -> float: return clampf(_fortschritt() - 0.10 * spruenge, 0.0, 1.0)

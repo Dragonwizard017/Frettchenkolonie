@@ -11,19 +11,26 @@ const RAUM: Dictionary = {
 	"LUMBERJACK": "lumberjack", "BERRY_GATHERER": "berry_gatherer", "RESEARCH_HUT": "research_hut",
 	"QUARRY": "quarry", "QUARRY_ADV": "quarry_adv", "WORKSHOP": "workshop", "WORKSHOP_ADV": "workshop_adv",
 	"CONSTRUCTION_YARD_1": "construction_yard", "CONSTRUCTION_YARD_1_ADV": "construction_yard_adv",
+	# Dorfzeit (tools/gen_innen_dorf.py)
+	"FARMHOUSE": "farmhouse", "HUNTER_HUT": "hunter_hut", "TAVERN": "tavern", "BATHHOUSE": "bathhouse", "TOWN_HALL": "town_hall",
+	"LARGE_STORAGE": "large_storage", "FOOD_STORE": "food_store", "WATER_TOWER": "water_tower", "GARDEN_ADV": "garden_adv",
+	"EXPEDITION_CAMP": "expedition_camp", "CONSTRUCTION_YARD_2": "construction_yard_2", "DISTRICT_GATE": "district_gate",
 }
-## Gebäude-ID -> Waren, die man dort im Minispiel herstellt. BUILD = Fortschritt auf einer Baustelle. Jede Ware hat im Raum die Anker Arbeit_<WARE> und Kamera_<WARE>.
+## Gebäude-ID -> Waren, die man dort im Minispiel herstellt. BUILD = Fortschritt auf einer Baustelle, Aufgaben ohne eigene Ware stehen in WorkRewards.AUFGABEN. Jede Ware hat im Raum die Anker Arbeit_<WARE> und Kamera_<WARE>.
 const WAREN: Dictionary = {
 	"SAWMILL": ["PLANKS"],
 	"COOKHOUSE": ["STEW", "BREAD", "COOKED_MEAT", "FOOD"],
 	"IRON_MINE": ["IRON"],
 	"LUMBERJACK": ["WOOD"], "BERRY_GATHERER": ["BERRIES"], "RESEARCH_HUT": ["SCIENCE"],
 	"QUARRY": ["STONE"], "QUARRY_ADV": ["STONE"], "WORKSHOP": ["TOOLS"], "WORKSHOP_ADV": ["TOOLS"],
-	"CONSTRUCTION_YARD_1": ["BUILD"], "CONSTRUCTION_YARD_1_ADV": ["BUILD"],
+	"CONSTRUCTION_YARD_1": ["BUILD"], "CONSTRUCTION_YARD_1_ADV": ["BUILD"], "CONSTRUCTION_YARD_2": ["BUILD"],
+	"FARMHOUSE": ["WHEAT"], "HUNTER_HUT": ["MEAT"], "GARDEN_ADV": ["BEETE"], "WATER_TOWER": ["PUMP"],
+	"TAVERN": ["DANCE"], "BATHHOUSE": ["BATH"], "TOWN_HALL": ["STAMP"], "EXPEDITION_CAMP": ["SCOUT"],
+	"LARGE_STORAGE": ["PACK"], "FOOD_STORE": ["PACK"], "DISTRICT_GATE": ["PACK"],
 }
 
-## Hier ergibt ein Innenraum keinen Sinn: Man arbeitet direkt am Gebäude. Das Modell braucht einen beweglichen Teil "Winde".
-const AM_HAUS: Dictionary = {"WELL": "WATER"}
+## Hier ergibt ein Innenraum keinen Sinn: Man arbeitet direkt am Gebäude. Der Brunnen benutzt seine echte Winde, sonst steht der Arbeitsplatz davor.
+const AM_HAUS: Dictionary = {"WELL": "WATER", "GARDEN": "BEETE", "WATER_PUMP": "PUMP", "RESERVOIR": "PUMP", "WATERWHEEL": "PUMP", "DAM_ADV": "PUMP"}
 
 static func pfad(id: String) -> String:
 	return ORDNER + str(RAUM[id]) + ".glb" if RAUM.has(id) else ""

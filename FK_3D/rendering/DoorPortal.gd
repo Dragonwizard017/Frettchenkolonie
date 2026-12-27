@@ -15,7 +15,9 @@ const ORDNER: String = "res://assets/innen/"
 ## Vorbau im Stil des Gebäudes: eingang_<id>.glb aus tools/gen_innen_eingang.py. Fehlt er noch, steht dort der einfache Türstock.
 ## Türblatt, wenn es nicht das grüne sein soll
 const BLATT: Dictionary = {"RESEARCH_HUT": "blatt_blau", "SAWMILL": "blatt_holz", "BERRY_GATHERER": "blatt_holz", "CONSTRUCTION_YARD_1": "blatt_holz",
-	"CONSTRUCTION_YARD_1_ADV": "blatt_holz", "QUARRY": "blatt_eisen", "QUARRY_ADV": "blatt_eisen", "IRON_MINE": "blatt_eisen"}
+	"CONSTRUCTION_YARD_1_ADV": "blatt_holz", "QUARRY": "blatt_eisen", "QUARRY_ADV": "blatt_eisen", "IRON_MINE": "blatt_eisen",
+	"FARMHOUSE": "blatt_rot", "HUNTER_HUT": "blatt_holz", "TAVERN": "blatt_rot", "BATHHOUSE": "blatt_blau", "TOWN_HALL": "blatt_blau", "LARGE_STORAGE": "blatt_holz",
+	"GARDEN_ADV": "blatt_holz", "EXPEDITION_CAMP": "blatt_blau", "CONSTRUCTION_YARD_2": "blatt_holz", "DISTRICT_GATE": "blatt_eisen"}
 const SHADER: String = """shader_type spatial;
 render_mode unshaded, cull_disabled, fog_disabled, shadows_disabled;
 uniform sampler2D bild : filter_linear, repeat_disable;

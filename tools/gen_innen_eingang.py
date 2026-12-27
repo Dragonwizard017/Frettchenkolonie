@@ -9,7 +9,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gen_innen as gi  # noqa: E402
 from gen_innen import TUER_H, TUER_R, bogen_punkte, bogen_ring, gross  # noqa: E402
-from gen_gebaeude import B, K, L, R, V, bogen, busch, fels, laterne, stamm  # noqa: E402
+from gen_gebaeude import B, K, L, R, V, W, bogen, busch, fass, fels, kiste, korb, laterne, stamm  # noqa: E402
 from gen_modelle import ball, box, finish, gable, lathe, mesh, rod, roof  # noqa: E402
 
 BR, HOCH, TIEF = 0.40, 0.70, 0.86        # halbe Breite, Wandhoehe, Laenge bis in die Hauswand
@@ -229,6 +229,150 @@ def eingang_construction_yard_1_adv():
     eingang_construction_yard_1()
 
 
+# ── Dorfzeit ────────────────────────────────────────────────────────────────
+
+def eingang_farmhouse():
+    vorbau("M_WandRot", K, "M_WandRot", pfosten="M_Creme")
+    for s in (-1, 1):                                                   # Scheunenkreuz und Garben
+        box((0.03, 0.30, 0.02), (0, 0.88, -0.01), "M_Creme", 0.006, 1, rot=(0, 0, s * 55))
+        lathe([(0.055, 0), (0.028, 0.14), (0.065, 0.27), (0, 0.30)], (s * 0.45, 0, 0.09), "M_Heu", 9, wobble=0.08)
+        lathe([(0.036, 0.125), (0.031, 0.14), (0.036, 0.155)], (s * 0.45, 0, 0.09), "M_Rot", 9)
+
+
+def eingang_hunter_hut():
+    eingang_lumberjack()
+    for s in (-1, 1):                                                   # Geweih und Pfeile statt der Aexte daneben
+        box((0.020, 0.17, 0.020), (s * 0.16, 1.02, 0.04), "M_Creme", 0.006, 1, rot=(0, 0, -s * 35))
+        box((0.016, 0.09, 0.016), (s * 0.23, 1.05, 0.04), "M_Creme", 0.005, 1, rot=(0, 0, s * 15))
+
+
+def eingang_tavern():
+    vorbau("M_Wand", W)
+    for s in (-1, 1):                                                   # Fachwerk, Krug im Giebel, Fass
+        box((0.045, 0.26, 0.04), (s * 0.19, 0.84, -0.015), "M_Balken", 0.01, 1, rot=(0, 0, s * 42))
+    lathe([(0.050, 0.82), (0.052, 0.93), (0, 0.93)], (0, 0, 0.02), "M_Gelb", 11)
+    ball(0.055, (0, 0.94, 0.02), "M_Creme", 0.5, 9)
+    box((0.022, 0.065, 0.02), (0.065, 0.875, 0.02), "M_Gelb", 0.006, 1)
+    fass(-0.47, 0, 0.08, 0.075, 0.18)
+
+
+def eingang_bathhouse():
+    vorbau("M_Creme", W, pfosten="M_Stein")
+    for x, r in ((-0.09, 0.042), (0.0, 0.055), (0.09, 0.040)):          # Tropfen und Schaum
+        lathe([(0, 0), (r, r * 0.8), (r * 0.6, r * 1.8), (0, r * 3)], (x, 0.82, 0.01), "M_Wasser", 10)
+    for s in (-1, 1):
+        lathe([(0.055, 0), (0.07, 0.10), (0, 0.09)], (s * 0.45, 0, 0.09), "M_Stein", 10)
+        busch(s * 0.45, 0.10, 0.09, 0.07, "M_Busch", "M_Bluete")
+
+
+def eingang_town_hall():
+    vorbau("M_Wand", W, pfosten="M_Creme", first=1.18)
+    for s in (-1, 1):                                                   # Saeulen wie am grossen Portal
+        lathe([(0.085, 0), (0.085, 0.05), (0.058, 0.08), (0.052, HOCH - 0.06), (0.085, HOCH)], (s * (BR + 0.01), 0, 0.05), "M_Creme", 12)
+    box((2 * BR + 0.22, 0.07, 0.20), (0, HOCH + 0.03, 0.03), "M_Creme", 0.02, 1)
+    rod(0.085, 0.03, (0, 0.90, 0.005), "M_Gelb", "z", 16, 0.006)
+    rod(0.062, 0.035, (0, 0.90, 0.006), "M_DachWerk", "z", 14, 0)
+    ball(0.028, (0, 0.90, 0.03), "M_Gelb", 0.7, 8)
+
+
+def eingang_large_storage():
+    vorbau("M_Holz", L)
+    box((0.17, 0.14, 0.03), (0, 0.87, 0.0), "M_Hellholz", 0.012, 1)     # Kiste als Zeichen
+    for s in (-1, 1):
+        box((0.018, 0.19, 0.02), (0, 0.87, 0.015), "M_Balken", 0, 1, rot=(0, 0, s * 50))
+    kiste(-0.50, 0, 0.09, 0.17, 8)
+
+
+def eingang_food_store():
+    vorbau("M_Wand", K)
+    ball(0.070, (0, 0.87, 0.015), "M_Rot", 0.95, 12)                    # Apfel wie auf dem Schild
+    box((0.014, 0.05, 0.014), (0, 0.95, 0.015), "M_Balken", 0, 1)
+    lathe([(0, 0), (0.024, 0.024), (0, 0.075)], (0.015, 0.945, 0.015), "M_Blatt", 6, rot=(0, 0, -50))
+    korb(-0.49, 0, 0.09, 0.085, "M_Gelb")
+    korb(0.49, 0, 0.09, 0.085, "M_Blatt")
+
+
+def eingang_water_tower():
+    vorbau("M_Stein", K, "M_Holz")
+    lathe([(0, 0), (0.060, 0.05), (0.036, 0.12), (0, 0.19)], (0, 0.80, 0.01), "M_Wasser", 11)
+    for s in (-1, 1):                                                   # Rohr rahmt die Tuer
+        rod(0.030, 0.62, (s * (BR + 0.09), 0.31, 0.0), "M_DachWerk", "y", 9, 0)
+        ball(0.036, (s * (BR + 0.09), 0.62, 0.0), "M_DachWerk", 1.0, 9)
+        rod(0.040, 0.03, (s * (BR + 0.09), 0.30, 0.0), "M_Metall", "y", 9, 0)
+    rod(0.060, 0.02, (BR + 0.09, 0.45, 0.05), "M_Rot", "z", 12, 0.004)
+
+
+def eingang_garden_adv():
+    """Kleines Glashaus wie das grosse dahinter: Holzrahmen, Waende, Giebel und Dach aus Glas."""
+    first, vorn = 1.12, 0.10
+    seite = BR - 0.02
+    front(BR, HOCH, -0.08, -0.02, "M_Hellholz")
+    stock()
+    fundament("M_Stein")
+    laenge, mitte = TIEF + vorn, (vorn - TIEF) / 2
+    for s in (-1, 1):
+        box((0.09, HOCH + 0.02, 0.09), (s * BR, HOCH / 2, -0.04), "M_Hellholz", 0.02, 1)
+        box((0.022, HOCH - 0.16, TIEF - 0.12), (s * seite, 0.13 + (HOCH - 0.16) / 2, -TIEF / 2 - 0.02), "M_Glas", 0, 1)
+        box((0.05, HOCH - 0.10, 0.05), (s * seite, 0.10 + (HOCH - 0.10) / 2, -TIEF / 2), "M_Hellholz", 0.01, 1)
+        box((0.075, 0.07, laenge), (s * (BR + 0.01), HOCH + 0.01, mitte), "M_Hellholz", 0.016, 1)      # Traufbalken
+        w = math.degrees(math.atan2(first - HOCH, BR + 0.05))
+        l = math.hypot(first - HOCH, BR + 0.05)
+        box((l, 0.022, laenge - 0.03), (s * (BR + 0.05) / 2, (first + HOCH) / 2 + 0.03, mitte), "M_Glas", 0, 1, rot=(0, 0, -s * w))
+        for z in (vorn - 0.03, mitte, 0.03 - TIEF):                     # Sparren
+            box((l + 0.05, 0.055, 0.05), (s * (BR + 0.05) / 2, (first + HOCH) / 2 + 0.035, z), "M_Hellholz", 0.012, 1, rot=(0, 0, -s * w))
+    box((2 * BR + 0.10, 0.08, 0.08), (0, HOCH + 0.01, -0.03), "M_Hellholz", 0.02, 1)
+    box((0.09, 0.08, laenge + 0.02), (0, first + 0.05, mitte), "M_Hellholz", 0.02, 1)
+    finish(mesh("Giebelglas", [(-BR, HOCH + 0.04, -0.035), (BR, HOCH + 0.04, -0.035), (0, first + 0.01, -0.035), (-BR, HOCH + 0.04, -0.05), (BR, HOCH + 0.04, -0.05), (0, first + 0.01, -0.05)], [(0, 1, 2), (3, 5, 4)]), 0, 1, "M_Glas")
+    lampe()
+    for s in (-1, 1):
+        for i in range(4):
+            lathe([(0, -0.05), (0.058, -0.015), (0.050, 0.035), (0, 0.055)], (s * (BR + 0.02 * (-1) ** i), 0.08 + 0.17 * i, 0.01), "M_Blatt", 7, wobble=0.14)
+            ball(0.024, (s * (BR + 0.02), 0.07 + 0.17 * i, 0.065), ("M_Bluete", "M_Creme")[i % 2], 0.7, 7)
+    for i in range(5):                                                  # Blume im Giebel
+        ball(0.036, (0.050 * math.cos(i * 1.257), 0.88 + 0.050 * math.sin(i * 1.257), 0.01), "M_Bluete", 0.8, 8)
+    ball(0.030, (0, 0.88, 0.03), "M_Gelb", 0.8, 8)
+
+
+def eingang_expedition_camp():
+    """Zelteingang: schraege Bahnen, blau-weiss gestreift."""
+    front(BR - 0.04, HOCH, -0.12, -0.05, "M_Creme")
+    seiten("M_Creme")
+    stock()
+    k = 1.18
+    w = math.degrees(math.atan2(k - 0.02, BR + 0.22))
+    l = math.hypot(k - 0.02, BR + 0.22)
+    for s in (-1, 1):
+        for i in range(5):
+            z = 0.06 - (TIEF + 0.06) * (i + 0.5) / 5
+            box((l + 0.06, 0.035, (TIEF + 0.06) / 5 + 0.004), (s * (BR + 0.22) / 2, k / 2 + 0.03, z), ("M_Blau", "M_Creme")[i % 2], 0.01, 1, rot=(0, 0, -s * w))
+        rod(0.022, 0.10, (s * (BR + 0.26), 0.03, 0.02), "M_Balken", "y", 6, 0)
+    gross((0, 0, -0.045), 90, lambda: gable(0.04, 2 * BR - 0.24, HOCH, 1.12, 0, "M_Creme"), 1.0)
+    rod(0.024, TIEF + 0.16, (0, k + 0.05, -TIEF / 2 + 0.05), "M_Balken", "z", 7, 0)
+    rod(0.075, 0.02, (0, 0.88, 0.0), "M_Gelb", "z", 14, 0.004)          # Kompass
+    for a in (0, 90):
+        box((0.024, 0.13, 0.02), (0, 0.88, 0.012), "M_Rot" if a == 0 else "M_Dunkel", 0.004, 1, rot=(0, 0, a + 20))
+    lampe(0.30, 0.42, 0.03)
+
+
+def eingang_construction_yard_2():
+    vorbau("M_Wand", L)
+    for s in (-1, 1):
+        box((0.035, 0.34, 0.035), (s * 0.10, 0.85, 0.0), "M_Hellholz", 0.008, 1, rot=(0, 0, s * 52))
+    lathe([(0.075, 0.86), (0.068, 0.87), (0.055, 0.91), (0.025, 0.935), (0, 0.94)], (0, 0, 0.03), "M_Rot", 12)
+    for i in range(3):
+        box((0.13, 0.055, 0.08), (0.50 + 0.02 * (i % 2), 0.028 + 0.057 * i, 0.08), "M_Ziegel", 0.008, 1)
+
+
+def eingang_district_gate():
+    vorbau("M_Stein", V, "M_Stein", pfosten="M_Stein")
+    lathe([(0.10, 0), (0.10, 0.02), (0.03, 0.04), (0, 0.04)], (0, 0.88, -0.01), "M_Blau", 14, rot=(90, 0, 0))
+    box((0.17, 0.028, 0.02), (0, 0.88, 0.03), "M_Gelb", 0.004, 1)
+    box((0.028, 0.17, 0.02), (0, 0.88, 0.03), "M_Gelb", 0.004, 1)
+    for s in (-1, 1):                                                   # Banner neben der Tuer
+        box((0.10, 0.30, 0.012), (s * BR, 0.44, 0.015), "M_Blau", 0.004, 1)
+        ball(0.026, (s * BR, 0.47, 0.025), "M_Gelb", 0.8, 8)
+
+
 def tuerblatt(m, beschlag="M_Dunkel", bretter=False):
     x = TUER_R
     bogen(x, 0.008, 0.025, TUER_R, TUER_H - 0.008, 0.045, m)
@@ -244,6 +388,10 @@ def tuerblatt(m, beschlag="M_Dunkel", bretter=False):
 
 def blatt_blau():
     tuerblatt("M_Blau")
+
+
+def blatt_rot():
+    tuerblatt("M_WandRot")
 
 
 def blatt_holz():
