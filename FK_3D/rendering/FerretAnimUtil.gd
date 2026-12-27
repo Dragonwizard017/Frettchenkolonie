@@ -10,10 +10,14 @@ extends RefCounted
 ## mehrfaches Aufrufen schadet nicht.
 
 const LOOPING: PackedStringArray = [
-	"Run", "Idle", "Carry", "Work", "Build", "Harvest", "Drink", "Sleep", "Smash", "Mash_Shake", "Balance_Wobble"]
+	"Run", "Idle", "Carry", "Sleep", "Balance_Wobble", "Dance", "Look", "Groom", "Eat",
+	"Chop", "Mine", "Hammer", "Forge", "Saw", "Stir", "Pick", "Hoe", "Water", "Plant", "Pump", "Shovel", "Read", "Sweep", "Stack", "Scout"]
 
 static func ensure_loops(ap: AnimationPlayer) -> void:
 	if ap == null: return
+	# v16.25: Der Importer wirft Spuren weg, die nur die Ruhelage enthalten. "deterministic" setzt solche Knochen
+	# beim Clip-Wechsel zurück, sonst bliebe z. B. der Rücken nach dem Hacken krumm.
+	ap.deterministic = true
 	for n in LOOPING:
 		if ap.has_animation(n):
 			var a: Animation = ap.get_animation(n)

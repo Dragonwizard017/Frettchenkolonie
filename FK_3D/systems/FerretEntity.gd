@@ -28,6 +28,8 @@ var needs: Dictionary = {"food": 80.0, "water": 80.0, "happiness": 75.0}
 ## (siehe create_random()) mit Abwärtskompatibilitäts-Fallback beim Laden
 ## alter Saves (siehe deserialize()).
 var trait_id: String = ""
+## v16.25: bestimmt Fellfarbe und Kleidung (siehe FerretLook.aus_zahl), wird gespeichert.
+var look_seed: int = randi()
 var assigned_building = null
 var current_construction_site = null
 var home = null
@@ -90,7 +92,9 @@ var sleep_anim_t: float = 0.0
 # unter der Erde verschwinden und woanders auftauchen. dig_depth (0..1) liest der Renderer.
 const HUNGER_RATE: float = 0.31        # Sättigungspunkte je Sekunde
 const PLAY_HAPPY_MIN: float = 40.0
-var play_state: String = ""        # "" | "ZOOM" | "HOP" | "DIG"
+var play_state: String = ""        # "" | "ZOOM" | "HOP" | "DIG" | "REST"
+var play_clip: String = ""         # Bewegung während "REST", siehe RAST
+const RAST: Dictionary = {"Look": 3.4, "Groom": 3.4, "Eat": 4.0}   # Bewegung -> Dauer in Sekunden
 var play_t: float = 0.0
 var play_in: float = randf_range(4.0, 20.0)
 var play_center: Vector2 = Vector2.ZERO
@@ -338,12 +342,14 @@ func stop_playing() -> void:
 func _start_playing(world: Array) -> void:
 	play_t = 0.0; play_center = pos
 	var roll: float = randf()
-	if roll < 0.45:
+	if roll < 0.5:
+		play_state = "REST"; play_clip = RAST.keys()[randi() % RAST.size()]
+	elif roll < 0.72:
 		# Kreisbahn frei? (sonst flitzt es durch Häuser)
 		for o in [Vector2(-0.9, 0.9), Vector2(-0.9, -0.9), Vector2(-1.8, 0.0)]:
 			if not _walkable(world, pos + o): return
 		play_state = "ZOOM"
-	elif roll < 0.75:
+	elif roll < 0.88:
 		play_state = "HOP"
 		react_clip = "Jump_Joy"; react_until = Time.get_ticks_msec() / 1000.0 + 1.6
 	else:
@@ -361,6 +367,9 @@ func _play(dt: float) -> void:
 			target_pos = np + (np - pos).normalized() * 0.5   # Blick in Laufrichtung
 			pos = np
 			if play_t > 3.4: stop_playing()
+		"REST":
+			target_pos = pos
+			if play_t > float(RAST.get(play_clip, 3.0)): stop_playing()
 		"HOP":
 			target_pos = pos
 			if play_t > 1.6: stop_playing()
@@ -377,7 +386,7 @@ func _wander(dt: float, world: Array = []) -> void:
 		_play(dt); return
 	play_in -= dt
 	if play_in <= 0.0:
-		play_in = randf_range(10.0, 28.0)
+		play_in = randf_range(8.0, 22.0)
 		if not world.is_empty() and float(needs["happiness"]) >= PLAY_HAPPY_MIN:
 			_start_playing(world); return
 	var diff: Vector2 = target_pos - pos
@@ -826,7 +835,7 @@ func serialize() -> Dictionary:
 		"needs": needs.duplicate(), "age_days": age_days, "day_unit": 180,
 		"specialization": specialization, "spec_days": spec_days,
 		"pos_x": pos.x, "pos_y": pos.y,
-		"trait_id": trait_id,
+		"trait_id": trait_id, "look_seed": look_seed,
 		"colony_id": colony_id,
 		# Feature (v11.9, Legendäre Frettchen):
 		"career_building_id": career_building_id, "career_days": career_days,
@@ -848,6 +857,7 @@ static func deserialize(data: Dictionary) -> FerretEntity:
 	# nachträglich zufällig einen Trait zuweisen, statt das Frettchen ohne
 	# Persönlichkeit zu lassen.
 	f.trait_id = str(data.get("trait_id", ""))
+	f.look_seed = int(data.get("look_seed", hash(f.ferret_name + f.trait_id)))   # alte Saves: aus dem Namen
 	f.colony_id = int(data.get("colony_id", 0))
 	if f.trait_id == "" or not FerretTraits.TRAITS.has(f.trait_id):
 		f.trait_id = FerretTraits.pick_random_trait_id()

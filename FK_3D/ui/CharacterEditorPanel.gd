@@ -125,51 +125,16 @@ func _build_preview_scene(sv: SubViewport) -> void:
 	fill.light_energy = 0.4
 	sv.add_child(fill)
 
-	# Feature (v12.2): dieselbe Bau-Logik wie PlayerController.gd
-	# (_apply_player_tint() + refresh_accessories()) - EIGENE, unabhängige
+	# Feature (v12.2): angezogen wie im Spiel (FerretLook.ich), aber eine EIGENE
 	# Instanz, damit die Vorschau nicht am tatsächlichen Spieler-Node hängt
 	# (der z.B. gerade unsichtbar im First-Person-Modus stecken könnte).
 	_preview_model = PlayerController.FERRET_SCENE.instantiate() as Node3D
 	_preview_model.scale = Vector3.ONE * PlayerController.FERRET_MODEL_SCALE
-	_tint_recursive(_preview_model)
 	sv.add_child(_preview_model)
 	_refresh_preview_accessories()
 
-## Färbt die Vorschau exakt wie das echte Frettchen-Ich (siehe
-## PlayerController._apply_player_tint() - bewusst dieselbe Logik dupliziert
-## statt eine Instanz-Methode auf dem echten Spieler-Node aufzurufen, da die
-## Vorschau ein völlig unabhängiges Preview-Modell ist).
-func _tint_recursive(n: Node) -> void:
-	if n is MeshInstance3D:
-		var mi := n as MeshInstance3D
-		if mi.mesh:
-			for i in mi.mesh.get_surface_count():
-				var src_mat: Material = mi.get_active_material(i)
-				var new_mat: Material = (src_mat.duplicate() as Material) if src_mat else StandardMaterial3D.new()
-				if new_mat is BaseMaterial3D:
-					(new_mat as BaseMaterial3D).albedo_color *= PlayerController.PLAYER_TINT
-				mi.set_surface_override_material(i, new_mat)
-	for c in n.get_children():
-		_tint_recursive(c)
-
 func _refresh_preview_accessories() -> void:
-	if _preview_model == null: return
-	for c in _preview_model.get_children():
-		if str(c.name).begins_with("AccessoryItem_"): c.queue_free()
-	for slot in PlayerAccessories.equipped:
-		var aid: String = str(PlayerAccessories.equipped[slot])
-		if aid == "": continue
-		var ad: Dictionary = FerretAccessories.get_accessory(aid)
-		if ad.is_empty(): continue
-		var scene: PackedScene = load(str(ad.get("glb", "")))
-		if scene == null: continue
-		var inst := scene.instantiate() as Node3D
-		if inst == null: continue
-		inst.name = "AccessoryItem_" + aid
-		inst.position = ad.get("offset", Vector3.ZERO) as Vector3
-		inst.rotation.x = float(ad.get("rot_x", 0.0))
-		inst.rotation.y = float(ad.get("rot_y", 0.0))
-		_preview_model.add_child(inst)
+	if _preview_model != null: FerretLook.ich(_preview_model)
 
 func _build_slot_row(slot: String) -> Control:
 	var options: Array = []  # Array[String], "" = "leer"

@@ -15,7 +15,7 @@ extends Control
 ## (wartet, bis das Fenster neben dem Tutorial sichtbar wird). Bei jedem wartenden Schritt
 ## gibt es "Schritt überspringen", damit man nie festhängt.
 const CFG_PATH: String = "user://tutorial.cfg"
-const HUD_BTNS: String = "../HUD/RightColumn/ExtraPanel/ExtraButtons/"
+const HUD_BTNS: String = "../HUD/Flyout/Box/"   # Knöpfe der Gruppen rechts (HUD.GRUPPEN)
 
 const STEPS_BASIC: Array = [
 	{"title": "Willkommen!",
@@ -25,10 +25,11 @@ const STEPS_BASIC: Array = [
 	{"title": "Dein Bauhof",
 	 "text": "Das ist dein Bauhof - hier arbeiten Frettchen-Baumeister an deinen Baustellen. Ohne freie Bauhof-Arbeiter geht keine Baustelle voran."},
 	{"title": "Bau-Menü",
-	 "text": "Links siehst du das Bau-Menü mit allen verfügbaren Gebäuden, sortiert nach Kategorie.",
+	 "text": "Unten siehst du die Bauleiste. Jede Kategorie öffnet eine Reihe Gebäude, ein zweiter Klick schließt sie wieder. Rechts kannst du nach Namen oder Waren suchen, unter 'Zuletzt' stehen deine letzten Bauten.",
 	 "highlight_path": "../BuildMenu"},
 	{"title": "Dein erstes Gebäude",
-	 "text": "Am Boden siehst du eine grün markierte Kachel. Öffne das Bau-Menü, wähle den Holzfäller (🪓) und platziere ihn auf der markierten Kachel.",
+	 "text": "Am Boden siehst du eine grün markierte Kachel. Klicke unten auf 'Rohstoffe' (hier markiert), wähle den Holzfäller und platziere ihn auf der markierten Kachel.",
+	 "highlight_path": "../BuildMenu/Outer/Header/Kat_ROHSTOFFE",
 	 "wait_for": "building_placed_at_marker", "marker": true},
 	{"title": "Gut gemacht!",
 	 "text": "Super! Der Holzfäller sammelt jetzt automatisch Holz von nahen Bäumen. So arbeiten fast alle Sammel-Gebäude: Sie brauchen die passende Ressource in ihrem Radius."},
@@ -42,13 +43,14 @@ const STEPS_BASIC: Array = [
 	{"title": "Stimmung heben",
 	 "text": "Gebäude wie der Versammlungsplatz heben die Laune aller Frettchen in der Nähe. Glückliche Frettchen arbeiten schneller und bekommen mehr Nachwuchs."},
 	{"title": "Gelände formen",
-	 "text": "Im Bau-Menü unter 'Terrain' kannst du Erde aufschütten oder mit Sprengstoff Hügel abtragen."},
+	 "text": "In der Bauleiste unter 'Gestalten' findest du Wege und Deko. Dort kannst du auch Erde aufschütten oder mit Sprengstoff Hügel abtragen.",
+	 "highlight_path": "../BuildMenu/Outer/Header/Kat_GESTALTEN"},
 	{"title": "Forschung & Tech-Baum",
 	 "text": "Die Forschungsstube produziert Wissenspunkte. Damit schaltest du im Tech-Baum (hier markiert) Verbesserungen für deine Gebäude frei.",
 	 "highlight_path": HUD_BTNS + "TechTreeBtn"},
 	{"title": "Epochen-Fortschritt",
-	 "text": "Oben im Bau-Menü zeigt der Epochen-Button, was du brauchst um in die nächste Epoche zu gehen. Jede neue Epoche schaltet viele neue Gebäude frei.",
-	 "highlight_path": "../BuildMenu"},
+	 "text": "Links in der Bauleiste zeigt der Epochen-Knopf, was du brauchst, um in die nächste Epoche zu gehen. Jede neue Epoche schaltet viele neue Gebäude frei.",
+	 "highlight_path": "../BuildMenu/Outer/Header/EpochBtn"},
 	{"title": "Der Frettchenmodus",
 	 "text": "Drücke [F], um die Perspektive eines einzelnen Frettchens zu sehen! Du kannst dort herumlaufen und mit [E] Ressourcen in Minispielen sammeln. Probier's jetzt!",
 	 "wait_for": "fp_mode_entered"},
@@ -84,7 +86,7 @@ const STEPS_SYSTEMS: Array = [
 	 "text": "Es gibt vier Jahreszeiten mit je 8 Tagen. Im Sommer geben Beeren und Felder am meisten her. Im Winter ruhen die Felder und Beeren sind knapp - lege im Herbst Vorräte an. Die aktuelle Jahreszeit steht unter der Uhr.",
 	 "highlight_path": "../HUD/RightColumn/InfoPanel"},
 	{"title": "Felder & Landwirtschaft",
-	 "text": "Mit einem Bauernhof schaltest du im Bau-Menü das Feld-Werkzeug frei: Felder malst du per Ziehen auf Wiesen. Im Winter ruhen sie, in der Dürre brauchen sie Wasser. Ein Bewässerungskanal (Epoche 3) hilft ihnen. Weizen wird zu Brot und Eintopf."},
+	 "text": "Mit einem Bauernhof schaltest du in der Bauleiste unter 'Essen & Wasser' das Feld-Werkzeug frei: Felder malst du per Ziehen auf Wiesen. Im Winter ruhen sie, in der Dürre brauchen sie Wasser. Ein Bewässerungskanal (Epoche 3) hilft ihnen. Weizen wird zu Brot und Eintopf."},
 	{"title": "Expeditionen",
 	 "text": "Im Expeditionslager (ab Epoche 2) schickst du mehrere Frettchen für einige Tage auf Reisen. Sie bringen Rohstoffe und seltene Fundstücke mit, manchmal schließt sich ihnen sogar ein neues Frettchen an. Auf der Entdeckerkarte kundschaften sie dabei den Nebel aus. Hier verwaltest du alle Expeditionen.",
 	 "highlight_path": HUD_BTNS + "ExpeditionBtn"},
@@ -105,12 +107,12 @@ const STEPS_LOGISTICS: Array = [
 	{"title": "Mehrere Kolonien",
 	 "text": "Jede Kolonie hat eigene Lager, eigenes Wasser und eine eigene Bevölkerung. Mit 'Anzeigen' wechselst du die Kolonie - die Kamera springt zum Rathaus. Forschung gilt für alle gemeinsam. Auch ein Klick auf ein Gebäude wechselt die Kolonie."},
 	{"title": "Neue Kolonie gründen",
-	 "text": "Baue ab Epoche 2 im Bau-Menü unter 'Kolonie' ein weiteres Rathaus - mindestens 20 Kacheln von jedem anderen entfernt. Deine Kolonie braucht mindestens 5 Frettchen, 3 ziehen als Siedler mit. Die Baukosten sind das Gründungspaket: Sie werden zum Startbestand der neuen Kolonie, Bauhof und Lager gibt es gratis.",
+	 "text": "Baue ab Epoche 2 in der Bauleiste unter 'Wohnen' ein weiteres Rathaus - mindestens 20 Kacheln von jedem anderen entfernt. Deine Kolonie braucht mindestens 5 Frettchen, 3 ziehen als Siedler mit. Die Baukosten sind das Gründungspaket: Sie werden zum Startbestand der neuen Kolonie, Bauhof und Lager gibt es gratis.",
 	 "highlight_path": "../BuildMenu"},
 	{"title": "Die Entdeckerkarte",
 	 "text": "Wählst du beim neuen Spiel 'Entdecker (120x120, Nebel)', kennst du anfangs nur dein Heimatland - der Rest liegt im Nebel. Im Nebel darf nichts gebaut werden. Dort liegt auch das Eisen, das du für Maschinen und Züge brauchst."},
 	{"title": "Die Erkundungsstation",
-	 "text": "Ab Epoche 4 ('Eisenbahnzeit') baust du im Bau-Menü unter 'Erkundung' die Erkundungsstation. Solange Frettchen darin arbeiten, löst sich der Nebel im Umkreis nach und nach auf (Radius 14, mit Upgrades 21 und 28). Stelle sie an den Rand deiner Kolonie.",
+	 "text": "Ab Epoche 4 ('Eisenbahnzeit') baust du in der Bauleiste unter 'Reisen & Wissen' die Erkundungsstation. Solange Frettchen darin arbeiten, löst sich der Nebel im Umkreis nach und nach auf (Radius 14, mit Upgrades 21 und 28). Stelle sie an den Rand deiner Kolonie.",
 	 "highlight_path": "../BuildMenu"},
 	{"title": "Nachbarkolonien",
 	 "text": "Im Nebel liegen fremde Kolonien. Deckst du ihr Dorf auf, erscheinen sie - klicke auf 🤝 (hier markiert), um zu sehen, was sie bieten und brauchen. Jedes Dorf hat einen eigenen Bahnhof: Verbinde ihn per Gleis mit deinem Netz und stelle eine Linie dorthin ein.",
@@ -124,7 +126,7 @@ const STEPS_LOGISTICS: Array = [
 	 "text": "Epoche 4 schaltet auch Bahnhof, Depot und das Gleis-Werkzeug frei. Damit tauschen deine Kolonien Waren: Bretter für Eisen, Holz für Kohle ... Für Depot und Lokomotiven brauchst du Stahl aus dem Hochofen und Maschinen aus der Maschinenfabrik (ebenfalls Epoche 4) - plane sie rechtzeitig ein.",
 	 "highlight_path": "../BuildMenu"},
 	{"title": "Gleise legen",
-	 "text": "Wähle 'Gleis legen' im Bau-Menü und ziehe die Strecke mit gedrückter Maustaste. Jede Kachel kostet 1 Brett und 1 Eisen. Gleise gehen nicht über Wasser oder durchs Gebirge und nicht auf Gebäude, Felder oder Vorkommen. Ist ein Hang zu steil, schütte Erde auf oder sprenge ihn ab."},
+	 "text": "Wähle 'Gleis legen' in der Bauleiste unter 'Reisen & Wissen' und ziehe die Strecke mit gedrückter Maustaste. Jede Kachel kostet 1 Brett und 1 Eisen. Gleise gehen nicht über Wasser oder durchs Gebirge und nicht auf Gebäude, Felder oder Vorkommen. Ist ein Hang zu steil, schütte Erde auf oder sprenge ihn ab."},
 	{"title": "Bahnhof & Depot",
 	 "text": "Der Bahnhof ist eine Haltestelle: Er tauscht Waren mit dem Lager der Kolonie, in der er steht. Im Depot stehen deine Züge. Beide gehören ans Gleisnetz - stelle sie an die Strecke, dann verbinden sie sich von selbst."},
 	{"title": "Das Linien-Fenster",
@@ -201,9 +203,9 @@ func _ready() -> void:
 	GameState.fp_mode_changed.connect(_on_fp_mode_changed)
 	_game_ctrl = get_node_or_null("../../..")
 
-## v16.5: Box zwischen Bau-Menü (links, ca. 290 px) und rechtem Rand legen; ist der Dev-Modus an,
+## Box mittig direkt über der Bauleiste; ist der Dev-Modus an,
 ## bleibt rechts Platz für das Dev-Fenster (DevToolsPanel.WIDTH), damit nichts überlappt.
-const BOX_LEFT: float = 290.0
+const BOX_LEFT: float = 24.0
 const BOX_MAX_WIDTH: float = 900.0
 func _layout_box() -> void:
 	if _box == null: return
@@ -216,7 +218,12 @@ func _layout_box() -> void:
 	_box.anchor_top = 1.0; _box.anchor_bottom = 1.0
 	_box.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_box.offset_left = x0; _box.offset_right = x0 + width
-	_box.offset_top = -192.0; _box.offset_bottom = -24.0
+	_box_unten()
+
+## Die Bauleiste wechselt beim Auf- und Zuklappen ihre Höhe, die Box wandert mit.
+func _box_unten() -> void:
+	var unten: float = UITheme.free_bottom(self) - get_viewport_rect().size.y - 12.0
+	_box.offset_top = unten - 168.0; _box.offset_bottom = unten
 
 func _build_ui() -> void:
 	_box = PanelContainer.new(); _box.name = "TutorialBox"
@@ -314,6 +321,8 @@ func _show_step() -> void:
 		_place_marker()
 	var hp: String = str(s.get("highlight_path", ""))
 	_highlight_target = (get_node_or_null(hp) as Control) if hp != "" else null
+	if hp.begins_with(HUD_BTNS): get_node("../HUD").call("show_button", _highlight_target)   # Gruppe aufklappen
+	else: get_node("../HUD").call("close_popups")
 
 func _place_marker() -> void:
 	if _game_ctrl == null: return
@@ -332,13 +341,17 @@ func _clear_marker() -> void:
 	if renderer: renderer.call("hide_tutorial_marker")
 
 func _process(_delta: float) -> void:
+	if visible: _box_unten()
 	if _highlight_target != null:
 		queue_redraw()
 
 func _draw() -> void:
 	if _highlight_target == null or not is_instance_valid(_highlight_target): return
-	if not _highlight_target.is_visible_in_tree(): return
-	var r: Rect2 = _highlight_target.get_global_rect()
+	var ziel: Control = _highlight_target
+	# Gruppe wieder zugeklappt: dann auf den Gruppenknopf zeigen
+	if not ziel.is_visible_in_tree(): ziel = get_node("../HUD").call("group_button", ziel) as Control
+	if ziel == null or not ziel.is_visible_in_tree(): return
+	var r: Rect2 = ziel.get_global_rect()
 	r.position -= global_position
 	var pulse: float = 0.5 + 0.5 * sin(Time.get_ticks_msec() / 1000.0 * 4.0)
 	var col := Color(UITheme.C_ACCENT_HI, 0.55 + 0.35 * pulse)
@@ -396,6 +409,7 @@ func _finish() -> void:
 	_unwatch_panel()
 	_clear_marker()
 	_highlight_target = null
+	get_node("../HUD").call("close_popups")
 	_unpause_game()
 	# Feature (v13.1, Bugfix): Zuerst komplett verbergen und UI-Events
 	# freigeben, DANN unpause

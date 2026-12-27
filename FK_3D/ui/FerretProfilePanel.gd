@@ -53,10 +53,10 @@ func _process(_dt: float) -> void:
 		_built_legendary_state = _ferret.is_legendary
 		_build_static_shell()
 	_update_dynamic()
-	# rechts neben dem Baumenü statt darüber
-	var bm := get_node_or_null("../BuildMenu") as Control
-	var x: float = 8.0 + (bm.get_global_rect().end.x if bm != null and bm.visible else 0.0)
-	offset_left = x; offset_right = x + 260.0
+	# links am Rand, bei wenig Platz nach oben gerückt, damit die Bauleiste frei bleibt
+	offset_left = 8.0; offset_right = 268.0
+	var mitte: float = get_viewport_rect().size.y * 0.5
+	offset_bottom = minf(160.0, UITheme.free_bottom(self) - mitte - 8.0); offset_top = offset_bottom - 320.0
 
 func _on_any_ferret_died(f, _cause: String) -> void:
 	if f == _ferret: hide()

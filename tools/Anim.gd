@@ -83,14 +83,16 @@ func _ready() -> void:
 			if target == null: unresolved += 1
 			var tt: int = a.track_get_type(ti)
 			if a.track_get_key_count(ti) < 2: continue
-			var t0: float = 0.0; var t1: float = a.length * 0.5
-			if tt == Animation.TYPE_POSITION_3D:
-				if (a.position_track_interpolate(ti, t0) as Vector3).distance_to(a.position_track_interpolate(ti, t1)) > 0.0005: moving = true
-			elif tt == Animation.TYPE_ROTATION_3D:
-				if (a.rotation_track_interpolate(ti, t0) as Quaternion).angle_to(a.rotation_track_interpolate(ti, t1)) > 0.0005: moving = true
-			elif tt == Animation.TYPE_SCALE_3D:
-				if (a.scale_track_interpolate(ti, t0) as Vector3).distance_to(a.scale_track_interpolate(ti, t1)) > 0.0005: moving = true
-			else: moving = true
+			var t0: float = 0.0
+			for achtel in range(1, 8):   # an mehreren Stellen: gleichmäßiges Schwingen steht zur Halbzeit wieder am Anfang
+				var t1: float = a.length * achtel / 8.0
+				if tt == Animation.TYPE_POSITION_3D:
+					if (a.position_track_interpolate(ti, t0) as Vector3).distance_to(a.position_track_interpolate(ti, t1)) > 0.0005: moving = true
+				elif tt == Animation.TYPE_ROTATION_3D:
+					if (a.rotation_track_interpolate(ti, t0) as Quaternion).angle_to(a.rotation_track_interpolate(ti, t1)) > 0.0005: moving = true
+				elif tt == Animation.TYPE_SCALE_3D:
+					if (a.scale_track_interpolate(ti, t0) as Vector3).distance_to(a.scale_track_interpolate(ti, t1)) > 0.0005: moving = true
+				else: moving = true
 		if unresolved > 0: bad_tracks[b.id] = unresolved
 		if not moving: static_clips.append(b.id)
 		clip_info[b.id] = "%.2fs, %d Tracks" % [a.length, a.get_track_count()]

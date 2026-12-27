@@ -9,35 +9,42 @@ extends Node3D
 
 const TS: float = WorldRenderer3D.TILE_SIZE
 const HS: float = WorldRenderer3D.HEIGHT_SCALE
-const BALLAST: Color = Color(0.46, 0.43, 0.39)
-const SLEEPER: Color = Color(0.34, 0.23, 0.14)
-const STEEL: Color = Color(0.30, 0.31, 0.34)
-const WAGON_SPACING: float = 0.66      # in Kacheln
+# v16.25: Farben wie in tools/gen_modelle.py (PAL), dazu graue Muster aus tools/gen_bahn.py
+const BALLAST: Color = Color("a5947d")
+const BALLAST_RAND: Color = Color("75634f")
+const SLEEPER: Color = Color("a06a40")
+const STEEL: Color = Color("a3a8ae")
+const STEEL_SEITE: Color = Color("6b5a55")
+const HOLZ_TEX: Texture2D = preload("res://assets/tiles/gleis_holz.png")
+const SCHOTTER_TEX: Texture2D = preload("res://assets/tiles/gleis_schotter.png")
+const NABE: float = 0.44               # halbe Breite des Schotterbetts in Metern
+const SPUR: float = 0.28
+const WAGON_SPACING: float = 0.70      # in Kacheln
 const SUBDIV: int = 4
-# v16.10: echtes Zug-Modell mit Innenleben (assets/loco.glb / wagon.glb aus
-# FrettchenModell/glb_zug): Boden y=0 = Schienenoberkante, Laenge entlang +X,
-# Anker "Kamera_Sitz", Hebel_Gas/Hebel_Bremse als animierbare Node-Gruppen.
+# Zug-Modelle mit Innenleben (loco.glb / wagon.glb aus tools/gen_bahn.py): Boden y=0 = Schienenoberkante, Laenge entlang +X,
+# Anker "Kamera_Sitz", Hebel_Gas/Hebel_Bremse und Achse_1..3 als bewegliche Gruppen, "Ladung" im Wagen.
 const LOCO_SCENE: PackedScene = preload("res://assets/loco.glb")
 const WAGON_SCENE: PackedScene = preload("res://assets/wagon.glb")
-const LOCO_SCALE: float = 1.0           # roh 1.84 x 0.76 x 1.26 - passt 1:1 zum Gleismassstab
-const WAGON_SCALE: float = 1.0          # roh 0.62 lang (inkl. Puffer) - laeuft exakt im 0.66er Abstand
-const LOCO_HITCH: float = 1.27          # Kopf -> 1. Waggon: Lok-Rueckseite (-0.92) + Wagon-Frontpuffer (0.31) + Luecke (0.04)
+const LOCO_SCALE: float = 1.0           # 1.84 lang, passt 1:1 zum Gleis
+const WAGON_SCALE: float = 1.0          # 1.28 lang samt Puffern, 0.70 Kacheln = 1.40 Meter Abstand
+const LOCO_HITCH: float = 0.83          # Kopf -> 1. Waggon in Kacheln: (0.92 Lok + 0.64 Wagen + 0.10 Luecke) / 2
 
-## v16.10: Abstand des Waggons i vom Zugkopf - die Lok ist laenger als die
-## Waggons, darum haengt nur der erste Waggon am kuerzeren KUPPLUNGS-Puffer
-## (LOCO_HITCH), alle weiteren in der bewaehrten WAGen-Kette (WAGON_SPACING).
+## Abstand des Waggons i vom Zugkopf (in Kacheln).
 func _wagon_dist(i: int) -> float:
 	return LOCO_HITCH + WAGON_SPACING * float(i)
 
-var _mat: StandardMaterial3D
+var _mats: Array = []                  # Schotter, Holz, Stahl
 var _tile_nodes: Dictionary = {}       # Schlüssel -> MeshInstance3D
 var _train_nodes: Dictionary = {}      # Zug-ID -> Node3D
 
 func _ready() -> void:
-	_mat = StandardMaterial3D.new()
-	_mat.vertex_color_use_as_albedo = true
-	_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_mat.roughness = 0.9
+	for tex in [SCHOTTER_TEX, HOLZ_TEX, null]:
+		var m := StandardMaterial3D.new()
+		m.vertex_color_use_as_albedo = true; m.vertex_color_is_srgb = true
+		m.albedo_texture = tex as Texture2D
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		m.roughness = 0.45 if tex == null else 0.9
+		_mats.append(m)
 
 func _process(_delta: float) -> void:
 	if RailSys.world.is_empty(): return
@@ -77,61 +84,132 @@ func _world_pos(p: Vector2) -> Vector3:
 	return Vector3(p.x * TS + TS * 0.5, rail_y_at(p), p.y * TS + TS * 0.5)
 
 # ── Gleis-Mesh ───────────────────────────────────────────────────────────────
-func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, col: Color) -> void:
-	for v in [a, b, c, a, c, d]:
-		st.set_color(col); st.add_vertex(v)
+## Schotterbett mit schrägen Rändern, einzelne Schwellen mit runden Kanten, Schienen mit Profil.
+func _tri_quad(st: SurfaceTool, p: Array, uv: Array, cols: Array) -> void:
+	var n: Vector3 = ((p[2] as Vector3) - (p[0] as Vector3)).cross((p[1] as Vector3) - (p[0] as Vector3)) + ((p[3] as Vector3) - (p[0] as Vector3)).cross((p[2] as Vector3) - (p[0] as Vector3))
+	n = n.normalized()
+	var folge: Array = [0, 1, 2, 0, 2, 3]
+	if n.y < -0.35:                            # Flächen zeigen nach oben, sonst liegen sie im Schatten
+		n = -n; folge = [0, 2, 1, 0, 3, 2]
+	for i in folge:
+		st.set_normal(n); st.set_uv(uv[i]); st.set_color(cols[i]); st.add_vertex(p[i])
+
+func _uv(p: Vector3, dichte: float) -> Vector2:
+	return Vector2(p.x, p.z) * dichte
 
 func _build_tile(k: int) -> void:
 	if _tile_nodes.has(k):
 		(_tile_nodes[k] as Node).queue_free(); _tile_nodes.erase(k)
 	if not RailSys.rails.has(k): return
 	var v: Vector2i = RailSys.key_vec(k)
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var center: Vector2 = Vector2(float(v.x), float(v.y))
-	var c3: Vector3 = _world_pos(center)
-	# Nabe in der Kachelmitte
-	var hub_y: float = c3.y + 0.03
-	_quad(st, Vector3(c3.x - 0.45, hub_y, c3.z - 0.45), Vector3(c3.x + 0.45, hub_y, c3.z - 0.45),
-		Vector3(c3.x + 0.45, hub_y, c3.z + 0.45), Vector3(c3.x - 0.45, hub_y, c3.z + 0.45), BALLAST)
-	for d in RailSys.connections(v.x, v.y):
-		_add_arm(st, center, d as Vector2i)
-	st.generate_normals()
+	var bett := SurfaceTool.new(); var holz := SurfaceTool.new(); var stahl := SurfaceTool.new()
+	for st in [bett, holz, stahl]: (st as SurfaceTool).begin(Mesh.PRIMITIVE_TRIANGLES)
+	var center := Vector2(float(v.x), float(v.y))
+	var arme: Array = RailSys.connections(v.x, v.y)
+	if arme.is_empty(): arme = [Vector2i(1, 0), Vector2i(-1, 0)]     # einzelnes Gleis
+	var rng := RandomNumberGenerator.new(); rng.seed = hash(k)
+	if arme.size() == 2 and (arme[0] as Vector2i) + (arme[1] as Vector2i) != Vector2i.ZERO:
+		var weg: Array = _bogen(center, arme[0], arme[1], 12)
+		_band(bett, weg, BETT, 0.0, 1.1)
+		for seite in [-SPUR, SPUR]: _band(stahl, weg, SCHIENE, seite)
+		for i in 6: _schwelle(holz, _bogen_punkt(center, arme[0], arme[1], (i + 0.5) / 6.0), (weg[2 * i + 2][0] as Vector3) - (weg[2 * i][0] as Vector3), rng)
+	else:
+		_nabe(bett, center, arme)
+		for a in arme: _arm(bett, holz, stahl, center, a as Vector2i, arme, rng)
+		if arme.size() == 3:                                         # Weiche: Bögen zum Abzweig
+			for i in 3:
+				for j in range(i + 1, 3):
+					if (arme[i] as Vector2i) + (arme[j] as Vector2i) == Vector2i.ZERO: continue
+					for seite in [-SPUR, SPUR]: _band(stahl, _bogen(center, arme[i], arme[j], 10), SCHIENE, seite)
+	var mesh := ArrayMesh.new()
+	for i in 3:
+		([bett, holz, stahl][i] as SurfaceTool).commit(mesh)
+		mesh.surface_set_material(i, _mats[i])
 	var mi := MeshInstance3D.new()
-	mi.mesh = st.commit()
-	mi.material_override = _mat
+	mi.mesh = mesh
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
 	_tile_nodes[k] = mi
 
-## Eine Halbstrecke von der Kachelmitte bis zur Kante in Richtung d.
-func _add_arm(st: SurfaceTool, center: Vector2, d: Vector2i) -> void:
+## Schotterfläche in der Kachelmitte, zu offenen Seiten hin abgeschrägt.
+func _nabe(st: SurfaceTool, center: Vector2, arme: Array) -> void:
+	var c: Vector3 = _world_pos(center)
+	var ecken: Array = []
+	for e in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]: ecken.append(c + Vector3(e.x * NABE, 0.05, e.y * NABE))
+	_tri_quad(st, ecken, ecken.map(func(p): return _uv(p, 1.1)), [BALLAST, BALLAST, BALLAST, BALLAST])
+	for i in 4:
+		var d: Vector2i = [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)][i]
+		if arme.has(d): continue
+		var a: Vector3 = ecken[i]; var b: Vector3 = ecken[(i + 1) % 4]
+		var raus := Vector3(float(d.x), 0.0, float(d.y)) * 0.13 - Vector3(0, 0.07, 0)
+		var quer: Vector3 = (b - a).normalized() * 0.08
+		var links: Vector2i = [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)][(i + 3) % 4]
+		var rechts: Vector2i = [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)][(i + 1) % 4]
+		var p: Array = [a, b, b + raus + (Vector3.ZERO if arme.has(rechts) else quer), a + raus - (Vector3.ZERO if arme.has(links) else quer)]
+		_tri_quad(st, p, p.map(func(q): return _uv(q, 1.1)), [BALLAST, BALLAST, BALLAST_RAND, BALLAST_RAND])
+
+## Querschnitte: [Abstand von der Mitte, Höhe, Farbe]
+const BETT: Array = [[-0.57, -0.02, BALLAST_RAND], [-NABE, 0.05, BALLAST], [NABE, 0.05, BALLAST], [0.57, -0.02, BALLAST_RAND]]
+const SCHIENE: Array = [[-0.055, 0.070, STEEL_SEITE], [-0.030, 0.086, STEEL_SEITE], [-0.034, 0.110, STEEL_SEITE], [-0.024, 0.120, STEEL], [0.024, 0.120, STEEL], [0.034, 0.110, STEEL_SEITE], [0.030, 0.086, STEEL_SEITE], [0.055, 0.070, STEEL_SEITE]]
+
+## Zieht einen Querschnitt an `weg` ([Punkt, Querrichtung], ...) entlang.
+func _band(st: SurfaceTool, weg: Array, profil: Array, off: float, dichte: float = 0.0) -> void:
+	for i in weg.size() - 1:
+		var a: Vector3 = weg[i][0]; var b: Vector3 = weg[i + 1][0]
+		var qa: Vector3 = weg[i][1]; var qb: Vector3 = weg[i + 1][1]
+		for j in profil.size() - 1:
+			var u: Array = profil[j]; var v: Array = profil[j + 1]
+			var hu := Vector3(0, u[1], 0); var hv := Vector3(0, v[1], 0)
+			var p: Array = [b + qb * (off + float(u[0])) + hu, b + qb * (off + float(v[0])) + hv, a + qa * (off + float(v[0])) + hv, a + qa * (off + float(u[0])) + hu]
+			_tri_quad(st, p, p.map(func(q): return _uv(q, dichte)), [u[2], v[2], v[2], u[2]])
+
+## Runde Kurve von Kante a zu Kante b. Genau diese Linie fahren auch die Züge (siehe _spur_punkt).
+func _bogen_punkt(center: Vector2, a: Vector2i, b: Vector2i, q: float) -> Vector3:
+	return _world_pos(center + (Vector2(a) * (1.0 - q) * (1.0 - q) + Vector2(b) * q * q) * 0.4998)
+
+func _bogen(center: Vector2, a: Vector2i, b: Vector2i, n: int) -> Array:
+	var weg: Array = []
+	for i in n + 1:
+		var q: float = float(i) / n
+		var r: Vector2 = (Vector2(b) * q - Vector2(a) * (1.0 - q)).normalized()
+		weg.append([_bogen_punkt(center, a, b, q), Vector3(-r.y, 0.0, r.x)])
+	return weg
+
+## Eine Halbstrecke von der Kachelmitte bis zur Kante in Richtung d (1 Meter).
+func _arm(bett: SurfaceTool, holz: SurfaceTool, stahl: SurfaceTool, center: Vector2, d: Vector2i, arme: Array, rng: RandomNumberGenerator) -> void:
 	var dir := Vector3(float(d.x), 0.0, float(d.y))
 	var perp := Vector3(-dir.z, 0.0, dir.x)
-	var step: float = 0.5 / float(SUBDIV)          # in Kacheln
-	for i in SUBDIV:
-		var p0: Vector2 = center + Vector2(float(d.x), float(d.y)) * (step * float(i))
-		var p1: Vector2 = center + Vector2(float(d.x), float(d.y)) * (step * float(i + 1))
-		var a: Vector3 = _world_pos(p0); var b: Vector3 = _world_pos(p1)
-		# Schotter
-		_ribbon(st, a, b, perp, 0.0, 0.45, 0.03, BALLAST)
-		# Schwelle (quer) in der Mitte des Teilstücks
-		var m: Vector3 = (a + b) * 0.5
-		var half_len: float = (b - a).length() * 0.5
-		var sl0: Vector3 = m - dir * minf(0.07, half_len * 0.5)
-		var sl1: Vector3 = m + dir * minf(0.07, half_len * 0.5)
-		_ribbon(st, sl0, sl1, perp, 0.0, 0.42, 0.07, SLEEPER)
-		# Schienen
-		for side in [-1.0, 1.0]:
-			_ribbon(st, a, b, perp, 0.28 * side, 0.035, 0.12, STEEL)
+	var punkt := func(s: float) -> Vector3: return _world_pos(center + Vector2(d) * (minf(s, 0.999) / TS)) + (dir * (s - minf(s, 0.999)))
+	var weg: Array = []
+	for i in SUBDIV + 1: weg.append([punkt.call(lerpf(NABE, 1.0, float(i) / SUBDIV)), perp])
+	_band(bett, weg, BETT, 0.0, 1.1)
+	var abzweig: bool = arme.size() == 3 and not arme.has(-d)
+	for s in [0.125, 0.375, 0.625, 0.875]:               # Schwellen
+		if s < NABE and (abzweig or (arme.size() == 4 and d.y != 0)): continue
+		_schwelle(holz, (punkt.call(s) as Vector3), (punkt.call(minf(s + 0.1, 1.0)) as Vector3) - (punkt.call(s - 0.1) as Vector3), rng)
+	if abzweig: return                                   # hier liegen die Bögen der Weiche
+	weg.push_front([punkt.call(-0.34 if arme.size() == 1 else 0.0), perp])
+	for seite in [-SPUR, SPUR]: _band(stahl, weg, SCHIENE, seite)
 
-## Flaches Band entlang a->b, seitlich um `off` verschoben, Halbbreite `hw`, Höhe `lift` über a/b.y.
-func _ribbon(st: SurfaceTool, a: Vector3, b: Vector3, perp: Vector3, off: float, hw: float, lift: float, col: Color) -> void:
-	var a0: Vector3 = a + perp * (off - hw) + Vector3(0, lift, 0)
-	var a1: Vector3 = a + perp * (off + hw) + Vector3(0, lift, 0)
-	var b0: Vector3 = b + perp * (off - hw) + Vector3(0, lift, 0)
-	var b1: Vector3 = b + perp * (off + hw) + Vector3(0, lift, 0)
-	_quad(st, a0, a1, b1, b0, col)
+## Eine Schwelle quer zur Fahrtrichtung `fahrt`: Holzklotz mit abgeschrägten Oberkanten, leicht unregelmäßig.
+func _schwelle(st: SurfaceTool, m: Vector3, fahrt: Vector3, rng: RandomNumberGenerator) -> void:
+	var x: Vector3 = fahrt.normalized().rotated(Vector3.UP, rng.randf_range(-0.05, 0.05))
+	var z: Vector3 = Vector3(-x.z, 0.0, x.x).normalized()
+	var hb: float = 0.062; var hl: float = rng.randf_range(0.395, 0.425)
+	var c: Color = SLEEPER * rng.randf_range(0.82, 1.08); c.a = 1.0
+	var dunkel: Color = c * 0.55; dunkel.a = 1.0
+	var ringe: Array = []
+	for r in [[0.0, 0.035], [0.0, 0.078], [0.016, 0.092]]:
+		var e: Array = []
+		for q in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			e.append(m + x * (q.x * (hb - float(r[0]))) + z * (q.y * (hl - float(r[0]))) + Vector3(0, r[1], 0))
+		ringe.append(e)
+	var u0: float = rng.randf(); var uv := func(p: Vector3) -> Vector2: return Vector2((p - m).dot(z) * 1.2 + u0, (p - m).dot(x) * 1.2 + u0 * 3.0)
+	for r in 2:
+		for i in 4:
+			var p: Array = [ringe[r][i], ringe[r][(i + 1) % 4], ringe[r + 1][(i + 1) % 4], ringe[r + 1][i]]
+			_tri_quad(st, p, p.map(uv), [dunkel, dunkel, c, c] if r == 0 else [c, c, c, c])
+	_tri_quad(st, ringe[2], (ringe[2] as Array).map(uv), [c, c, c, c])
 
 # ── Züge ─────────────────────────────────────────────────────────────────────
 ## v16.9: sammelt die lokalen Mesh-AABBs eines GLB-Baums (gleiche Technik wie
@@ -154,8 +232,8 @@ func _tint_lini_col(n: Node, col: Color) -> void:
 				var m: Material = mi.mesh.surface_get_material(i)
 				if m == null: continue
 				if m.resource_name == "M_Linie":
-					var tinted := StandardMaterial3D.new()
-					tinted.albedo_color = col; tinted.roughness = 0.7
+					var tinted := m.duplicate() as BaseMaterial3D      # Maserung und Schatten bleiben
+					tinted.albedo_color = col
 					mi.set_surface_override_material(i, tinted)
 				elif m.resource_name == "M_Glas" or m.resource_name == "Glass":
 					var glass := StandardMaterial3D.new()
@@ -192,10 +270,13 @@ func _make_train_node(t: TrainEntity) -> Node3D:
 	# v16.10: Hebel-Gruppen cachen - _animate_hebel() kippt sie beim Fahren
 	for hn in ["Hebel_Gas", "Hebel_Bremse"]:
 		loco.set_meta("hebel_" + ("gas" if hn == "Hebel_Gas" else "bremse"), loco.find_child(hn, true, false))
+	loco.set_meta("achsen", loco.find_children("Achse_*", "Node3D", true, false))
 	root.add_child(loco)
 	for i in t.wagons:
 		var w := _prep_vehicle(WAGON_SCENE, WAGON_SCALE, line_col)
 		w.name = "Wagon%d" % i
+		w.set_meta("achsen", w.find_children("Achse_*", "Node3D", true, false))
+		w.set_meta("ladung", w.find_child("Ladung", true, false))
 		root.add_child(w)
 	root.set_meta("line_id", t.line_id)
 	root.set_meta("wagons", t.wagons)
@@ -209,28 +290,62 @@ func get_loco_node(t: TrainEntity) -> Node3D:
 ## v16.4: Weltpositionen von Lok und Waggons (zum Einsteigen: nah an IRGENDEINEM Teil des Zuges).
 func train_part_positions(t: TrainEntity) -> Array:
 	var out: Array = [_world_pos(t.head)]
+	var spur: Dictionary = _spur(t)
 	for i in t.wagons:
-		var tp: Array = _trail_point(t, _wagon_dist(i))
+		var tp: Array = _spur_punkt(t, spur, _wagon_dist(i))
 		out.append(_world_pos(tp[0] as Vector2))
 	return out
 
-## Punkt in `dist` Kacheln Entfernung entlang der Spur (Kopf zuerst), samt Blickrichtung.
-func _trail_point(t: TrainEntity, dist: float) -> Array:
+## Die Fahrlinie des Zuges als Punkte mit Abstand vom Zugkopf (vor ihm negativ):
+## ein Stück der geplanten Strecke, der Kopf, dann die Spur (TrainEntity.trail).
+## "fest" = Abstände, an denen nicht gerundet wird (Enden und Wendepunkte).
+func _spur(t: TrainEntity) -> Dictionary:
 	var pts: Array = [t.head]
+	for i in range(t.path_i, mini(t.path_i + 2, t.path.size())): pts.push_front(Vector2(RailSys.key_vec(int(t.path[i]))))
+	var kopf: int = pts.size() - 1
 	pts.append_array(t.trail)
-	var left: float = dist
-	for i in range(pts.size() - 1):
-		var a: Vector2 = pts[i]; var b: Vector2 = pts[i + 1]
-		var seg: float = a.distance_to(b)
-		if seg <= 0.0001: continue
-		if left <= seg:
-			return [a.lerp(b, left / seg), (a - b) / seg]
-		left -= seg
-	return [pts[pts.size() - 1], t.heading]
+	var p: Array = [pts[0]]; var d: Array = [0.0]; var fest: Array = [0.0]
+	var nullpunkt: float = 0.0; var alt := Vector2.ZERO
+	for i in range(1, pts.size()):
+		var v: Vector2 = (pts[i] as Vector2) - (p[-1] as Vector2)
+		if v.length() > 0.0001:
+			if alt.dot(v.normalized()) < -0.9: fest.append(d[-1])
+			alt = v.normalized()
+			p.append(pts[i]); d.append(float(d[-1]) + v.length())
+		if i == kopf: nullpunkt = d[-1]
+	fest.append(d[-1])
+	return {"p": p, "d": d.map(func(x): return x - nullpunkt), "fest": fest.map(func(x): return x - nullpunkt)}
+
+func _roh(spur: Dictionary, dist: float) -> Vector2:
+	var p: Array = spur["p"]; var d: Array = spur["d"]
+	for i in range(1, p.size()):
+		if dist <= float(d[i]): return (p[i - 1] as Vector2).lerp(p[i], clampf((dist - float(d[i - 1])) / (float(d[i]) - float(d[i - 1])), 0.0, 1.0))
+	return p[-1]
+
+## Punkt in `dist` Kacheln Entfernung vom Kopf, samt Blickrichtung. Das Mittel über eine
+## halbe Kachel vor und hinter dem Punkt macht aus jeder Ecke genau den Bogen aus _bogen().
+func _spur_punkt(t: TrainEntity, spur: Dictionary, dist: float) -> Array:
+	var ende: float = (spur["d"] as Array)[-1]
+	if dist > ende: return [(spur["p"] as Array)[-1], t.heading]
+	var w: float = 0.5
+	for f in spur["fest"]: w = minf(w, absf(dist - float(f)))
+	if w < 0.02:
+		var r0: Vector2 = _roh(spur, dist - 0.02) - _roh(spur, dist + 0.02)
+		return [_roh(spur, dist), r0.normalized() if dist > 0.02 and r0.length() > 0.02 else t.heading]
+	var m := Vector2.ZERO
+	for i in 10: m += _roh(spur, dist + w * (float(i) - 4.5) / 5.0)
+	var r: Vector2 = _roh(spur, dist - w) - _roh(spur, dist + w)
+	return [m / 10.0, r.normalized() if r.length() > 0.02 else t.heading]
 
 func _place_part(node: Node3D, p: Vector2, dir: Vector2) -> void:
-	var w: Vector3 = _world_pos(p)
-	node.position = Vector3(w.x, w.y + 0.12, w.z)
+	var w: Vector3 = _world_pos(p) + Vector3(0.0, 0.12, 0.0)
+	# Räder drehen sich um den gefahrenen Weg (der Drehpunkt liegt auf Radhöhe = Radius)
+	var weg: float = node.position.distance_to(w)
+	if weg < 1.0 and node.has_meta("platziert"):
+		for a in node.get_meta("achsen", []):
+			(a as Node3D).rotation.z = fposmod((a as Node3D).rotation.z - weg / maxf(0.05, (a as Node3D).position.y), TAU)
+	node.set_meta("platziert", true)
+	node.position = w
 	node.rotation.y = atan2(-dir.y, dir.x)
 
 ## v16.10: kippt Gas-/Bremshebel im Fuehrerstand je nach Fahrmodus. Die Hebel-
@@ -272,10 +387,17 @@ func _update_trains() -> void:
 			node.queue_free(); node = null; _train_nodes.erase(t.id)   # Farbe/Länge hat sich geändert
 		if node == null:
 			node = _make_train_node(t); add_child(node); _train_nodes[t.id] = node
-		_place_part(node.get_node("Loco") as Node3D, t.head, t.heading)
+		var spur: Dictionary = _spur(t)
+		var kopf: Array = _spur_punkt(t, spur, 0.0)
+		_place_part(node.get_node("Loco") as Node3D, kopf[0], kopf[1])
 		for i in t.wagons:
-			var tp: Array = _trail_point(t, _wagon_dist(i))
-			_place_part(node.get_node("Wagon%d" % i) as Node3D, tp[0] as Vector2, tp[1] as Vector2)
+			# Wagen liegt zwischen seinen beiden Achsen, so knickt er in Kurven nicht ruckartig um
+			var vorn: Array = _spur_punkt(t, spur, _wagon_dist(i) - 0.17); var hinten: Array = _spur_punkt(t, spur, _wagon_dist(i) + 0.17)
+			var pv: Vector2 = vorn[0]; var ph: Vector2 = hinten[0]
+			var wn := node.get_node("Wagon%d" % i) as Node3D
+			_place_part(wn, (pv + ph) * 0.5, (pv - ph).normalized() if pv.distance_to(ph) > 0.05 else vorn[1] as Vector2)
+			var ld := wn.get_meta("ladung", null) as Node3D
+			if ld != null: ld.visible = t.cargo_total() > float(i) * RailSys.TRAIN_CAPACITY_PER_WAGON
 		_animate_hebel(node, t)
 		# im Depot geparkte Züge (ohne Linie) stehen sichtbar, laufen aber nicht
 	for id in _train_nodes.keys():

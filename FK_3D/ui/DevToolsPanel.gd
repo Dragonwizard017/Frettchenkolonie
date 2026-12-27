@@ -46,7 +46,7 @@ func _relayout() -> void:
 	anchor_left = 1.0; anchor_right = 1.0; anchor_top = 0.0; anchor_bottom = 0.0
 	grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	offset_left = -(WIDTH + MARGIN); offset_right = -MARGIN
-	var avail: float = get_viewport_rect().size.y - top - 12.0
+	var avail: float = UITheme.free_bottom(self) - top - 12.0
 	offset_top = top
 	if _collapsed:
 		offset_bottom = top + 36.0

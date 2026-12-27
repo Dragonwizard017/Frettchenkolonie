@@ -20,6 +20,7 @@ ausführen (nach neuen `class_name`-Skripten Pflicht!), dann:
 |---|---|---|
 | `Regeln.tscn` | Spielregeln ab v16.20 (Jahreszeiten, Tageslänge, Laune, Kapitel, Epochen, Bewässerung, Expeditionen, Spieltrieb). Teil von `pruefen.sh`. Neue Regel = neue Prüfung hier | `godot --headless --path . res://_t/Regeln.tscn` |
 | `Jahr.tscn` | Bot spielt eine echte Kolonie ohne Hilfen und gibt alle 2 Tage Bevölkerung, Vorräte und Laune aus (Balance) | `godot --headless --fixed-fps 60 --path . res://_t/Jahr.tscn -- 41` (41 Tage, ca. 7 Min.) |
+| `Vorschaubilder.tscn` | rendert die Gebäudebilder der Bauleiste (`FK_3D/assets/build_icons/`), nötig bei neuem oder geändertem Modell | Fenstermodus: `godot --path . res://_t/Vorschaubilder.tscn -- /zielordner [ID ...]` |
 | `Bilder.tscn` | Screenshots aller Fenster in einem Lauf | unter xvfb: `... res://_t/Bilder.tscn -- /pfad/ordner [ansicht,ansicht]` |
 | `TestRunner.tscn` | Komplette Partie simulieren (Testwelt, Felder, Dürre, Speichern/Laden, Verkaufen, FP-Modus). Fehler = `SCRIPT ERROR` im Log | `godot --headless --path . res://_t/TestRunner.tscn` (dauert Minuten -> Hintergrund) |
 | `Exp5.tscn` | FP-Modus: Spieler neben Frettchen setzen, Streicheln-Pfad ausführen | `godot --headless --path . res://_t/Exp5.tscn` |
@@ -45,6 +46,9 @@ ausführen (nach neuen `class_name`-Skripten Pflicht!), dann:
 | `ClipSheet.tscn` | Kontaktblatt ALLER Frettchen-Clips im Profil (2 Zeitpunkte) - vor dem Zuordnen ansehen | unter xvfb: `... res://_t/ClipSheet.tscn -- /pfad/praefix` |
 | `AnimStats.tscn` / `AnimEvents.tscn` | Clip-Statistik einer Simulation bzw. Tod/Geburt/Streicheln (Reaktions-Clips) | `godot --headless --path . res://_t/<Name>.tscn` |
 | `SleepCam.tscn` | Nahaufnahme eines Frettchens im echten Spiel (`sleep`/`work`/`carry`); **vorher `GraphicsSettings.set_realistic(false)`** (steht im Skript), sonst hängt Software-Vulkan | unter xvfb: `... res://_t/SleepCam.tscn -- bild.png sleep` |
+| `Arbeitsbild.tscn` | Dorf mit arbeitenden Frettchen, je Gebäude zwei. Bilder oder mit `film` 16 Einzelbilder. **Fenstermodus** | `godot --path . --resolution 1280x720 res://_t/Arbeitsbild.tscn -- /pfad/ordner/ alles,a,b [film]` |
+| `Bewegungen.tscn` | Bildfolge: je Bewegung eine Zeile mit 6 Phasen. **Fenstermodus** | `godot --path . --resolution 1500x1100 res://_t/Bewegungen.tscn -- bild.png Chop,Mine,Hammer` |
+| `Ruckler.tscn` | misst Sprünge, harte Drehungen und flackernde Bewegungen der Frettchen (gut 1 Minute) | `godot --headless --path . res://_t/Ruckler.tscn` |
 | `TipDump.tscn` | Tooltip-Text ALLER Gebäude als Klartext (prüft auf Fehler/fehlende Icons; "inf" in "einfache" ist ein bekannter Fehlalarm) | `godot --headless --path . res://_t/TipDump.tscn` |
 | `UiScaleCheck.tscn` | UI-Größe setzen/speichern prüfen | `godot --headless --path . res://_t/UiScaleCheck.tscn` |
 | `LoadFlow.tscn` / `MainFlow.tscn` | Ladeabläufe (neue Welt, Laden, Fehlerfall, Testwelt) über Overlay bzw. die echten Menü-Handler | `godot --headless --path . res://_t/<Name>.tscn` |
@@ -52,14 +56,32 @@ ausführen (nach neuen `class_name`-Skripten Pflicht!), dann:
 | `SndCheck.tscn` / `TipLife.tscn` | UI-Sounds (Klick, Fenster, Schalter, Slider, Fehlerton) bzw. Tooltip-Lebensdauer über Menü-Neuaufbauten | headless, wie oben |
 | `LoadTiming.tscn` / `FoundTiming.tscn` | Dauer jedes Ladeschritts (Gewichte!) bzw. Kosten einzelner Init-Aufrufe - so wurde der 350-ms-Menü-Fund gefunden | headless |
 | `gen_sfx.py` | erzeugt die UI-Sounds (assets/sfx) | `python3 gen_sfx.py` |
-| `Shot.tscn` | Screenshot einer Ansicht: `menu`, `world`, `load`, `game`, `colony`, `pause`, `info`, `equip`, `loading:<Schritt 1-5>`, `tip:<ID>:<Menü-Index>`, `season:<0-3>:<0|1 realistisch>[:fp[:<tageszeit 0-1>[:<yaw°>]]]`, `panel:<NodeName>` | `xvfb-run -a -s "-screen 0 1600x900x24" godot --path . --rendering-driver vulkan --resolution 1600x900 res://_t/Shot.tscn -- <modus> /pfad/bild.png` |
+| `gen_accessoires.py` | baut die zehn Accessoires (Krone, Schal, Umhang ...) direkt am Frettchen; vorher `gen_modelle.py -- ferret`, wenn sich dessen Form ändert | `blender --background --python tools/gen_accessoires.py -- [crown scarf ...]` |
+| `gen_bahn.py` | baut Lok, Wagen, Baustelle und die Muster der Gleise; Bilder dazu mit `VehShot.tscn` und `Ride.tscn` | `blender --background --python tools/gen_bahn.py -- [loco wagon baustelle gleis]` |
+| `gen_bewegungen.py` | Bewegungen (`clips`, auch ohne Blender) und Werkzeuge (`werkzeug`) der Frettchen | `blender --background --python tools/gen_bewegungen.py -- [clips werkzeug]` |
+| `Shot.tscn` | Screenshot einer Ansicht: `menu`, `world`, `load`, `game`, `colony`, `pause`, `info`, `equip`, `loading:<Schritt 1-5>`, `tip:<ID>`, `season:<0-3>:<0|1 realistisch>[:fp[:<tageszeit 0-1>[:<yaw°>]]]`, `panel:<NodeName>` | `xvfb-run -a -s "-screen 0 1600x900x24" godot --path . --rendering-driver vulkan --resolution 1600x900 res://_t/Shot.tscn -- <modus> /pfad/bild.png` |
 | `Pano2.tscn` + `stitch.py` | Menü-Panorama MIT Realismus-Modus/Saison-Optik rendern (aktuell genutzt, 6 Seiten, ~15-20 Min. unter Software-Vulkan -> Hintergrund) | `... res://_t/Pano2.tscn -- alpha 7 <prefix> 1536 1 0.69` |
 | `Pano.tscn` + `stitch.py` (alt) | Menü-Panorama neu rendern (6 Cubemap-Seiten) und zum Equirect-Streifen zusammensetzen | siehe unten |
 
 Screenshots brauchen Xvfb + Software-Vulkan:
 `apt-get update && apt-get install -y xvfb mesa-vulkan-drivers libgl1-mesa-dri libegl1 libxcursor1 libxinerama1 libxi6 libxrandr2 libasound2t64`
 
-## Panorama neu erzeugen
+## Menübild und Intro-Videos neu erzeugen (seit v16.25)
+Fenstermodus, `film_schnitt.py` läuft in Blender (`blender --background --factory-startup --python tools/film_schnitt.py -- ...`).
+```
+# 1. Menübild: 6 überlappende Seiten rendern, weich zusammennähen
+godot --path . res://_t/Film.tscn -- pano /ordner/f 1664
+film_schnitt.py -- pano /ordner/f FK_3D/assets/panorama/colony_panorama.jpg
+# 2. Projekt neu importieren (das Menü-Intro endet auf dem Menübild), dann Einzelbilder drehen
+godot --path . --fixed-fps 24 --resolution 1920x1080 res://_t/Film.tscn -- menu  /ordner/menu  0 687
+godot --path . --fixed-fps 24 --resolution 1920x1080 res://_t/Film.tscn -- story /ordner/story 0 335     # Wildnis
+godot --path . --fixed-fps 24 --resolution 1920x1080 res://_t/Film.tscn -- story /ordner/story 336 671   # Dorf
+# 3. Video schreiben, Musik aus dem bisherigen Video (Quelle und Ziel müssen verschiedene Dateien sein)
+film_schnitt.py -- video /ordner/menu intro_menu_alt.ogv intro_menu.ogv
+```
+Zum schnellen Prüfen: `--resolution 640x360` und als letzte Zahl eine Schrittweite, z. B. `menu /ordner 0 687 36`.
+
+## Panorama (alter Weg bis v16.24, `Pano2` + `stitch.py`)
 ```
 godot --path . --rendering-driver vulkan res://_t/Pano.tscn -- <seed> <höhe> <prefix> 0 0 1536   # unter xvfb-run
 python3 stitch.py <prefix> proj/assets/panorama/colony_panorama.jpg 6144 45

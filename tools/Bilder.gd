@@ -28,6 +28,39 @@ func _ready() -> void:
 	gc.call("start_new_game", "SMALL", "qa-seed", "QA"); gc.call("bootstrap_test_colony")
 	for i in 30: gc.call("_process", 0.1)
 	if on.call("kolonie"): await snap("kolonie", 8)
+	if on.call("leiste"):
+		var bm: Node = ui.get_node("BuildMenu")
+		for k in bm.KATEGORIEN:
+			bm.open_category(k["id"]); await snap("leiste_" + str(k["id"]))
+		bm._suchfeld.text = "wasser"; bm.refresh(); await snap("leiste_suche")
+		bm.open_category("ROHSTOFFE"); await snap("leiste_vor_tipp", 2)
+		bm._tip_btn = bm._container.get_child(0); bm._tip_bid = "LUMBERJACK"; bm.debug_mouse = bm._tip_btn.get_global_rect().get_center()
+		bm._tip_show(); await snap("leiste_tipp"); bm._tip_hide(); bm.debug_mouse = Vector2(-1, -1)
+		for b in BuildingSys.buildings:
+			if b.id == "SMELTER": gc.call("_select_tile", b.tile_x, b.tile_y)
+		await snap("leiste_info", 6); GameState.building_deselected.emit(); gc.renderer.selected_building = null
+		bm.open_category("ESSEN"); GameState.set_placement("BUILDING", "WELL"); get_window().content_scale_factor = 1.15; await snap("leiste_gross", 6)
+		get_window().content_scale_factor = 1.0; GameState.cancel_placement(); await get_tree().process_frame
+		TouchControlsSettings.enabled = true; ui.get_node("TouchOverlay").show(); await snap("leiste_touch", 6)
+		TouchControlsSettings.enabled = false; ui.get_node("TouchOverlay").hide(); bm.open_category("")
+	if on.call("menues"):
+		var hud: Node = ui.get_node("HUD"); var bi: Node = ui.get_node("BuildingInfo")
+		await snap("m_zu"); GameState.dev_all_buildings = true
+		for g in hud.GRUPPEN:
+			hud.open_group(g["id"]); await snap("m_gruppe_" + str(g["id"]))
+		hud.open_goods(true); await snap("m_waren"); hud.close_popups()
+		for b in BuildingSys.buildings:
+			if b.id == "SMELTER": gc.call("_select_tile", b.tile_x, b.tile_y)
+		await snap("m_info", 6); bi._more_btn.button_pressed = true; await snap("m_info_mehr", 6)
+		get_window().content_scale_factor = 1.15; hud.open_group("KOLONIE"); await snap("m_gross", 6); hud.open_goods(true); await snap("m_gross_waren", 6)
+		get_window().content_scale_factor = 1.0; hud.close_popups(); bi._more_btn.button_pressed = false
+		GameState.building_deselected.emit(); gc.renderer.selected_building = null
+		TouchControlsSettings.enabled = true; ui.get_node("TouchOverlay").show(); ui.get_node("TouchOverlay")._gruppe = "KOLONIE"; await snap("m_touch", 6)
+		TouchControlsSettings.enabled = false; ui.get_node("TouchOverlay").hide()
+		GameState.toggle_pause(); var pm: Node = ui.get_node("PauseMenu"); pm._show_page("NavSettings")
+		for t in ["Ton", "Grafik", "Steuerung", "Spiel"]:
+			pm._show_tab(t); await snap("m_set_" + t)
+		GameState.toggle_pause(); GameState.dev_all_buildings = false
 	if on.call("info"):
 		for b in BuildingSys.buildings:
 			if b.id == "SMELTER": gc.call("_select_tile", b.tile_x, b.tile_y)

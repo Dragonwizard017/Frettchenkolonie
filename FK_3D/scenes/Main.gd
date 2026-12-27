@@ -127,6 +127,8 @@ func _build_main_menu() -> void:
 		TouchControlsSettings.toggle()
 		_update_touch_label.call()
 	)
+	TouchControlsSettings.changed.connect(func(_on: bool):   # auch in den Einstellungen umschaltbar
+		if is_instance_valid(touch_btn): _update_touch_label.call())
 	row.add_child(touch_btn)
 
 	var gfx_btn := UITheme.btn("", "SceneButton", Vector2(0, 40))
@@ -455,23 +457,19 @@ func _build_game_screen() -> void:
 	# Beleuchtung
 	var dir_light := DirectionalLight3D.new(); dir_light.name = "Sun"
 	dir_light.rotation_degrees = Vector3(-55.0, 45.0, 0.0)
-	dir_light.light_energy = 1.15
 	dir_light.shadow_enabled = true
 	_game_screen.add_child(dir_light)
 
 	var fill_light := DirectionalLight3D.new(); fill_light.name = "Fill"
 	fill_light.rotation_degrees = Vector3(-30.0, -135.0, 0.0)
-	fill_light.light_energy = 0.35
 	fill_light.shadow_enabled = false
 	_game_screen.add_child(fill_light)
 
 	var world_env := WorldEnvironment.new(); world_env.name = "WorldEnv"
 	var env := Environment.new()
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color  = Color(0.30, 0.34, 0.44)
-	env.ambient_light_energy = 0.55
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.52, 0.65, 0.78)
+	WarmLight.anwenden(dir_light, fill_light, env, 0.3, 0.0)
 	world_env.environment = env
 	_game_screen.add_child(world_env)
 
@@ -612,53 +610,24 @@ func _build_hud(root: Control) -> void:
 		srow.add_child(b)
 
 	var ep := UITheme.panel("FloatPanel"); ep.name = "ExtraPanel"; col.add_child(ep)
-	ep.size_flags_horizontal = Control.SIZE_SHRINK_END      # schmal rechtsbündig statt volle Spaltenbreite
-	var erow := GridContainer.new(); erow.name = "ExtraButtons"; erow.columns = 3   # 2 Zeilen x 3 statt 6 untereinander
-	erow.add_theme_constant_override("h_separation", 4); erow.add_theme_constant_override("v_separation", 4); ep.add_child(erow)
-	for pair4 in [["ExpeditionBtn", "🗺️", "Expeditionen"], ["GraveyardBtn", "🪦", "Gedenkstätte"],
-			["TechTreeBtn", "🔬", "Forschung"], ["AchievementBtn", "🏆", "Erfolge"],
-			["DistrictBtn", "🏘️", "Bezirke"], ["ColonyBtn", "🏛️", "Kolonien"], ["LineBtn", "🚂", "Linien & Züge"], ["WorldMapBtn", "🧭", "Weltkarte"], ["NeighborBtn", "🤝", "Nachbarn"],
-			["FPModeBtn", "🦫", "Frettchen-Modus (Ich-Perspektive)"]]:
-		var b4 := UITheme.btn(pair4[1], "IconButton", Vector2(34, 34))
-		b4.name = pair4[0]; b4.tooltip_text = pair4[2]
-		if b4.name == "FPModeBtn":
-			b4.text = ""; b4.icon = load("res://assets/icons/ferret_line.svg"); b4.expand_icon = true
-		erow.add_child(b4)
+	var erow := VBoxContainer.new(); erow.name = "ExtraButtons"
+	erow.add_theme_constant_override("separation", 4); ep.add_child(erow)
+	hud.call("build_menus", erow, row, rd)
 
+## Bauleiste unten (v16.25); den Inhalt baut BuildMenu.gd selbst.
 func _build_build_menu(root: Control) -> void:
 	var bm := UITheme.panel("FloatPanel"); bm.name = "BuildMenu"
-	bm.set_anchors_preset(Control.PRESET_LEFT_WIDE)
-	bm.anchor_bottom = 1.0; bm.offset_left = 8; bm.offset_right = 216
-	# Bug-Fix (UI-Überlappung: Ressourcenanzeige lag unter dem Bau-Menü):
-	# Die TopBar (HUD) ist 38px hoch und geht über die volle Breite, das
-	# Bau-Menü begann aber bei y=0 (volle Höhe) und wurde NACH dem HUD
-	# hinzugefügt -> es lag über der TopBar in der oberen linken Ecke und
-	# verdeckte Zeit/Jahreszeit/Ressourcen-Anzeige. Jetzt beginnt es erst
-	# unterhalb der TopBar.
-	bm.offset_top = 44; bm.offset_bottom = -8
+	bm.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	bm.grow_horizontal = Control.GROW_DIRECTION_BOTH; bm.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	bm.offset_left = 0; bm.offset_right = 0; bm.offset_top = -8; bm.offset_bottom = -8
 	bm.set_script(load("res://ui/BuildMenu.gd") as GDScript)
 	root.add_child(bm)
-
-	var outer := VBoxContainer.new(); outer.name="Outer"; outer.size_flags_vertical=Control.SIZE_EXPAND_FILL; bm.add_child(outer)
-	var hdr := HBoxContainer.new(); hdr.name="Header"; outer.add_child(hdr)
-	# Bug-Fix (fehlender Epochen-Button): vorher nur ein Label ohne Funktion.
-	# Jetzt ein klickbarer Button, der die nächste Epoche samt Kosten zeigt
-	# und per Klick freischaltet, sobald genug Ressourcen vorhanden sind.
-	var el := Button.new(); el.name="EpochBtn"; el.text="Epoche 1"
-	el.add_theme_font_size_override("font_size", 13)
-	el.size_flags_horizontal=Control.SIZE_EXPAND_FILL; hdr.add_child(el)
-	var tb := Button.new(); tb.name="ToggleBtn"; tb.text="<<"; tb.theme_type_variation = "GhostButton"; tb.custom_minimum_size = Vector2(44, 0); tb.focus_mode = Control.FOCUS_NONE; hdr.add_child(tb)
-	var sc := ScrollContainer.new(); sc.name="ScrollContainer"
-	sc.size_flags_vertical=Control.SIZE_EXPAND_FILL; outer.add_child(sc)
-	var vb := VBoxContainer.new(); vb.name="VBoxContainer"
-	vb.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	vb.add_theme_constant_override("separation",3); sc.add_child(vb)
 
 func _build_building_info(root: Control) -> void:
 	var bi := UITheme.panel("FloatPanel"); bi.name="BuildingInfo"
 	bi.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	bi.anchor_top=1.0; bi.anchor_bottom=1.0
-	bi.offset_left=256; bi.offset_top=-9; bi.offset_right=576; bi.offset_bottom=-8
+	bi.offset_left=8; bi.offset_top=-9; bi.offset_right=328; bi.offset_bottom=-8
 	bi.grow_vertical = Control.GROW_DIRECTION_BEGIN   # wächst nach oben, nie aus dem Bild
 	bi.visible=false
 	bi.set_script(load("res://ui/BuildingInfo.gd") as GDScript)
@@ -670,12 +639,6 @@ func _build_building_info(root: Control) -> void:
 	tl.size_flags_horizontal=Control.SIZE_EXPAND_FILL; tl.theme_type_variation="Heading"; tl.add_theme_font_size_override("font_size",20); tl.clip_text=true; trow.add_child(tl)
 	var cl := UITheme.btn("X", "IconButton", Vector2(36, 36)); cl.name="CloseBtn"; trow.add_child(cl)
 	var sl:=Label.new(); sl.name="StatusLabel"; sl.text=""; sl.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; vb.add_child(sl)
-	# Feature (v11.11, Distrikt-System): zeigt, zu welchem Bezirk dieses
-	# Gebäude gehört (nur sichtbar wenn district_id gesetzt ist, siehe
-	# BuildingInfo._refresh()) - Farbe entspricht der Bezirksfarbe aus
-	# DistrictSystem.gd.
-	var distl:=Label.new(); distl.name="DistrictLabel"; distl.text=""; distl.visible=false
-	distl.add_theme_font_size_override("font_size",11); vb.add_child(distl)
 	# Bug-Fix/Feature (Arbeiter-Zuweisung manuell steuern): vorher nur ein
 	# reines Anzeige-Label ("Arbeiter: 2/3") ohne Funktion. Jetzt mit "-"/"+"
 	# Buttons, um direkt zu steuern, wie viele Frettchen hier arbeiten.
@@ -683,15 +646,22 @@ func _build_building_info(root: Control) -> void:
 	var wl:=Label.new(); wl.name="WorkersLabel"; wl.text=""; wl.size_flags_horizontal=Control.SIZE_EXPAND_FILL; wrow.add_child(wl)
 	var wm:=Button.new(); wm.name="WorkerMinusBtn"; wm.text="-"; wm.custom_minimum_size=Vector2(30,0); wrow.add_child(wm)
 	var wp:=Button.new(); wp.name="WorkerPlusBtn";  wp.text="+"; wp.custom_minimum_size=Vector2(30,0); wrow.add_child(wp)
-	var dl:=Label.new(); dl.name="DescLabel"; dl.text=""
-	dl.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; dl.add_theme_font_size_override("font_size",12)
-	vb.add_child(dl)
 	var pb:=ProgressBar.new(); pb.name="ProgressBar"; pb.custom_minimum_size=Vector2(0,14); vb.add_child(pb)
+	var brow:=HBoxContainer.new(); brow.name="Buttons"; vb.add_child(brow)
+	var ub:=UITheme.btn("Upgrade"); ub.name="UpgradeBtn"; ub.size_flags_horizontal=Control.SIZE_EXPAND_FILL; ub.clip_text=true; brow.add_child(ub)
+	var mb:=UITheme.btn("Mehr …", "GhostButton"); mb.name="MoreBtn"; mb.toggle_mode=true
+	mb.tooltip_text="Beschreibung, Bezirk, Priorität, Filter, Umbauen und Verkaufen"; brow.add_child(mb)
+	# v16.25: alles, was man selten braucht, steckt hinter "Mehr" (BuildingInfo._mehr merkt sich den Zustand)
+	var more:=VBoxContainer.new(); more.name="More"; more.visible=false; vb.add_child(more)
+	more.add_child(HSeparator.new())
+	var dl:=UITheme.lbl("", "Muted"); dl.name="DescLabel"; dl.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; more.add_child(dl)
+	# Feature (v11.11, Distrikt-System): Bezirk in seiner Farbe (siehe BuildingInfo._refresh)
+	var distl:=UITheme.lbl("", "Chip"); distl.name="DistrictLabel"; distl.visible=false; more.add_child(distl)
 	# Feature (v11.1, Logistik-Feinschliff): Lagerhäuser können auf eine
 	# einzelne Ressource spezialisiert werden - nur diese wird dann von
 	# Lagerarbeitern/Haulern dort eingelagert (siehe BuildingEntity.
 	# storage_filter, accepts_resource()). "Alles" (Index 0) = unspezialisiert.
-	var fr:=HBoxContainer.new(); fr.name="FilterRow"; fr.add_theme_constant_override("separation",6); vb.add_child(fr)
+	var fr:=HBoxContainer.new(); fr.name="FilterRow"; fr.add_theme_constant_override("separation",6); more.add_child(fr)
 	var fl:=Label.new(); fl.name="FilterLabel"; fl.text="Filter:"; fr.add_child(fl)
 	var fo:=OptionButton.new(); fo.name="FilterOption"; fo.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	fo.add_item("Alles", 0)
@@ -699,19 +669,17 @@ func _build_building_info(root: Control) -> void:
 		var rname: String = str(BuildingData.STORAGE_FILTER_OPTIONS[i])
 		fo.add_item(str(BuildingData.RESOURCE_ICONS.get(rname,"?"))+" "+BuildingData.res_name(rname), i+1)
 	fr.add_child(fo)
-	var pr:=HBoxContainer.new(); pr.name="PriorityRow"; vb.add_child(pr)
+	var pr:=HBoxContainer.new(); pr.name="PriorityRow"; more.add_child(pr)
 	var pl:=Label.new(); pl.name="PriorityLabel"; pl.text="Priorität: 3"; pr.add_child(pl)
 	var ps:=HSlider.new(); ps.name="PrioritySlider"; ps.min_value=1; ps.max_value=5; ps.step=1; ps.value=3
 	ps.size_flags_horizontal=Control.SIZE_EXPAND_FILL; pr.add_child(ps)
-	var brow:=HBoxContainer.new(); brow.name="Buttons"; vb.add_child(brow)
-	for p2 in [["UpgradeBtn","Upgrade"],["SellBtn","Verkaufen"]]:
-		var b:=Button.new(); b.name=p2[0]; b.text=p2[1]; b.size_flags_horizontal=Control.SIZE_EXPAND_FILL; brow.add_child(b)
 	# Feature (Tech Tree): eigene Zeile für den Umbau-Button, da dessen Text
 	# (Zielname + Kosten) meist zu lang für die Upgrade/Verkaufen-Reihe ist.
-	var rbrow:=HBoxContainer.new(); rbrow.name="RebuildRow"; vb.add_child(rbrow)
+	var rbrow:=HBoxContainer.new(); rbrow.name="RebuildRow"; more.add_child(rbrow)
 	var rb:=Button.new(); rb.name="RebuildBtn"; rb.text="Umbauen"
 	rb.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	rb.add_theme_font_size_override("font_size", 11); rbrow.add_child(rb)
+	var sb:=UITheme.btn("Verkaufen"); sb.name="SellBtn"; more.add_child(sb)
 
 ## Bug-Fix (v10.14): ExpeditionPanel.gd baut seine UI komplett selbst dynamisch
 ## in _refresh() (siehe dort) - hier muss nur der PanelContainer mit Skript
@@ -943,62 +911,61 @@ func _build_pause_menu(root: Control) -> void:
 	# Fenstern niemals aus dem Bild laufen kann. ScrollContainer + _fit_height
 	# (PauseMenu.gd) bleiben als Sicherheitsnetz. Kopfzeile + Koerper werden
 	# ueber PauseMenu.gd _page_register(nav, bodies, titel) registriert (v16.13).
-	var sound_body:=VBoxContainer.new(); sound_body.name="Audio"; sound_body.add_theme_constant_override("separation",4)
-	sound_body.visible = false
-	sound_body.add_child(UITheme.lbl("TON", "Subheading"))
-	for p in [["MasterLabel","Master"],["MasterSlider",80.0],
-					  ["MusicLabel","Musik"],["MusicSlider",60.0],
-					  ["SfxLabel","Effekte"],["SfxSlider",70.0]]:
-		if p[1] is String:
-			sound_body.add_child(UITheme.lbl((p[1] as String).to_upper(), "Subheading"))
-		else:
-			var sl:=HSlider.new(); sl.name=p[0] as String; sl.min_value=0; sl.max_value=100; sl.value=p[1] as float; sound_body.add_child(sl)
-	var game_body:=VBoxContainer.new(); game_body.name="Game"; game_body.add_theme_constant_override("separation",6)
-	game_body.visible = false
-	game_body.add_child(UITheme.lbl("SPIEL & GRAFIK", "Subheading"))
-	var sr:=HBoxContainer.new(); sr.name="Speed"; game_body.add_child(sr)
-	sr.add_child(UITheme.lbl("Geschwindigkeit", "Muted"))
-	for p2 in [["Btn1","1x"],["Btn2","2x"],["Btn3","3x"]]:
-		var b:=Button.new(); b.name=p2[0]; b.text=p2[1]; sr.add_child(b)
+	# v16.25: Einstellungen in vier Reitern (Umschalten: PauseMenu._show_tab)
+	var set_body:=VBoxContainer.new(); set_body.name="Settings"; set_body.add_theme_constant_override("separation",12)
+	set_body.visible = false; vb.add_child(set_body)
+	var tab_row:=HBoxContainer.new(); tab_row.name="Tabs"; tab_row.add_theme_constant_override("separation",4); set_body.add_child(tab_row)
+	var tabs: Dictionary = {}
+	var tab_grp:=ButtonGroup.new()
+	for tn in ["Ton", "Grafik", "Steuerung", "Spiel"]:
+		var tb:=UITheme.btn(tn, "SegButton", Vector2(0, 36)); tb.name="Tab_"+tn
+		tb.add_theme_font_size_override("font_size", 14); tb.toggle_mode=true; tb.button_group=tab_grp
+		tb.size_flags_horizontal=Control.SIZE_EXPAND_FILL; tab_row.add_child(tb)
+		var page:=VBoxContainer.new(); page.name=tn; page.add_theme_constant_override("separation",8); set_body.add_child(page)
+		tabs[tn] = page
+	for p in [["MasterSlider","Gesamt",80.0], ["MusicSlider","Musik",60.0], ["SfxSlider","Effekte",70.0]]:
+		tabs["Ton"].add_child(UITheme.lbl(p[1], "Muted"))
+		var sl:=HSlider.new(); sl.name=p[0]; sl.min_value=0; sl.max_value=100; sl.value=p[2]; tabs["Ton"].add_child(sl)
 	# v15.4: schaltbarer Realismus-Modus (Himmel, Licht, Schatten, Tonemapping, Glow, SSAO ...)
-	var gfx := CheckButton.new(); gfx.name = "RealismToggle"; gfx.text = "Realistische Grafik"
-	gfx.tooltip_text = "Realistischer Himmel, wandernde Sonne, weiche Schatten, Bloom und Ambient Occlusion.\nKostet Leistung - bei schwächeren Geräten ausgeschaltet lassen."
-	gfx.button_pressed = GraphicsSettings.realistic; gfx.focus_mode = Control.FOCUS_NONE
-	gfx.toggled.connect(func(on: bool): GraphicsSettings.set_realistic(on))
-	GraphicsSettings.changed.connect(func():
-		if is_instance_valid(gfx): gfx.set_pressed_no_signal(GraphicsSettings.realistic))
-	game_body.add_child(gfx)
+	var gfx := _pm_schalter(tabs["Grafik"], "RealismToggle", "Realistische Grafik", GraphicsSettings.realistic,
+		"Realistischer Himmel, wandernde Sonne, weiche Schatten, Bloom und Ambient Occlusion.\nKostet Leistung - bei schwächeren Geräten ausgeschaltet lassen.",
+		func(on: bool): GraphicsSettings.set_realistic(on))
+	# Feature (v16.12, Fenstermodus): synchron mit den Hotkeys F11 / Alt+Enter
+	var fs := _pm_schalter(tabs["Grafik"], "FullscreenToggle", "Vollbild (F11)", GraphicsSettings.window_fullscreen,
+		"Fenster füllt den ganzen Bildschirm. Zurück mit F11, Alt+Enter oder diesem Schalter.",
+		func(on: bool): GraphicsSettings.set_fullscreen(on))
 	# v15.7: UI-Größe (skaliert alle Oberflächen-Elemente, nicht die 3D-Welt)
-	var ui_row := HBoxContainer.new(); ui_row.name = "UiScaleRow"; game_body.add_child(ui_row)
-	ui_row.add_child(UITheme.lbl("UI-Größe", "Muted"))
+	var ui_row := HBoxContainer.new(); ui_row.name = "UiScaleRow"; tabs["Grafik"].add_child(ui_row)
+	var ui_lbl := UITheme.lbl("Größe der Menüs"); ui_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL; ui_row.add_child(ui_lbl)
 	var ui_opt := OptionButton.new(); ui_opt.name = "UiScaleOption"; ui_opt.focus_mode = Control.FOCUS_NONE
-	ui_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for sc in GraphicsSettings.UI_SCALES: ui_opt.add_item("%d %%" % int(round(float(sc) * 100.0)))
 	ui_opt.selected = GraphicsSettings.UI_SCALES.find(GraphicsSettings.ui_scale) if GraphicsSettings.UI_SCALES.has(GraphicsSettings.ui_scale) else 1
 	ui_opt.item_selected.connect(func(i: int): GraphicsSettings.set_ui_scale(float(GraphicsSettings.UI_SCALES[i])))
 	ui_row.add_child(ui_opt)
-	# Feature (v16.12, Fenstermodus): Vollbild-Schalter im Pause-Menü, synchron
-	# mit den Hotkeys F11 / Alt+Enter (GraphicsSettings._unhandled_key_input).
-	var fs := CheckButton.new(); fs.name = "FullscreenToggle"; fs.text = "Vollbild (F11 / Alt+Enter)"
-	fs.tooltip_text = "Fenster füllt den ganzen Bildschirm. Zurück mit erneutem F11,\nAlt+Enter oder dem Schalter hier. Die gemerkte Fenstergröße/Position\nbleibt für den normalen Fenstermodus erhalten."
-	fs.focus_mode = Control.FOCUS_NONE
-	fs.button_pressed = GraphicsSettings.window_fullscreen
-	fs.toggled.connect(func(on: bool): GraphicsSettings.set_fullscreen(on))
 	GraphicsSettings.changed.connect(func():
+		if is_instance_valid(gfx): gfx.set_pressed_no_signal(GraphicsSettings.realistic)
 		if is_instance_valid(fs): fs.set_pressed_no_signal(GraphicsSettings.window_fullscreen)
-		# UI-Groesse im Dropdown nachziehen (z. B. wenn set_ui_scale programmatisch laeuft)
 		if is_instance_valid(ui_opt) and GraphicsSettings.UI_SCALES.has(GraphicsSettings.ui_scale):
 			ui_opt.selected = GraphicsSettings.UI_SCALES.find(GraphicsSettings.ui_scale))
-	game_body.add_child(fs)
-	var ico := CheckButton.new(); ico.name = "IconToggle"; ico.text = "Symbole über Gebäuden immer zeigen"
-	ico.tooltip_text = "Aus: Symbole erscheinen nur beim ausgewählten Gebäude und wenn etwas nicht stimmt."
-	ico.button_pressed = GraphicsSettings.show_icons; ico.focus_mode = Control.FOCUS_NONE
-	ico.toggled.connect(func(on: bool): GraphicsSettings.set_show_icons(on))
-	game_body.add_child(ico)
-	# Sektion 1 "Ton" in die Spalte haengen: Kopf, dann STANDARDMAESSIG offener
-	# Koerper; danach Sektion 2 "Spiel & Grafik" (geschlossen).
-	vb.add_child(sound_body)
-	vb.add_child(game_body)
+	var tch := _pm_schalter(tabs["Steuerung"], "TouchToggle", "Touch-Knöpfe anzeigen", TouchControlsSettings.enabled,
+		"Große Knöpfe auf dem Bildschirm, für Handy und Tablet.", func(on: bool): TouchControlsSettings.set_enabled(on))
+	TouchControlsSettings.changed.connect(func(on: bool):
+		if is_instance_valid(tch): tch.set_pressed_no_signal(on))
+	var tasten := GridContainer.new(); tasten.name = "Tasten"; tasten.columns = 2
+	tasten.add_theme_constant_override("h_separation", 16); tasten.add_theme_constant_override("v_separation", 3); tabs["Steuerung"].add_child(tasten)
+	for z in [["Kamera bewegen", "WASD / Pfeiltasten"], ["Kamera ziehen", "Rechte Maustaste"], ["Zoomen", "Mausrad"],
+			["Eigenes Frettchen schicken", "Mittlere Maustaste"], ["Pause", "Leertaste"], ["Tempo", "1 / 2 / 3"], ["Frettchen-Modus", "F"],
+			["  Benutzen / Springen", "E / Leertaste"], ["Abbrechen, Menü", "Esc"]]:
+		var was := UITheme.lbl(z[0], "Muted"); was.size_flags_horizontal = Control.SIZE_EXPAND_FILL; tasten.add_child(was)
+		tasten.add_child(UITheme.lbl(z[1], "Chip"))
+	var sr:=HBoxContainer.new(); sr.name="Speed"; tabs["Spiel"].add_child(sr)
+	var sr_l:=UITheme.lbl("Geschwindigkeit"); sr_l.size_flags_horizontal=Control.SIZE_EXPAND_FILL; sr.add_child(sr_l)
+	for p2 in [["Btn1","1×"],["Btn2","2×"],["Btn3","3×"]]:
+		var b:=UITheme.btn(p2[1], "", Vector2(44, 34)); b.name=p2[0]; sr.add_child(b)
+	_pm_schalter(tabs["Spiel"], "IconToggle", "Symbole immer zeigen", GraphicsSettings.show_icons,
+		"Symbole über allen Gebäuden. Aus: nur beim ausgewählten Gebäude und wenn etwas nicht stimmt.",
+		func(on: bool): GraphicsSettings.set_show_icons(on))
+	cc.call("_tab_setup", tab_row, tabs)
 	var save_body:=VBoxContainer.new(); save_body.name="Save"; save_body.add_theme_constant_override("separation",6)
 	save_body.visible = false
 	var svb:=Button.new(); svb.name="SaveBtn"; svb.text="Speichern"; svb.custom_minimum_size=Vector2(0,44); save_body.add_child(svb)
@@ -1056,11 +1023,18 @@ func _build_pause_menu(root: Control) -> void:
 	dev_body.add_child(dev_status)
 	vb.add_child(dev_body)
 	# v16.13: Seiten anmelden (Navigationsknopf -> Inhalt + Titel) und Hauptseite festlegen
-	cc.call("_page_register", nav_set,  [sound_body, game_body], "Einstellungen")
+	cc.call("_page_register", nav_set,  [set_body], "Einstellungen")
 	cc.call("_page_register", nav_save, [save_body], "Speichern unter / Exportieren")
 	cc.call("_page_register", nav_tut,  [tut_body], "Hilfe & Tutorial")
 	cc.call("_page_register", nav_dev,  [dev_body], "Entwickler")
 	cc.call("_pm_setup", [tl, rb, qsb, nav_set, nav_save, nav_tut, nav_dev, quit_btn], back_btn, page_title)
+
+## Beschrifteter Schalter für die Einstellungen.
+func _pm_schalter(page: Control, node_name: String, text: String, an: bool, tipp: String, cb: Callable) -> CheckButton:
+	var c := CheckButton.new(); c.name = node_name; c.text = text; c.tooltip_text = tipp
+	c.button_pressed = an; c.focus_mode = Control.FOCUS_NONE
+	c.toggled.connect(cb); page.add_child(c)
+	return c
 
 ## v16.13: grosser Navigationsknopf der Pausenmenue-Hauptseite (oeffnet eine Unterseite).
 func _pm_nav_button(title: String, node_name: String) -> Button:

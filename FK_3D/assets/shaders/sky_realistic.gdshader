@@ -3,8 +3,8 @@ shader_type sky;
 // mit Korona, Auf-/Untergangsglühen, Wolken mit Selbstschattierung und Silberrand,
 // Sterne. Die Sonnenrichtung kommt vom DirectionalLight "Sun" (LIGHT0_DIRECTION).
 
-uniform vec3 top_day : source_color = vec3(0.13, 0.36, 0.84);
-uniform vec3 hor_day : source_color = vec3(0.60, 0.77, 0.96);
+uniform vec3 top_day : source_color = vec3(0.20, 0.44, 0.80);
+uniform vec3 hor_day : source_color = vec3(0.88, 0.84, 0.76);
 uniform vec3 top_night : source_color = vec3(0.012, 0.02, 0.06);
 uniform vec3 hor_night : source_color = vec3(0.04, 0.06, 0.13);
 uniform vec3 glow_col : source_color = vec3(1.0, 0.50, 0.22);

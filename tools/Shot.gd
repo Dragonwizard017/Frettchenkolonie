@@ -9,6 +9,7 @@ func _ready() -> void:
 	add_child(main)
 	for i in 30: await get_tree().process_frame
 	var gc = main.get("_game_ctrl")
+	if main.get("_intro") != null: main.get("_intro").skip()
 	if mode == "game" or mode == "colony":
 		gc.call("start_new_game", "SMALL", "qa-seed", "QA")
 		if mode == "colony": gc.call("bootstrap_test_colony")
@@ -52,7 +53,7 @@ func _ready() -> void:
 			gc.call("_process", 0.05)
 			await get_tree().process_frame
 	elif mode.begins_with("tip:"):
-		# tip:<ID>:<Index des Menü-Eintrags für die Position>
+		# tip:<ID>  - Tooltip über der Karte in der Bauleiste
 		var tp: PackedStringArray = mode.split(":")
 		GraphicsSettings.set_realistic(false)
 		gc.call("start_new_game", "SMALL", "qa-seed", "QA")
@@ -62,9 +63,9 @@ func _ready() -> void:
 			gc.call("_process", 0.1)
 			await get_tree().process_frame
 		var bm = gc.get_node("GameUI/UIRoot/BuildMenu")
-		bm.call("refresh")
+		for k in bm.KATEGORIEN: if tp[1] in k["items"]: bm.call("open_category", k["id"])
 		for i in 3: await get_tree().process_frame
-		bm.set("_tip_btn", bm._container.get_child(int(tp[2])))
+		for c in bm._container.get_children(): if c.get_meta("bid", "") == tp[1]: bm.set("_tip_btn", c)
 		bm.set("_tip_bid", tp[1])
 		bm.call("_tip_show")
 		for i in 6: await get_tree().process_frame

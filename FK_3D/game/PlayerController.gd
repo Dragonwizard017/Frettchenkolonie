@@ -46,15 +46,6 @@ const FOOT_OFFSET: float = 0.35
 const FERRET_SCENE: PackedScene = preload("res://assets/ferret.glb")
 const FERRET_MODEL_SCALE: float = 2.2
 
-# Feature (v12.0, Phase 3): deutlich vom natürlichen Fellton (warmes
-# Beige/Tan, siehe ferret.glb) unterscheidbarer Tint fürs Frettchen-Ich -
-# kühles Blau, kommt in der natürlichen Fellpalette nicht vor und ist auch
-# aus der Distanz in der Iso-Ansicht gut erkennbar. Multiplikativ auf
-# albedo_color angewendet (siehe _apply_player_tint()) - das erhält die
-# Textur-Details (Schattierung/Muster), färbt aber sichtbar um, statt das
-# Modell komplett einfarbig zu machen.
-const PLAYER_TINT: Color = Color(0.5, 0.72, 1.05)
-
 var camera: Camera3D = null
 var ferret_visual: Node3D = null
 var _anim_player: AnimationPlayer = null
@@ -119,7 +110,6 @@ func _ready() -> void:
 	ferret_visual = FERRET_SCENE.instantiate() as Node3D
 	ferret_visual.scale = Vector3.ONE * FERRET_MODEL_SCALE
 	_disable_shadows_visual(ferret_visual)
-	_apply_player_tint(ferret_visual)
 	add_child(ferret_visual)
 	_anim_player = ferret_visual.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	FerretAnimUtil.ensure_loops(_anim_player)   # v15.4
@@ -403,61 +393,13 @@ func _process_external_walk(delta: float) -> void:
 	rotation.y = atan2(dir.x, dir.z)
 	_set_clip("Run")
 
-## Feature (v12.2, Phase 4): hängt für jeden belegten Slot in
-## PlayerAccessories.equipped das passende Accessoire-Modell direkt an
-## ferret_visual (das bereits mit FERRET_MODEL_SCALE=2.2 skaliert ist) - exakt
-## dasselbe Prinzip wie WorldRenderer3D._attach_ferret_accessories() bei
-## Legendären Frettchen (KEINE Gegen-Skalierung, Position/Rotation direkt aus
-## FerretAccessories.ACCESSORIES übernommen - siehe die dortige
-## Positionierungs-Historie/-Messung). Wird bei jeder Ausrüstungs-Änderung
-## automatisch über PlayerAccessories.equipment_changed neu aufgerufen.
+## Zieht das Frettchen-Ich neu an (eigenes Fell + ausgerüstete Accessoires). Läuft bei jeder Änderung
+## über PlayerAccessories.equipment_changed.
 func refresh_accessories() -> void:
-	if ferret_visual == null: return
-	for c in ferret_visual.get_children():
-		if str(c.name).begins_with("AccessoryItem_"):
-			c.queue_free()
-	for slot in PlayerAccessories.equipped:
-		var aid: String = str(PlayerAccessories.equipped[slot])
-		if aid == "": continue
-		var ad: Dictionary = FerretAccessories.get_accessory(aid)
-		if ad.is_empty(): continue
-		var scene: PackedScene = load(str(ad.get("glb", "")))
-		if scene == null: continue
-		var acc_inst := scene.instantiate() as Node3D
-		if acc_inst == null: continue
-		acc_inst.name = "AccessoryItem_" + aid
-		_disable_shadows_visual(acc_inst)
-		acc_inst.position = ad.get("offset", Vector3.ZERO) as Vector3
-		acc_inst.rotation.x = float(ad.get("rot_x", 0.0))
-		acc_inst.rotation.y = float(ad.get("rot_y", 0.0))
-		ferret_visual.add_child(acc_inst)
+	if ferret_visual != null: FerretLook.ich(ferret_visual)
 
 func _disable_shadows_visual(n: Node) -> void:
 	if n is GeometryInstance3D:
 		(n as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for c in n.get_children():
 		_disable_shadows_visual(c)
-
-## Feature (v12.0, Phase 3): färbt alle MeshInstance3D-Oberflächen unter
-## "n" per Multiplikation mit PLAYER_TINT ein. WICHTIG: nutzt
-## set_surface_override_material() mit einer DUPLIZIERTEN Material-Resource
-## statt die material-Resource direkt zu verändern - Godot cached
-## importierte glTF-Materialien u.U. resourcenübergreifend, ein direktes
-## Verändern könnte sonst versehentlich auch die NPC-Frettchen (die
-## dasselbe ferret.glb benutzen) mitfärben. Wird nur einmal in _ready()
-## aufgerufen, BEVOR später (Phase 4) Accessoires als Kind-Nodes angehängt
-## werden - färbt dadurch bewusst nur das Basis-Fell-Modell, nicht
-## Accessoires.
-func _apply_player_tint(n: Node) -> void:
-	if n is MeshInstance3D:
-		var mi := n as MeshInstance3D
-		if mi.mesh:
-			for i in mi.mesh.get_surface_count():
-				var src_mat: Material = mi.get_active_material(i)
-				var new_mat: Material = (src_mat.duplicate() as Material) if src_mat else StandardMaterial3D.new()
-				if new_mat is BaseMaterial3D:
-					var bm := new_mat as BaseMaterial3D
-					bm.albedo_color = bm.albedo_color * PLAYER_TINT
-				mi.set_surface_override_material(i, new_mat)
-	for c in n.get_children():
-		_apply_player_tint(c)

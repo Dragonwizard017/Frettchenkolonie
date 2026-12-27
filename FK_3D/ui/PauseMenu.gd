@@ -29,6 +29,27 @@ func _pm_setup(main_nodes: Array, back_btn: Button, page_title: Label) -> void:
 	back_btn.pressed.connect(func(): _show_page(""))
 	_show_page("")
 
+## v16.25: Reiter der Einstellungen. Alle Seiten sind gleich hoch, damit das Fenster beim Wechseln nicht springt.
+var _tabs: Dictionary = {}         # Name -> Inhalt
+var _tab_row: Control = null
+
+func _tab_setup(row: Control, tabs: Dictionary) -> void:
+	_tabs = tabs; _tab_row = row
+	for t in tabs: (row.get_node("Tab_" + str(t)) as Button).pressed.connect(func(): _show_tab(str(t)))
+	_show_tab(str(tabs.keys()[0]))
+
+func _show_tab(tab: String) -> void:
+	var h: float = 0.0
+	for t in _tabs:
+		var page := _tabs[t] as Control
+		page.custom_minimum_size.y = 0.0
+		h = maxf(h, page.get_combined_minimum_size().y)
+	for t in _tabs:
+		(_tabs[t] as Control).visible = t == tab
+		(_tabs[t] as Control).custom_minimum_size.y = h
+		(_tab_row.get_node("Tab_" + str(t)) as Button).set_pressed_no_signal(t == tab)
+	_fit_height.call_deferred()
+
 ## key "" = Hauptseite, sonst die Unterseite mit diesem Schluessel.
 func _show_page(key: String) -> void:
 	for n in _main_nodes:
@@ -44,6 +65,7 @@ func _show_page(key: String) -> void:
 		_page_title.visible = (key != "")
 		if key != "":
 			_page_title.text = str((_pages[key] as Dictionary)["title"]).to_upper()
+	if key == "NavSettings" and not _tabs.is_empty(): _show_tab(str(_tabs.keys()[0]))
 	if _scroll != null:
 		_scroll.scroll_vertical = 0
 	_fit_height.call_deferred()
@@ -64,16 +86,16 @@ func _ready() -> void:
 	# dann einfach die Verbindung - das Menü sah normal aus, aber
 	# wortwörtlich KEIN Button und KEIN Regler hatte je eine Funktion.
 	# Jetzt auf die tatsächlichen Pfade "Row/Panel/Scroll/VBox/..." korrigiert.
-	_vol_master = get_node_or_null("Row/Panel/Scroll/VBox/Audio/MasterSlider")
-	_vol_music  = get_node_or_null("Row/Panel/Scroll/VBox/Audio/MusicSlider")
-	_vol_sfx    = get_node_or_null("Row/Panel/Scroll/VBox/Audio/SfxSlider")
+	_vol_master = get_node_or_null("Row/Panel/Scroll/VBox/Settings/Ton/MasterSlider")
+	_vol_music  = get_node_or_null("Row/Panel/Scroll/VBox/Settings/Ton/MusicSlider")
+	_vol_sfx    = get_node_or_null("Row/Panel/Scroll/VBox/Settings/Ton/SfxSlider")
 	_connect_btn("Row/Panel/Scroll/VBox/ResumeBtn", func(): _on_resume())
 	_connect_btn("Row/Panel/Scroll/VBox/Save/SaveBtn",   func(): _on_save())
 	# Feature (v11.4, Speicherslot-System): "Speichern unter" legt einen neuen,
 	# zusätzlichen benannten Speicherstand an, ohne den aktuellen Slot zu überschreiben.
-	_connect_btn("Row/Panel/Scroll/VBox/Game/Speed/Btn1", func(): GameState.set_game_speed(1.0))
-	_connect_btn("Row/Panel/Scroll/VBox/Game/Speed/Btn2", func(): GameState.set_game_speed(2.0))
-	_connect_btn("Row/Panel/Scroll/VBox/Game/Speed/Btn3", func(): GameState.set_game_speed(3.0))
+	_connect_btn("Row/Panel/Scroll/VBox/Settings/Spiel/Speed/Btn1", func(): GameState.set_game_speed(1.0))
+	_connect_btn("Row/Panel/Scroll/VBox/Settings/Spiel/Speed/Btn2", func(): GameState.set_game_speed(2.0))
+	_connect_btn("Row/Panel/Scroll/VBox/Settings/Spiel/Speed/Btn3", func(): GameState.set_game_speed(3.0))
 	# Feature (v11.10, Dev Mode):
 	_connect_btn("Row/Panel/Scroll/VBox/Dev/DevModeRow/DevModeBtn", func(): _on_dev_mode_activate())
 	# Feature (v16.5): Tutorial-Rundgänge

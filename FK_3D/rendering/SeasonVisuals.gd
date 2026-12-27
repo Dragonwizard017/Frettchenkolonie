@@ -21,7 +21,7 @@ const K_TREE: Array = [Color(1.0, 1.06, 0.94), Color(0.92, 1.0, 0.88),
 const K_BUSH: Array = [Color(1.0, 1.08, 1.0), Color(0.94, 1.0, 0.88),
 	Color(1.9, 0.88, 0.48), Color(0.88, 0.93, 0.97)]
 const K_SUN: Array = [Color(1.0, 0.97, 0.90), Color(1.0, 0.95, 0.84),
-	Color(1.0, 0.80, 0.60), Color(0.80, 0.90, 1.0)]
+	Color(1.0, 0.90, 0.80), Color(0.92, 0.98, 1.12)]
 const K_SUN_E: Array = [1.0, 1.12, 0.95, 0.82]
 const K_SKY: Array = [Color(1, 1, 1), Color(1, 1, 1), Color(1.06, 0.95, 0.86), Color(0.88, 0.95, 1.06)]
 const K_CLOUD: Array = [0.45, 0.33, 0.62, 0.74]
@@ -182,7 +182,7 @@ func apply_lighting(sun: DirectionalLight3D, fill: DirectionalLight3D, env: Envi
 		sun.light_color = Color(sun.light_color.r * tc.r, sun.light_color.g * tc.g, sun.light_color.b * tc.b)
 		sun.light_energy *= lerpf(1.0, sun_energy_mult, day_w)
 	if fill != null:
-		fill.light_color = Color.WHITE.lerp(sky_tint, day_w * 0.5)
+		fill.light_color = WarmLight.GEGENLICHT.lerp(sky_tint, day_w * 0.35)
 	if env != null and env.background_mode == Environment.BG_COLOR:
 		var bg: Color = env.background_color
 		env.background_color = Color(bg.r * sky_tint.r, bg.g * sky_tint.g, bg.b * sky_tint.b)

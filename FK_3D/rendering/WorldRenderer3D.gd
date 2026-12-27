@@ -19,6 +19,8 @@ const PINE_TREE_SCENE: PackedScene = preload("res://assets/pine_tree.glb")
 const TREE_BASE_SCALE: float = 0.6  # Modell ist ~4.7 Welteinheiten hoch (roh)
 # Beerenbusch-Modell: auf jedem Tile mit einem Beeren-Resource-Node.
 const BUSH_SCENE: PackedScene = preload("res://assets/bush.glb")
+const ROCK_SCENE: PackedScene = preload("res://assets/rocks.glb")
+const ORE_SCENE: PackedScene = preload("res://assets/ore_rocks.glb")
 const BUSH_BASE_SCALE: float = 0.46  # Modell ist ~1.27 Welteinheiten hoch (roh)
 var _bushes_node: Node3D = null
 # Bug-Fix (v14.3, gemeldet: "was ist Stein, wo ist Eisen"): STONE- und
@@ -75,11 +77,10 @@ const BUILDING_MODEL_SCALE_FACTOR: float = 1.15
 ## 90°-Schritten (PI/2) anpassen (gleiches Muster wie FERRET_ROT_OFFSET).
 const BUILDING_ROT_OFFSET: float = 0.0
 
-# Eigenes 3D-Modell je Gebäudetyp (Block-Low-Poly-Stil, Blender-Projekt
-# FrettchenModell). WELL/STORAGE (v12.8) und WATER_TOWER/STATUE (v15.2) wurden
-# zuerst gebaut und haben ihren Ursprung in der MITTE des Modells (daher eigener
-# bottom_off); alle übrigen Modelle wurden so exportiert, dass ihre Basis auf
-# y=0 steht (bottom_off = 0). _tint_building_wall() färbt weiterhin nur eine
+# Eigenes 3D-Modell je Gebäudetyp, seit v16.25 aus tools/gen_modelle.py und
+# tools/gen_gebaeude.py. 1 Modelleinheit = 1 Meter: raw_h ist "h" aus
+# BUILDING_VISUALS x 1.15, dadurch ist der Maßstab auf Stufe 1 genau 1 und alle
+# Türen, Fässer und Kisten sind gleich groß. Basis auf y=0 (bottom_off = 0). _tint_building_wall() färbt weiterhin nur eine
 # "Wand"-Fläche ein, falls ein Modell eine besitzt (nur building.glb).
 # v16.3: fast alle Modelle enthalten zusätzlich einen "<ID>_Work"-Clip
 # (Sägeblatt, Wasserrad, Rauch ...), der loopt, solange das Gebäude arbeitet
@@ -89,89 +90,72 @@ const BUILDING_ROT_OFFSET: float = 0.0
 ## vorhanden. Gebäudetypen, die hier NICHT gelistet sind, nutzen weiterhin
 ## das generische BUILDING_SCENE (building.glb).
 const BUILDING_MODEL_OVERRIDES: Dictionary = {
-	"AQUEDUCT":	{"scene": preload("res://assets/aqueduct.glb"), "raw_h": 1.550, "bottom_off": 0.000},
-	"BATHHOUSE":	{"scene": preload("res://assets/bathhouse.glb"), "raw_h": 2.325, "bottom_off": 0.000},
-	"BERRY_GATHERER":	{"scene": preload("res://assets/berry_gatherer.glb"), "raw_h": 1.917, "bottom_off": 0.000},
-	"BLAST_FURNACE":	{"scene": preload("res://assets/blast_furnace.glb"), "raw_h": 2.950, "bottom_off": 0.000},
-	"COAL_MINE":	{"scene": preload("res://assets/coal_mine.glb"), "raw_h": 1.500, "bottom_off": 0.000},
-	"CONSTRUCTION_OFFICE":	{"scene": preload("res://assets/construction_office.glb"), "raw_h": 3.350, "bottom_off": 0.000},
-	"CONSTRUCTION_YARD_1":	{"scene": preload("res://assets/construction_yard_1.glb"), "raw_h": 2.400, "bottom_off": 0.000},
-	"CONSTRUCTION_YARD_1_ADV":	{"scene": preload("res://assets/construction_yard_1_adv.glb"), "raw_h": 2.560, "bottom_off": 0.000},
-	"CONSTRUCTION_YARD_2":	{"scene": preload("res://assets/construction_yard_2.glb"), "raw_h": 2.451, "bottom_off": 0.000},
-	"COOKHOUSE":	{"scene": preload("res://assets/cookhouse.glb"), "raw_h": 1.698, "bottom_off": 0.000},
-	"DAM":	{"scene": preload("res://assets/dam.glb"), "raw_h": 1.650, "bottom_off": 0.000},
-	"DAM_ADV":	{"scene": preload("res://assets/dam_adv.glb"), "raw_h": 2.050, "bottom_off": 0.000},
-	"DECO_BUSH":	{"scene": preload("res://assets/deco_bush.glb"), "raw_h": 0.825, "bottom_off": 0.000},
-	"DECO_FLOWERS":	{"scene": preload("res://assets/deco_flowers.glb"), "raw_h": 0.560, "bottom_off": 0.000},
-	"DECO_LANTERN":	{"scene": preload("res://assets/deco_lantern.glb"), "raw_h": 1.180, "bottom_off": 0.000},
-	"DECO_MUSHROOM":	{"scene": preload("res://assets/deco_mushroom.glb"), "raw_h": 0.427, "bottom_off": 0.000},
-	"DECO_STONES":	{"scene": preload("res://assets/deco_stones.glb"), "raw_h": 0.300, "bottom_off": 0.000},
-	# v16.9: Bahnhof/Depot als eigene Modelle (assets/station.glb / depot.glb).
-	# Beide Flachbauten sind roh 2.2-2.3 m breit/tief aber nur ~1.85/2.33 m hoch -
-	# reine Höhen-Skalierung würde sie auf 3 m Footprint aufblähen und angrenzende
-	# Gleise überdecken. Darum zusätzlich raw_w (= rohe Maximal-Ausdehnung in X/Z)
-	# + fit_x (= Ziel-Footprint in Weltmetern) gesetzt: die Skalierung wird auf
-	# fit_x/raw_w begrenzt (siehe _spawn_building()).
-	"DEPOT":	{"scene": preload("res://assets/depot.glb"), "raw_h": 2.330, "bottom_off": 0.000, "raw_w": 2.300, "fit_x": 1.600},
-	"DISTRICT_GATE":	{"scene": preload("res://assets/district_gate.glb"), "raw_h": 2.875, "bottom_off": 0.000},
-	"DYNAMITE_WORKSHOP":	{"scene": preload("res://assets/dynamite_workshop.glb"), "raw_h": 2.150, "bottom_off": 0.000},
-	"ENGINEERS_GUILD":	{"scene": preload("res://assets/engineers_guild.glb"), "raw_h": 3.360, "bottom_off": 0.000},
-	"EXPEDITION_CAMP":	{"scene": preload("res://assets/expedition_camp.glb"), "raw_h": 0.894, "bottom_off": 0.000},
-	"FARMHOUSE":	{"scene": preload("res://assets/farmhouse.glb"), "raw_h": 2.050, "bottom_off": 0.000},
-	"FOOD_STORE":	{"scene": preload("res://assets/food_store.glb"), "raw_h": 2.330, "bottom_off": 0.000},
-	"FORESTER":	{"scene": preload("res://assets/forester.glb"), "raw_h": 1.849, "bottom_off": 0.000},
-	"GARDEN":	{"scene": preload("res://assets/garden.glb"), "raw_h": 1.050, "bottom_off": 0.000},
-	"GARDEN_ADV":	{"scene": preload("res://assets/garden_adv.glb"), "raw_h": 2.058, "bottom_off": 0.000},
-	"GATHERING_PLACE":	{"scene": preload("res://assets/gathering_place.glb"), "raw_h": 2.000, "bottom_off": 0.000},
-	"GRAVEYARD":	{"scene": preload("res://assets/graveyard.glb"), "raw_h": 1.040, "bottom_off": 0.000},
-	"HOUSE":	{"scene": preload("res://assets/house.glb"), "raw_h": 2.920, "bottom_off": 0.000},
-	"HOUSE_ADV":	{"scene": preload("res://assets/house_adv.glb"), "raw_h": 3.049, "bottom_off": 0.000},
-	"HUNTER_HUT":	{"scene": preload("res://assets/hunter_hut.glb"), "raw_h": 1.747, "bottom_off": 0.000},
-	"IRON_MINE":	{"scene": preload("res://assets/iron_mine.glb"), "raw_h": 1.600, "bottom_off": 0.000},
-	"IRRIGATION":	{"scene": preload("res://assets/irrigation.glb"), "raw_h": 0.850, "bottom_off": 0.000},
-	"LARGE_STORAGE":	{"scene": preload("res://assets/large_storage.glb"), "raw_h": 2.450, "bottom_off": 0.000},
-	"LUMBERJACK":	{"scene": preload("res://assets/lumberjack.glb"), "raw_h": 1.896, "bottom_off": 0.000},
-	"MACHINE_FACTORY":	{"scene": preload("res://assets/machine_factory.glb"), "raw_h": 3.300, "bottom_off": 0.000},
-	"NURSERY":	{"scene": preload("res://assets/nursery.glb"), "raw_h": 1.996, "bottom_off": 0.000},
-	"QUARRY":	{"scene": preload("res://assets/quarry.glb"), "raw_h": 1.000, "bottom_off": 0.000},
-	"QUARRY_ADV":	{"scene": preload("res://assets/quarry_adv.glb"), "raw_h": 1.600, "bottom_off": 0.000},
-	"RESEARCH_HUT":	{"scene": preload("res://assets/research_hut.glb"), "raw_h": 3.562, "bottom_off": 0.000},
-	"RESERVOIR":	{"scene": preload("res://assets/reservoir.glb"), "raw_h": 1.200, "bottom_off": 0.000},
-	"SAWMILL":	{"scene": preload("res://assets/sawmill.glb"), "raw_h": 1.896, "bottom_off": 0.000},
-	"SMELTER":	{"scene": preload("res://assets/smelter.glb"), "raw_h": 3.200, "bottom_off": 0.000},
-	"STATION":	{"scene": preload("res://assets/station.glb"), "raw_h": 1.851, "bottom_off": 0.000, "raw_w": 2.200, "fit_x": 1.600},
-	"STATUE":	{"scene": preload("res://assets/statue.glb"), "raw_h": 3.355, "bottom_off": 1.6775},
-	"STORAGE":	{"scene": preload("res://assets/storage_building.glb"), "raw_h": 2.330, "bottom_off": 1.165},
-	"STORAGE_ADV":	{"scene": preload("res://assets/storage_adv.glb"), "raw_h": 2.550, "bottom_off": 0.000},
-	"TAVERN":	{"scene": preload("res://assets/tavern.glb"), "raw_h": 2.830, "bottom_off": 0.000},
-	"THEATER":	{"scene": preload("res://assets/theater.glb"), "raw_h": 3.294, "bottom_off": 0.000},
-	"TOWN_HALL":	{"scene": preload("res://assets/town_hall.glb"), "raw_h": 3.850, "bottom_off": 0.000},
-	"WAREHOUSE":	{"scene": preload("res://assets/warehouse.glb"), "raw_h": 2.550, "bottom_off": 0.000},
-	"WATERWHEEL":	{"scene": preload("res://assets/waterwheel.glb"), "raw_h": 2.253, "bottom_off": 0.000},
-	"WATER_PUMP":	{"scene": preload("res://assets/water_pump.glb"), "raw_h": 1.790, "bottom_off": 0.000},
-	"WATER_TOWER":	{"scene": preload("res://assets/water_tower.glb"), "raw_h": 4.000, "bottom_off": 2.000},
-	"WELL":	{"scene": preload("res://assets/well_building.glb"), "raw_h": 1.990, "bottom_off": 0.995},
-	"WORKSHOP":	{"scene": preload("res://assets/workshop.glb"), "raw_h": 2.196, "bottom_off": 0.000},
-	"WORKSHOP_ADV":	{"scene": preload("res://assets/workshop_adv.glb"), "raw_h": 2.407, "bottom_off": 0.000},
+	"AQUEDUCT":	{"scene": preload("res://assets/aqueduct.glb"), "raw_h": 1.725, "bottom_off": 0.000},
+	"BATHHOUSE":	{"scene": preload("res://assets/bathhouse.glb"), "raw_h": 2.990, "bottom_off": 0.000},
+	"BERRY_GATHERER":	{"scene": preload("res://assets/berry_gatherer.glb"), "raw_h": 1.725, "bottom_off": 0.000},
+	"BLAST_FURNACE":	{"scene": preload("res://assets/blast_furnace.glb"), "raw_h": 4.025, "bottom_off": 0.000},
+	"COAL_MINE":	{"scene": preload("res://assets/coal_mine.glb"), "raw_h": 2.070, "bottom_off": 0.000},
+	"CONSTRUCTION_OFFICE":	{"scene": preload("res://assets/construction_office.glb"), "raw_h": 3.680, "bottom_off": 0.000},
+	"CONSTRUCTION_YARD_1":	{"scene": preload("res://assets/construction_yard_1.glb"), "raw_h": 2.530, "bottom_off": 0.000},
+	"CONSTRUCTION_YARD_1_ADV":	{"scene": preload("res://assets/construction_yard_1_adv.glb"), "raw_h": 2.990, "bottom_off": 0.000},
+	"CONSTRUCTION_YARD_2":	{"scene": preload("res://assets/construction_yard_2.glb"), "raw_h": 2.990, "bottom_off": 0.000},
+	"COOKHOUSE":	{"scene": preload("res://assets/cookhouse.glb"), "raw_h": 2.300, "bottom_off": 0.000},
+	"DAM":	{"scene": preload("res://assets/dam.glb"), "raw_h": 1.840, "bottom_off": 0.000},
+	"DAM_ADV":	{"scene": preload("res://assets/dam_adv.glb"), "raw_h": 2.300, "bottom_off": 0.000},
+	"DECO_BUSH":	{"scene": preload("res://assets/deco_bush.glb"), "raw_h": 0.805, "bottom_off": 0.000},
+	"DECO_FLOWERS":	{"scene": preload("res://assets/deco_flowers.glb"), "raw_h": 0.460, "bottom_off": 0.000},
+	"DECO_LANTERN":	{"scene": preload("res://assets/deco_lantern.glb"), "raw_h": 0.920, "bottom_off": 0.000},
+	"DECO_MUSHROOM":	{"scene": preload("res://assets/deco_mushroom.glb"), "raw_h": 0.690, "bottom_off": 0.000},
+	"DECO_STONES":	{"scene": preload("res://assets/deco_stones.glb"), "raw_h": 0.575, "bottom_off": 0.000},
+	# Bahnhof/Depot: raw_w/fit_x begrenzen die Breite, damit sie auch auf hoher Stufe keine Gleise auf der
+	# Nachbarkachel überdecken (siehe _spawn_building()).
+	"DEPOT":	{"scene": preload("res://assets/depot.glb"), "raw_h": 2.070, "bottom_off": 0.000, "raw_w": 1.900, "fit_x": 1.900},
+	"DISTRICT_GATE":	{"scene": preload("res://assets/district_gate.glb"), "raw_h": 3.335, "bottom_off": 0.000},
+	"DYNAMITE_WORKSHOP":	{"scene": preload("res://assets/dynamite_workshop.glb"), "raw_h": 2.300, "bottom_off": 0.000},
+	"ENGINEERS_GUILD":	{"scene": preload("res://assets/engineers_guild.glb"), "raw_h": 3.450, "bottom_off": 0.000},
+	"EXPEDITION_CAMP":	{"scene": preload("res://assets/expedition_camp.glb"), "raw_h": 1.725, "bottom_off": 0.000},
+	"FARMHOUSE":	{"scene": preload("res://assets/farmhouse.glb"), "raw_h": 2.530, "bottom_off": 0.000},
+	"FOOD_STORE":	{"scene": preload("res://assets/food_store.glb"), "raw_h": 2.760, "bottom_off": 0.000},
+	"FORESTER":	{"scene": preload("res://assets/forester.glb"), "raw_h": 2.070, "bottom_off": 0.000},
+	"GARDEN":	{"scene": preload("res://assets/garden.glb"), "raw_h": 0.690, "bottom_off": 0.000},
+	"GARDEN_ADV":	{"scene": preload("res://assets/garden_adv.glb"), "raw_h": 2.415, "bottom_off": 0.000},
+	"GATHERING_PLACE":	{"scene": preload("res://assets/gathering_place.glb"), "raw_h": 1.725, "bottom_off": 0.000},
+	"GRAVEYARD":	{"scene": preload("res://assets/graveyard.glb"), "raw_h": 0.920, "bottom_off": 0.000},
+	"HOUSE":	{"scene": preload("res://assets/house.glb"), "raw_h": 2.855, "bottom_off": 0.000},
+	"HOUSE_ADV":	{"scene": preload("res://assets/house_adv.glb"), "raw_h": 3.450, "bottom_off": 0.000},
+	"HUNTER_HUT":	{"scene": preload("res://assets/hunter_hut.glb"), "raw_h": 2.070, "bottom_off": 0.000},
+	"IRON_MINE":	{"scene": preload("res://assets/iron_mine.glb"), "raw_h": 2.300, "bottom_off": 0.000},
+	"IRRIGATION":	{"scene": preload("res://assets/irrigation.glb"), "raw_h": 0.575, "bottom_off": 0.000},
+	"LARGE_STORAGE":	{"scene": preload("res://assets/large_storage.glb"), "raw_h": 3.220, "bottom_off": 0.000},
+	"LUMBERJACK":	{"scene": preload("res://assets/lumberjack.glb"), "raw_h": 2.070, "bottom_off": 0.000},
+	"MACHINE_FACTORY":	{"scene": preload("res://assets/machine_factory.glb"), "raw_h": 4.370, "bottom_off": 0.000},
+	"NURSERY":	{"scene": preload("res://assets/nursery.glb"), "raw_h": 2.300, "bottom_off": 0.000},
+	"OBSERVATORY":	{"scene": preload("res://assets/observatory.glb"), "raw_h": 3.450, "bottom_off": 0.000},
+	"QUARRY":	{"scene": preload("res://assets/quarry.glb"), "raw_h": 1.380, "bottom_off": 0.000},
+	"QUARRY_ADV":	{"scene": preload("res://assets/quarry_adv.glb"), "raw_h": 1.840, "bottom_off": 0.000},
+	"RESEARCH_HUT":	{"scene": preload("res://assets/research_hut.glb"), "raw_h": 4.025, "bottom_off": 0.000},
+	"RESERVOIR":	{"scene": preload("res://assets/reservoir.glb"), "raw_h": 1.380, "bottom_off": 0.000},
+	"SAWMILL":	{"scene": preload("res://assets/sawmill.glb"), "raw_h": 2.025, "bottom_off": 0.000},
+	"SMELTER":	{"scene": preload("res://assets/smelter.glb"), "raw_h": 3.450, "bottom_off": 0.000},
+	"STATION":	{"scene": preload("res://assets/station.glb"), "raw_h": 1.725, "bottom_off": 0.000, "raw_w": 1.900, "fit_x": 1.900},
+	"STATUE":	{"scene": preload("res://assets/statue.glb"), "raw_h": 4.600, "bottom_off": 0.000},
+	"STORAGE":	{"scene": preload("res://assets/storage_building.glb"), "raw_h": 2.530, "bottom_off": 0.000},
+	"STORAGE_ADV":	{"scene": preload("res://assets/storage_adv.glb"), "raw_h": 2.875, "bottom_off": 0.000},
+	"TAVERN":	{"scene": preload("res://assets/tavern.glb"), "raw_h": 3.220, "bottom_off": 0.000},
+	"THEATER":	{"scene": preload("res://assets/theater.glb"), "raw_h": 4.025, "bottom_off": 0.000},
+	"TOWN_HALL":	{"scene": preload("res://assets/town_hall.glb"), "raw_h": 3.910, "bottom_off": 0.000},
+	"WAREHOUSE":	{"scene": preload("res://assets/warehouse.glb"), "raw_h": 3.450, "bottom_off": 0.000},
+	"WATERWHEEL":	{"scene": preload("res://assets/waterwheel.glb"), "raw_h": 2.875, "bottom_off": 0.000},
+	"WATER_PUMP":	{"scene": preload("res://assets/water_pump.glb"), "raw_h": 2.530, "bottom_off": 0.000},
+	"WATER_TOWER":	{"scene": preload("res://assets/water_tower.glb"), "raw_h": 4.370, "bottom_off": 0.000},
+	"WELL":	{"scene": preload("res://assets/well_building.glb"), "raw_h": 1.840, "bottom_off": 0.000},
+	"WORKSHOP":	{"scene": preload("res://assets/workshop.glb"), "raw_h": 2.530, "bottom_off": 0.000},
+	"WORKSHOP_ADV":	{"scene": preload("res://assets/workshop_adv.glb"), "raw_h": 2.760, "bottom_off": 0.000},
 }
 # Frettchen-Modell: ersetzt die bisherige reine Platzhalter-Kugel.
+const SITE_SCENE: PackedScene = preload("res://assets/baustelle.glb")
 const FERRET_SCENE: PackedScene = preload("res://assets/ferret.glb")
 const FERRET_MODEL_SCALE: float = 2.2
-## Feature (v11.9, Legendäre Frettchen): Accessoire-Modelle vorab geladen -
-## Slot-/Offset-Daten stehen in FerretAccessories.gd (Datenülle), hier nur
-## die tatsächlichen PackedScene-Referenzen zum Instanziieren.
-const ACCESSORY_SCENES: Dictionary = {
-	"CROWN": preload("res://assets/accessories/crown.glb"),
-	"TOP_HAT": preload("res://assets/accessories/top_hat.glb"),
-	"WIZARD_HAT": preload("res://assets/accessories/wizard_hat.glb"),
-	"BANDANA": preload("res://assets/accessories/bandana.glb"),
-	"BOWTIE": preload("res://assets/accessories/bowtie.glb"),
-	"SCARF": preload("res://assets/accessories/scarf.glb"),
-	"MEDAL": preload("res://assets/accessories/medal.glb"),
-	"MONOCLE": preload("res://assets/accessories/monocle.glb"),
-	"EYEPATCH": preload("res://assets/accessories/eyepatch.glb"),
-	"CAPE": preload("res://assets/accessories/cape.glb"),
-}
 ## Feature (v11.9, Frettchen-Klick-Interaktion): Frettchen haben keine
 ## Collision-Shapes (anders als Gebäude, siehe GameController._screen_to_tile()
 ## mit PhysicsRayQueryParameters3D) - Klick-Erkennung läuft stattdessen über
@@ -501,45 +485,13 @@ func _place_bushes() -> void:
 			_bushes_node.add_child(bush)
 			_bush_nodes["%d,%d" % [x, y]] = {"node": bush, "base_scale": s}
 
-## Baut einen kleinen, prozeduralen Felsbrocken-Cluster (2-3 unregelmässig
-## rotierte/skalierte Boxen) - es gibt kein fertiges Fels-GLB im Projekt,
-## das hier reicht aber für klare Erkennbarkeit locker aus. Bei Erz (IRON)
-## zusätzlich rostrote/orange "Adern" als kleine Akzent-Boxen, damit Stein
-## und Eisen sich auch farblich klar unterscheiden.
+## Felsbrocken (STONE) bzw. dunkle Brocken mit Erzadern (IRON), zufällig gedreht und verschieden groß.
 func _make_rock_cluster(is_ore: bool) -> Node3D:
 	var root := Node3D.new()
-	var base_color: Color = Color(0.42, 0.41, 0.40) if not is_ore else Color(0.30, 0.28, 0.27)
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = base_color
-	mat.roughness = 0.95
-	var chunk_count: int = 2 + (1 if randf() < 0.5 else 0)
-	for i in chunk_count:
-		var box := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		var w: float = randf_range(0.35, 0.6)
-		bm.size = Vector3(w, w * randf_range(0.55, 0.85), w * randf_range(0.8, 1.1))
-		box.mesh = bm
-		box.material_override = mat
-		box.position = Vector3(randf_range(-0.18, 0.18), bm.size.y * 0.5 * 0.8, randf_range(-0.18, 0.18))
-		box.rotation = Vector3(randf_range(-0.15, 0.15), randf_range(0.0, TAU), randf_range(-0.15, 0.15))
-		box.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		root.add_child(box)
-	if is_ore:
-		var ore_mat := StandardMaterial3D.new()
-		ore_mat.albedo_color = Color(0.72, 0.38, 0.18)
-		ore_mat.emission_enabled = true
-		ore_mat.emission = Color(0.55, 0.25, 0.08)
-		ore_mat.emission_energy_multiplier = 0.35
-		var vein_count: int = 2 + (1 if randf() < 0.5 else 0)
-		for i in vein_count:
-			var vein := MeshInstance3D.new()
-			var vm := BoxMesh.new()
-			vm.size = Vector3(0.14, 0.10, 0.14)
-			vein.mesh = vm
-			vein.material_override = ore_mat
-			vein.position = Vector3(randf_range(-0.22, 0.22), randf_range(0.15, 0.35), randf_range(-0.22, 0.22))
-			vein.rotation.y = randf_range(0.0, TAU)
-			root.add_child(vein)
+	var model := (ORE_SCENE if is_ore else ROCK_SCENE).instantiate() as Node3D
+	model.rotation.y = randf_range(0.0, TAU)
+	model.scale = Vector3.ONE * randf_range(0.85, 1.2)
+	root.add_child(model)
 	return root
 
 ## Feature (v14.3): STONE-Resource-Nodes bekommen jetzt einen sichtbaren
@@ -761,6 +713,42 @@ const TERRAIN_SHADER: Shader = preload("res://assets/shaders/season_terrain.gdsh
 ## Wie stark die Saison-Tönung (Gras-Farbe) je Biom wirkt; Schnee wirkt überall.
 const BIOME_VEG: Dictionary = {"PLAINS": 1.0, "FOREST": 1.0, "HILLS": 0.55, "BEACH": 0.12, "MOUNTAIN": 0.0, "WATER": 0.3}
 
+## v16.25: ruhige Grundfarben je Biom. Sie landen in einer kleinen Karte (1 Pixel je Kachel, Alpha = BIOME_VEG),
+## die der Shader weich abtastet: dadurch gehen Wiese, Wald und Strand ohne harte Kante ineinander über.
+const BIOME_COLOR: Dictionary = {
+	"WATER":    Color(0.22, 0.56, 0.74),
+	"BEACH":    Color(0.88, 0.78, 0.55),
+	"PLAINS":   Color(0.50, 0.66, 0.31),
+	"FOREST":   Color(0.39, 0.56, 0.28),
+	"HILLS":    Color(0.64, 0.62, 0.38),
+	"MOUNTAIN": Color(0.66, 0.62, 0.57),
+}
+const BIOME_EARTH: Dictionary = {
+	"WATER":    Color(0.50, 0.42, 0.30),
+	"BEACH":    Color(0.80, 0.67, 0.46),
+	"PLAINS":   Color(0.63, 0.46, 0.30),
+	"FOREST":   Color(0.55, 0.40, 0.27),
+	"HILLS":    Color(0.64, 0.52, 0.36),
+	"MOUNTAIN": Color(0.58, 0.54, 0.50),
+}
+var _biome_map: ImageTexture = null
+
+func _update_biome_map() -> void:
+	var img := Image.create(maxi(1, world_w), maxi(1, world_h), false, Image.FORMAT_RGBA8)
+	for x in world_w:
+		var col: Array = world[x] as Array
+		for z in world_h:
+			var biome: String = str((col[z] as Dictionary).get("biome", "PLAINS"))
+			var c: Color = BIOME_COLOR.get(biome, BIOME_COLOR["PLAINS"])
+			c.a = float(BIOME_VEG.get(biome, 1.0))
+			img.set_pixel(x, z, c)
+	_biome_map = ImageTexture.create_from_image(img)
+	for cache in [_top_materials, _side_materials]:
+		for biome2 in cache:
+			var mat: ShaderMaterial = cache[biome2]
+			mat.set_shader_parameter("biome_map", _biome_map)
+			mat.set_shader_parameter("map_size", Vector2(world_w, world_h) * TILE_SIZE)
+
 ## v15.4: Terrain nutzt den Saison-Shader (season_terrain.gdshader): gleiche Textur
 ## + Nearest-Filter wie zuvor, dazu Vegetations-Tönung, Schnee und (optional)
 ## Realismus-Effekte. Vertex-Farben (Dürre/Weg-Tönung) bleiben multiplikativ erhalten.
@@ -771,7 +759,29 @@ func _make_terrain_material(tex: Texture2D, veg: float, side: bool, rough: float
 	mat.set_shader_parameter("veg", veg * (0.7 if side else 1.0))
 	mat.set_shader_parameter("is_side", 1.0 if side else 0.0)
 	mat.set_shader_parameter("base_roughness", rough)
+	mat.set_shader_parameter("paint_tex", _get_paint_texture())
+	mat.set_shader_parameter("paint_mask", PAINT_SIDE if side else PAINT_TOP)
 	return mat
+
+## Welcher Kanal von boden_detail.png gilt: Oberseiten überschreiben das je Biom in _get_top_material().
+const PAINT_TOP := Vector4(1, 0, 0, 0)
+const PAINT_SIDE := Vector4(0, 0, 0, 1)
+const BIOME_PAINT: Dictionary = {
+	"BEACH": Vector4(0, 1, 0, 0), "WATER": Vector4(0, 1, 0, 0),
+	"HILLS": Vector4(0.45, 0.55, 0, 0), "MOUNTAIN": Vector4(0, 0, 1, 0),
+}
+const PAINT_TEXTURE: Texture2D = preload("res://assets/tiles/boden_detail.png")
+var _paint_texture: Texture2D = null
+
+## Mipmaps zur Laufzeit: die .import-Einstellungen liegen nicht im Repo, ohne Mipmaps flimmert der Boden von weitem.
+func _get_paint_texture() -> Texture2D:
+	if _paint_texture != null: return _paint_texture
+	_paint_texture = PAINT_TEXTURE
+	var img: Image = PAINT_TEXTURE.get_image()
+	if img != null and not img.is_empty() and not img.is_compressed():
+		img.generate_mipmaps()
+		_paint_texture = ImageTexture.create_from_image(img)
+	return _paint_texture
 
 ## Liefert (gecacht) das Material für die Oberseite eines Bioms.
 func _get_top_material(biome: String) -> Material:
@@ -779,6 +789,7 @@ func _get_top_material(biome: String) -> Material:
 		return _top_materials[biome]
 	var mat := _make_terrain_material(TILE_TEXTURES.get(biome, TILE_TEXTURES["PLAINS"]) as Texture2D,
 		float(BIOME_VEG.get(biome, 1.0)), false, 0.88)
+	mat.set_shader_parameter("paint_mask", BIOME_PAINT.get(biome, PAINT_TOP))
 	_top_materials[biome] = mat
 	return mat
 
@@ -788,8 +799,18 @@ func _get_side_material(biome: String) -> Material:
 	# (cull_disabled steckt im Shader - Bug-Fix v11.3 bleibt damit erhalten)
 	var mat := _make_terrain_material(TILE_SIDE_TEXTURES.get(biome, TILE_SIDE_TEXTURES["PLAINS"]) as Texture2D,
 		float(BIOME_VEG.get(biome, 1.0)), true, 0.92)
+	mat.set_shader_parameter("side_color", BIOME_EARTH.get(biome, BIOME_EARTH["PLAINS"]))
+	if biome == "MOUNTAIN": mat.set_shader_parameter("paint_mask", BIOME_PAINT["MOUNTAIN"])
 	_side_materials[biome] = mat
 	return mat
+
+## Nord, Süd, West, Ost (Reihenfolge von exposed/floors in _build_terrain_mesh).
+const TERRAIN_SIDES: Array[Vector2i] = [Vector2i(0, -1), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(1, 0)]
+
+## Oberkante einer Kachel in Welteinheiten, außerhalb der Karte 0.
+func _top_height(tx: int, tz: int) -> float:
+	if tx < 0 or tz < 0 or tx >= world_w or tz >= world_h: return 0.0
+	return float(((world[tx] as Array)[tz] as Dictionary).get("height", 0.0)) * HEIGHT_SCALE
 
 func _build_terrain_mesh() -> void:
 	if _terrain_node:
@@ -859,17 +880,23 @@ func _build_terrain_mesh() -> void:
 				else:
 					top_c = top_c.lerp(soil, 0.60)
 
-			_add_top_quad(top_tools[biome] as SurfaceTool, x, z, h, top_c)
+			var exposed: Array = [false, false, false, false]
+			var floors: Array = [h, h, h, h]
+			for i in 4:
+				var nh: float = _top_height(x + TERRAIN_SIDES[i].x, z + TERRAIN_SIDES[i].y)
+				exposed[i] = h - nh > LIP_DROP
+				# Mit Nebel fehlen unbekannte Nachbarn, dann muss die Wand bis ganz nach unten reichen.
+				floors[i] = 0.0 if ExploreSys.enabled else minf(h, nh)
+			_add_top_quad(top_tools[biome] as SurfaceTool, x, z, h, top_c, exposed)
 			top_counts[biome] = int(top_counts[biome]) + 1
-			if h > 0.05:
-				_add_side_quads(side_tools[biome] as SurfaceTool, x, z, h, side_c)
+			if _add_side_quads(side_tools[biome] as SurfaceTool, x, z, h, side_c, exposed, floors):
 				side_counts[biome] = int(side_counts[biome]) + 1
 
+	_update_biome_map()
 	var mesh := ArrayMesh.new()
 	for biome in top_tools.keys():
 		if int(top_counts[biome]) == 0: continue
 		var st_t: SurfaceTool = top_tools[biome]
-		st_t.generate_normals()
 		mesh = st_t.commit(mesh)
 	# Bug-Fix (v11.3): Side-SurfaceTools bekommen KEIN generate_normals() mehr.
 	# generate_normals() würde die manuell gesetzten Normals (set_normal())
@@ -891,80 +918,85 @@ func _build_terrain_mesh() -> void:
 	_terrain_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_terrain_node)
 
-func _add_top_quad(st: SurfaceTool, tx: int, tz: int, h: float, color: Color) -> void:
+## v16.25: Kachel mit abgerundeter Kante. exposed = [Nord, Süd, West, Ost]: dort liegt der Nachbar tiefer, die
+## Oberseite wird eingerückt und fällt als weiche Lippe ab. Die Normalen laufen über die Lippe, daher wirkt sie rund.
+const LIP_INSET: float = 0.16
+const LIP_DROP: float = 0.14
+
+func _add_top_quad(st: SurfaceTool, tx: int, tz: int, h: float, color: Color, exposed: Array) -> void:
 	var x0: float = float(tx) * TILE_SIZE
 	var x1: float = x0 + TILE_SIZE
 	var z0: float = float(tz) * TILE_SIZE
 	var z1: float = z0 + TILE_SIZE
+	var xa: float = x0 + (LIP_INSET if exposed[2] else 0.0)
+	var xb: float = x1 - (LIP_INSET if exposed[3] else 0.0)
+	var za: float = z0 + (LIP_INSET if exposed[0] else 0.0)
+	var zb: float = z1 - (LIP_INSET if exposed[1] else 0.0)
+	var low: float = h - LIP_DROP
 	st.set_color(color)
-	st.set_normal(Vector3.UP)
-	# Deterministische Pseudo-Zufallsspiegelung der Textur pro Tile (U/V),
-	# damit sich die Wiederholung der einzelnen Tile-Grafik nicht als
-	# sichtbares Gitter-Muster abzeichnet. Hängt nur von der Tile-Position
-	# ab, bleibt also bei jedem Mesh-Rebuild stabil (kein Flackern).
-	var seed_val: int = (tx * 92821) ^ (tz * 689287)
-	var flip_u: bool = (seed_val & 1) == 1
-	var flip_v: bool = (seed_val & 2) == 2
-	var u0: float = 1.0 if flip_u else 0.0
-	var u1: float = 0.0 if flip_u else 1.0
-	var v0: float = 1.0 if flip_v else 0.0
-	var v1: float = 0.0 if flip_v else 1.0
-	st.set_uv(Vector2(u0, v0)); st.add_vertex(Vector3(x0, h, z0))
-	st.set_uv(Vector2(u1, v0)); st.add_vertex(Vector3(x1, h, z0))
-	st.set_uv(Vector2(u1, v1)); st.add_vertex(Vector3(x1, h, z1))
-	st.set_uv(Vector2(u0, v0)); st.add_vertex(Vector3(x0, h, z0))
-	st.set_uv(Vector2(u1, v1)); st.add_vertex(Vector3(x1, h, z1))
-	st.set_uv(Vector2(u0, v1)); st.add_vertex(Vector3(x0, h, z1))
+	_top_face(st, [Vector3(xa, h, za), Vector3(xb, h, za), Vector3(xb, h, zb), Vector3(xa, h, zb)], Vector3.UP, Vector3.UP)
+	if exposed[0]:
+		_top_face(st, [Vector3(x0, low, z0), Vector3(x1, low, z0), Vector3(xb, h, za), Vector3(xa, h, za)], Vector3(0, 0.35, -1).normalized(), Vector3.UP)
+	if exposed[1]:
+		_top_face(st, [Vector3(x1, low, z1), Vector3(x0, low, z1), Vector3(xa, h, zb), Vector3(xb, h, zb)], Vector3(0, 0.35, 1).normalized(), Vector3.UP)
+	if exposed[2]:
+		_top_face(st, [Vector3(x0, low, z1), Vector3(x0, low, z0), Vector3(xa, h, za), Vector3(xa, h, zb)], Vector3(-1, 0.35, 0).normalized(), Vector3.UP)
+	if exposed[3]:
+		_top_face(st, [Vector3(x1, low, z0), Vector3(x1, low, z1), Vector3(xb, h, zb), Vector3(xb, h, za)], Vector3(1, 0.35, 0).normalized(), Vector3.UP)
+	# Kleine Dreiecke an den Enden der Lippe, sonst bliebe an Innenecken ein Spalt offen.
+	for side in 2:
+		var zo: float = z0 if side == 0 else z1
+		var zi: float = za if side == 0 else zb
+		var xo: float = x0 if side == 0 else x1
+		var xi: float = xa if side == 0 else xb
+		if exposed[side]:
+			if not exposed[2]: _lip_cap(st, Vector3(x0, h, zi), Vector3(x0, h, zo), Vector3(x0, low, zo))
+			if not exposed[3]: _lip_cap(st, Vector3(x1, h, zi), Vector3(x1, h, zo), Vector3(x1, low, zo))
+		if exposed[side + 2]:
+			if not exposed[0]: _lip_cap(st, Vector3(xi, h, z0), Vector3(xo, h, z0), Vector3(xo, low, z0))
+			if not exposed[1]: _lip_cap(st, Vector3(xi, h, z1), Vector3(xo, h, z1), Vector3(xo, low, z1))
 
-func _add_side_quads(st: SurfaceTool, tx: int, tz: int, h: float, color: Color) -> void:
+## Viereck aus 4 Punkten; die ersten beiden bekommen n_low, die letzten beiden n_high. UV = Weltposition je Kachel.
+func _top_face(st: SurfaceTool, p: Array, n_low: Vector3, n_high: Vector3) -> void:
+	for i in [0, 1, 2, 0, 2, 3]:
+		var v: Vector3 = p[i]
+		st.set_normal(n_low if i < 2 else n_high)
+		st.set_uv(Vector2(v.x, v.z) / TILE_SIZE)
+		st.add_vertex(v)
+
+func _lip_cap(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3) -> void:
+	for v in [a, b, c]:
+		st.set_normal(Vector3.UP)
+		st.set_uv(Vector2(v.x, v.z) / TILE_SIZE)
+		st.add_vertex(v)
+
+## Wände nur, wo man sie sieht: von der Oberkante bis zur Höhe des Nachbarn (floors, gleiche Reihenfolge wie exposed).
+func _add_side_quads(st: SurfaceTool, tx: int, tz: int, h: float, color: Color, exposed: Array, floors: Array) -> bool:
 	var x0: float = float(tx) * TILE_SIZE
 	var x1: float = x0 + TILE_SIZE
 	var z0: float = float(tz) * TILE_SIZE
 	var z1: float = z0 + TILE_SIZE
-	# UV-V skaliert mit der Tile-Höhe damit die Texturschichten immer
-	# gleich "dick" aussehen, egal wie hoch die Klippe ist - bei doppelter
-	# Höhe werden die Schichten einfach zweimal wiederholt statt gestreckt.
-	var v_repeat: float = h / HEIGHT_SCALE   # z.B. h=2.4, HEIGHT_SCALE=1.2 → 2.0 Wiederholungen
-	var dark_front: Color = color.darkened(0.10)
-	var dark_back:  Color = color.darkened(0.18)
-	var dark_left:  Color = color.darkened(0.22)
-	var dark_right: Color = color.darkened(0.14)
-
-	# Seite Z- (Nord / Vorderseite)
-	st.set_color(dark_front); st.set_normal(Vector3(0, 0, -1))
-	st.set_uv(Vector2(0.0, 0.0));       st.add_vertex(Vector3(x0, h,   z0))
-	st.set_uv(Vector2(1.0, 0.0));       st.add_vertex(Vector3(x1, h,   z0))
-	st.set_uv(Vector2(1.0, v_repeat));  st.add_vertex(Vector3(x1, 0.0, z0))
-	st.set_uv(Vector2(0.0, 0.0));       st.add_vertex(Vector3(x0, h,   z0))
-	st.set_uv(Vector2(1.0, v_repeat));  st.add_vertex(Vector3(x1, 0.0, z0))
-	st.set_uv(Vector2(0.0, v_repeat));  st.add_vertex(Vector3(x0, 0.0, z0))
-
-	# Seite Z+ (Süd / Rückseite)
-	st.set_color(dark_back); st.set_normal(Vector3(0, 0, 1))
-	st.set_uv(Vector2(1.0, 0.0));       st.add_vertex(Vector3(x0, h,   z1))
-	st.set_uv(Vector2(1.0, v_repeat));  st.add_vertex(Vector3(x0, 0.0, z1))
-	st.set_uv(Vector2(0.0, v_repeat));  st.add_vertex(Vector3(x1, 0.0, z1))
-	st.set_uv(Vector2(1.0, 0.0));       st.add_vertex(Vector3(x0, h,   z1))
-	st.set_uv(Vector2(0.0, v_repeat));  st.add_vertex(Vector3(x1, 0.0, z1))
-	st.set_uv(Vector2(0.0, 0.0));       st.add_vertex(Vector3(x1, h,   z1))
-
-	# Seite X- (West)
-	st.set_color(dark_left); st.set_normal(Vector3(-1, 0, 0))
-	st.set_uv(Vector2(0.0, 0.0));       st.add_vertex(Vector3(x0, h,   z1))
-	st.set_uv(Vector2(1.0, 0.0));       st.add_vertex(Vector3(x0, h,   z0))
-	st.set_uv(Vector2(1.0, v_repeat));  st.add_vertex(Vector3(x0, 0.0, z0))
-	st.set_uv(Vector2(0.0, 0.0));       st.add_vertex(Vector3(x0, h,   z1))
-	st.set_uv(Vector2(1.0, v_repeat));  st.add_vertex(Vector3(x0, 0.0, z0))
-	st.set_uv(Vector2(0.0, v_repeat));  st.add_vertex(Vector3(x0, 0.0, z1))
-
-	# Seite X+ (Ost)
-	st.set_color(dark_right); st.set_normal(Vector3(1, 0, 0))
-	st.set_uv(Vector2(0.0, 0.0));       st.add_vertex(Vector3(x1, h,   z0))
-	st.set_uv(Vector2(1.0, 0.0));       st.add_vertex(Vector3(x1, h,   z1))
-	st.set_uv(Vector2(1.0, v_repeat));  st.add_vertex(Vector3(x1, 0.0, z1))
-	st.set_uv(Vector2(0.0, 0.0));       st.add_vertex(Vector3(x1, h,   z0))
-	st.set_uv(Vector2(1.0, v_repeat));  st.add_vertex(Vector3(x1, 0.0, z1))
-	st.set_uv(Vector2(0.0, v_repeat));  st.add_vertex(Vector3(x1, 0.0, z0))
+	var edges: Array = [
+		[Vector3(x0, 0, z0), Vector3(x1, 0, z0), Vector3(0, 0, -1)],
+		[Vector3(x1, 0, z1), Vector3(x0, 0, z1), Vector3(0, 0, 1)],
+		[Vector3(x0, 0, z1), Vector3(x0, 0, z0), Vector3(-1, 0, 0)],
+		[Vector3(x1, 0, z0), Vector3(x1, 0, z1), Vector3(1, 0, 0)]]
+	var any: bool = false
+	st.set_color(color)
+	for i in 4:
+		var top: float = h - (LIP_DROP if exposed[i] else 0.0)
+		var bottom: float = float(floors[i])
+		if top - bottom < 0.01: continue
+		any = true
+		var a: Vector3 = edges[i][0]
+		var b: Vector3 = edges[i][1]
+		var v0: float = (h - top) / HEIGHT_SCALE
+		var v1: float = (h - bottom) / HEIGHT_SCALE
+		st.set_normal(edges[i][2])
+		for q in [[a, top, 0.0, v0], [b, top, 1.0, v0], [b, bottom, 1.0, v1], [a, top, 0.0, v0], [b, bottom, 1.0, v1], [a, bottom, 0.0, v1]]:
+			st.set_uv(Vector2(q[2], q[3]))
+			st.add_vertex(Vector3(q[0].x, q[1], q[0].z))
+	return any
 
 # ── Terrain-Kollision (für Raycast) ──────────────────────────────────────────
 ## Bug-Fix (Klick-Versatz): Die Kollision wurde bisher als FLACHE Box bei y=0
@@ -1326,9 +1358,8 @@ func _spawn_building(b: BuildingEntity) -> void:
 	# Feature (v10.16/v10.18, Asset-Wechsel v10.19, materialbasiertes
 	# Wand-Tinting v10.20): fertig gebaute Gebäude nutzen das
 	# "Building"-Asset statt der generischen Box+Dach-Darstellung - für ALLE
-	# Gebäudetypen. Während der Bauphase bleibt es bei der bisherigen
-	# halbtransparenten Box (Baugerüst-Optik) - so bleibt der bekannte
-	# "Baustelle"-Look für alle Gebäudetypen einheitlich. Die Skalierung
+	# Gebäudetypen. Während der Bauphase steht dort für alle Gebäudetypen
+	# dieselbe Baustelle (SITE_SCENE). Die Skalierung
 	# richtet sich nach der individuellen Ziel-Höhe "bh" des jeweiligen
 	# Gebäudes, damit z.B. ein Brunnen kleiner wirkt als ein Wohnhaus, auch
 	# wenn beide dasselbe Modell nutzen.
@@ -1371,39 +1402,22 @@ func _spawn_building(b: BuildingEntity) -> void:
 		# Modells (siehe _tint_building_wall()) - Dach, Fensterrahmen,
 		# Schornstein, Sockel etc. behalten ihr Original-Aussehen.
 		_tint_building_wall(model, col)
+		var glas: Node = model.find_child("PIV_*_Glas", true, false)   # Glas soll drinnen keinen Schatten werfen
+		if glas != null:
+			for g in glas.find_children("*", "GeometryInstance3D", true, false):
+				(g as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(model)
 		# v16.3: Arbeits-Animation starten (falls das Modell einen
 		# "<ID>_Work"-Clip hat) – läuft nur bei arbeitendem Gebäude.
 		_start_building_work_anim(root, model, b)
 	else:
-		var body_mi   := MeshInstance3D.new()
-		var body_mesh := BoxMesh.new()
-		body_mesh.size = Vector3(TILE_SIZE * 0.82, bh, TILE_SIZE * 0.82)
-		body_mi.mesh   = body_mesh
-		body_mi.position = Vector3(0.0, bh * 0.5, 0.0)
-
-		var body_mat := StandardMaterial3D.new()
-		if b.is_under_construction:
-			body_mat.albedo_color = Color(0.90, 0.82, 0.42, 0.65)
-			body_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		else:
-			body_mat.albedo_color = col
-		body_mat.roughness = 0.72
-		body_mi.material_override = body_mat
-		root.add_child(body_mi)
-
-		# ── Dach ──
-		var roof_mi   := MeshInstance3D.new()
-		var roof_mesh := BoxMesh.new()
-		roof_mesh.size = Vector3(TILE_SIZE * 0.90, 0.22, TILE_SIZE * 0.90)
-		roof_mi.mesh   = roof_mesh
-		roof_mi.position = Vector3(0.0, bh + 0.11, 0.0)
-		var roof_mat := StandardMaterial3D.new()
-		roof_mat.albedo_color = col.darkened(0.32)
-		roof_mat.roughness    = 0.80
-		roof_mi.material_override = roof_mat
-		if not b.is_under_construction:
-			root.add_child(roof_mi)
+		# v16.25: Baustelle aus tools/gen_bahn.py, wächst mit dem Fortschritt (siehe _update_site)
+		var site: Node3D = SITE_SCENE.instantiate() as Node3D
+		var br: float = clampf(bh / 1.6, 0.55, 1.0)            # kleine Bauten bekommen eine kleinere Baustelle
+		site.scale = Vector3(br, clampf(bh / 2.0, 0.40, 1.35), br)
+		root.add_child(site)
+		root.set_meta("site", site)
+		_update_site(root, b)
 
 	# ── Symbol über dem Gebäude (v16.21) ── nur bei Auswahl, Problem oder "Symbole immer zeigen",
 	# siehe refresh_status_labels(). Vorher schwebte über jedem Haus dauerhaft ein Emoji samt Balken.
@@ -1496,6 +1510,14 @@ func _world_label(text: String, font_size: int, px: float, pos: Vector3) -> Labe
 
 var _resource_labels: Array = []
 
+## Baufortschritt sichtbar machen: Gerüst ab 20 %, Mauern ab 45 %, Dachstuhl ab 75 %.
+func _update_site(root: Node, b: BuildingEntity) -> void:
+	var site: Node3D = root.get_meta("site") as Node3D
+	var f: float = b.construction_progress / maxf(0.01, b.construction_work_needed)
+	for i in 3:
+		var st: Node3D = site.find_child("Stufe%d" % (i + 1), true, false) as Node3D
+		if st != null: st.visible = f >= [0.20, 0.45, 0.75][i]
+
 ## v16.21: entscheidet, welche Symbole in der Welt sichtbar sind.
 ##  - Gebäude: ausgewählt -> Symbol, Produkt, Lagerbalken. Problem -> Warnsymbol. Sonst nichts.
 ##  - Fels/Erz: nur, solange man baut (dann hilft es bei der Platzwahl).
@@ -1510,6 +1532,7 @@ func refresh_status_labels(buildings: Array) -> void:
 		if not _building_nodes.has(key): continue
 		var root: Node = _building_nodes[key]
 		if not is_instance_valid(root) or not root.has_meta("icon_lbl"): continue
+		if root.has_meta("site"): _update_site(root, be)
 		var sel: bool = be == selected_building
 		var prob: Dictionary = {} if ColonySys.is_npc(be.colony_id) else be.get_problem()
 		var lbl: Label3D = root.get_meta("icon_lbl")
@@ -1910,20 +1933,113 @@ func _ferret_has_clips(fn: Node3D) -> bool:
 	var a: AnimationPlayer = fn.get_meta("anim_player", null) as AnimationPlayer
 	return a != null and a.has_animation("Idle")
 
-func _drive_ferret_clip(fn: Node3D, anim: AnimationPlayer, fe: FerretEntity, moving: bool) -> void:
+## v16.25: sichtbarer Arbeitsplatz. Für die Spielregeln steht ein arbeitendes Frettchen in der Mitte seiner Kachel, also
+## unsichtbar im Haus oder im Baum. Gezeigt wird es davor. {} = kein Arbeitsplatz, sonst Ort, Blickrichtung und
+## "platz" (ob Amboss, Kochtopf usw. dazugehören). Nur Anzeige, die Spielregeln ändern sich nicht.
+const _SEITEN: Array = [Vector2(0, 1), Vector2(1, 0), Vector2(-1, 0), Vector2(0, -1)]
+func _arbeitsort(fe: FerretEntity) -> Dictionary:
+	var clip: String = FerretAnimDirector.arbeit(fe)
+	var kachel: Vector2i
+	match fe.work_state:
+		"HARVESTING", "TO_NODE":
+			kachel = fe.harvest_tile
+			var key: String = "%d,%d" % [kachel.x, kachel.y]
+			var mitte: Vector3 = tile_to_world3d(kachel.x, kachel.y)
+			for d in [_tree_nodes, _bush_nodes, _rock_nodes, _ore_nodes]:
+				if d.has(key) and is_instance_valid(d[key]["node"]): mitte = (d[key]["node"] as Node3D).position; break
+			var r: float = 0.92 if clip == "Mine" else 0.76
+			if clip == "Chop" and _tree_nodes.has(key):          # große Bäume brauchen mehr Abstand
+				r = clampf(float(_tree_nodes[key]["base_scale"]) / TREE_BASE_SCALE, 0.75, 1.3)
+			var weg: Vector3 = Vector3(-0.80, 0.0, 0.60) if posmod(fe.look_seed, 2) == 0 else Vector3(0.60, 0.0, -0.80)
+			return {"ort": mitte + weg * r, "blick": atan2(-weg.x, -weg.z), "platz": true}
+		"BUILDING", "TO_SITE":
+			if fe.construction_site == null: return {}
+			kachel = Vector2i((fe.construction_site as BuildingEntity).tile_x, (fe.construction_site as BuildingEntity).tile_y)
+		"WORKING", "TO_BUILDING", "RETURN":
+			if fe.assigned_building == null: return {}
+			kachel = Vector2i((fe.assigned_building as BuildingEntity).tile_x, (fe.assigned_building as BuildingEntity).tile_y)
+		_: return {}
+	var nr: int = maxi(0, (fe.assigned_building as BuildingEntity).assigned_workers.find(fe)) if fe.assigned_building != null else 0
+	# Freie Seiten zuerst, dabei die zur Kamera gewandten vor den hinteren
+	var frei: Array = []; var zu: Array = []
+	for s in _SEITEN:
+		var n := Vector2i(kachel.x + int(s.x), kachel.y + int(s.y))
+		var ok: bool = n.x >= 0 and n.y >= 0 and n.x < world_w and n.y < world_h
+		if ok:
+			var t: Dictionary = (world[n.x] as Array)[n.y]
+			ok = t.get("building") == null and str(t.get("biome", "")) != "WATER"
+		(frei if ok else zu).append(s)
+	if frei.is_empty(): frei = zu
+	var seite: Vector2 = frei[nr % frei.size()]
+	var zweiter: bool = (nr / frei.size()) % 2 == 1          # der Zweite an derselben Seite steht gegenüber
+	var quer := Vector2(absf(seite.y), absf(seite.x)) * (-1.0 if zweiter else 1.0)   # nach +x/+z, also halb zur Kamera
+	var p: Vector2; var blick: Vector2
+	if clip in FerretAnimDirector.ZUM_GEBAEUDE:
+		p = seite * 0.98 - quer * 0.42; blick = -seite
+	else:
+		p = seite * 0.96 - quer * 0.52; blick = quer
+	var m: Vector3 = tile_to_world3d(kachel.x, kachel.y)
+	return {"ort": m + Vector3(p.x, 0.0, p.y), "blick": atan2(blick.x, blick.y), "platz": not zweiter}
+
+## Den Platz nur neu suchen, wenn sich die Aufgabe ändert, sonst alle 30 Bilder (Nachbarn, Tätigkeit).
+func _arbeitsort_gemerkt(fn: Node3D, fe: FerretEntity) -> Dictionary:
+	if not (fe.work_state in ["WORKING", "HARVESTING", "BUILDING", "TO_NODE", "TO_BUILDING", "TO_SITE", "RETURN"]): return {}
+	var alt: Array = fn.get_meta("platz", [])
+	var bild: int = Engine.get_process_frames()
+	if not alt.is_empty() and alt[0] == fe.work_state and alt[1] == fe.harvest_tile and is_same(alt[2], fe.assigned_building) and is_same(alt[3], fe.construction_site) and bild < int(alt[4]): return alt[5]
+	var neu: Dictionary = _arbeitsort(fe)
+	fn.set_meta("platz", [fe.work_state, fe.harvest_tile, fe.assigned_building, fe.construction_site, bild + 30, neu])
+	return neu
+
+func _drive_ferret_clip(fn: Node3D, anim: AnimationPlayer, fe: FerretEntity, moving: bool, am_platz: bool, platz: bool) -> void:
 	var now: float = Time.get_ticks_msec() / 1000.0
 	var prev: String = str(fn.get_meta("cur_clip", ""))
 	var t0: float = float(fn.get_meta("clip_t0", now))
-	var want: String = FerretAnimDirector.pick(fe, moving, prev, now - t0, now)
+	var want: String = FerretAnimDirector.pick(fe, moving, prev, now - t0, now, am_platz)
+	# Kurze Denkpausen zwischen zwei Wegen nicht zeigen: "Idle" erst, wenn es eine Viertelsekunde so bleibt
+	if want == "Idle" and prev != "Idle" and prev != "" and not prev.begins_with("Sleep") and not FerretAnimDirector.is_one_shot(prev):
+		if not fn.has_meta("idle_ab"): fn.set_meta("idle_ab", now + 0.25)
+		if now < float(fn.get_meta("idle_ab")): want = prev
+	elif fn.has_meta("idle_ab"): fn.remove_meta("idle_ab")
 	if not anim.has_animation(want): want = "Idle"
 	var one_shot: bool = FerretAnimDirector.is_one_shot(want)
 	if want != prev:
 		anim.play(want, 0.18)     # weicher Übergang
-		anim.speed_scale = 1.0 if (one_shot or want.begins_with("Sleep")) else float(fn.get_meta("anim_base_speed", 1.0))
 		fn.set_meta("cur_clip", want)
 		fn.set_meta("clip_t0", now)
 	elif not anim.is_playing() and not one_shot:
 		anim.play(want)
+	# Bewegungen folgen dem Spieltempo (Pause = Standbild). Gesten und Einschlafen laufen immer gleich schnell.
+	anim.speed_scale = 1.0 if (one_shot or want.begins_with("Sleep")) else (1.0 if fe.play_state == "REST" else float(fn.get_meta("anim_base_speed", 1.0))) * GameState.game_speed
+	var last: String = FerretAnimDirector.last(fe) if want == "Carry" else ""
+	var wz: String = want + last + ("1" if platz else "0")
+	if str(fn.get_meta("wz", "")) != wz:
+		fn.set_meta("wz", wz); FerretTools.setzen(fn, want, last, platz)
+
+## Ort, Blickrichtung und Bewegung eines Frettchens. p = Ort nach den Spielregeln.
+func _ferret_zeigen(fn: Node3D, anim: AnimationPlayer, fe: FerretEntity, p: Vector3, steht: bool, dt: float) -> void:
+	var neu: bool = int(fn.get_meta("fe_id", 0)) != fe.get_instance_id()      # Knoten zeigt jetzt ein anderes Frettchen
+	if neu: fn.set_meta("fe_id", fe.get_instance_id()); fn.remove_meta("versatz"); fn.remove_meta("platz")
+	var platz: Dictionary = {} if fe.is_sleeping else _arbeitsort_gemerkt(fn, fe)
+	var ziel := Vector3.ZERO
+	if not platz.is_empty():
+		ziel = (platz["ort"] as Vector3) - p; ziel.y = 0.0
+		if not steht:                                          # auf den letzten Metern schon auf den Platz zulaufen
+			ziel = ziel.limit_length(1.4) * clampf(1.0 - (fe.target_pos - fe.pos).length(), 0.0, 1.0)
+	var versatz: Vector3 = fn.get_meta("versatz", Vector3.ZERO)
+	versatz = versatz.move_toward(ziel, 3.0 * dt)
+	fn.set_meta("versatz", versatz)
+	var am_platz: bool = steht and versatz.distance_to(ziel) < 0.05
+	var ort: Vector3 = p + versatz + Vector3(0.0, FERRET_Y - fe.dig_depth * 1.1, 0.0)
+	var schritt: Vector3 = ort - fn.position; schritt.y = 0.0
+	fn.position = ort
+	if neu: schritt = Vector3.ZERO
+	var laeuft: bool = (fe.target_pos - fe.pos).length() > 0.05 if not steht else not am_platz
+	var yaw: float = fn.rotation.y
+	if am_platz and not platz.is_empty(): yaw = float(platz["blick"])
+	elif laeuft and schritt.length() > 0.001: yaw = atan2(schritt.x, schritt.z) + FERRET_ROT_OFFSET
+	fn.rotation.y = lerp_angle(fn.rotation.y, yaw, 1.0 - exp(-10.0 * dt))
+	_drive_ferret_clip(fn, anim, fe, laeuft, am_platz, bool(platz.get("platz", false)) or fe.play_state == "REST")
 
 func _ferret_world_pos(fe: FerretEntity) -> Vector3:
 	var ftx: int = clampi(int(fe.pos.x), 0, world_w - 1)
@@ -1941,6 +2057,7 @@ func _on_ferret_died(f: RefCounted, _cause: String) -> void:
 		inst.free(); return
 	inst.scale = Vector3.ONE * FERRET_MODEL_SCALE
 	_disable_shadows(inst)
+	FerretLook.anziehen(inst, FerretLook.aus_zahl(fe.look_seed), fe.legendary_accessories if fe.is_legendary else [])
 	_ferret_root.add_child(inst)
 	inst.position = _ferret_world_pos(fe)
 	inst.rotation.y = randf() * TAU
@@ -1973,7 +2090,7 @@ func _update_mound(fn: Node3D, fe: FerretEntity, ground: Vector3) -> void:
 	m.position = ground
 	m.scale = Vector3.ONE * (0.4 + 0.6 * fe.dig_depth)
 
-func update_ferrets(ferrets: Array) -> void:
+func update_ferrets(ferrets: Array, dt: float = 0.016) -> void:
 	if not _anim_signals_connected:
 		_anim_signals_connected = true
 		GameState.ferret_died.connect(_on_ferret_died)
@@ -2088,7 +2205,7 @@ func update_ferrets(ferrets: Array) -> void:
 		if anim != null and anim.has_animation("Idle"):
 			# v15.6: echte Clips statt Hand-Posen (kein Wippen/Kippen mehr nötig)
 			bob_y = 0.0; rot_x = 0.0; rot_z = 0.0
-			_drive_ferret_clip(fn, anim, fe, (fe.target_pos - fe.pos).length() > 0.05 and not is_idle_at_work)
+			_ferret_zeigen(fn, anim, fe, Vector3(wp3.x + sub_x, wp3.y, wp3.z + sub_z), is_idle_at_work, dt)
 		elif anim != null:
 			if is_idle_at_work:
 				# Bug-Fix (v10.12): AnimationPlayer hat in Godot 4 keine
@@ -2106,24 +2223,26 @@ func update_ferrets(ferrets: Array) -> void:
 		fn.rotation.x = rot_x
 		fn.rotation.z = rot_z
 
-		fn.position = Vector3(wp3.x + sub_x, wp3.y + FERRET_Y + bob_y - fe.dig_depth * 1.1, wp3.z + sub_z)
+		if not _ferret_has_clips(fn):
+			fn.position = Vector3(wp3.x + sub_x, wp3.y + FERRET_Y + bob_y - fe.dig_depth * 1.1, wp3.z + sub_z)
+			var dir: Vector2 = fe.target_pos - fe.pos
+			if dir.length() > 0.05 and not is_idle_at_work:
+				fn.rotation.y = atan2(dir.x, dir.y) + FERRET_ROT_OFFSET
 		_update_mound(fn, fe, Vector3(wp3.x + sub_x, wp3.y, wp3.z + sub_z))
-		var dir: Vector2 = fe.target_pos - fe.pos
-		if dir.length() > 0.05 and not is_idle_at_work:
-			fn.rotation.y = atan2(dir.x, dir.y) + FERRET_ROT_OFFSET
 
 		# Feature (v11.9, Legendäre Frettchen): Accessoires + "Holy Glow" nur
 		# neu aufbauen, wenn sich das Legendär-Set tatsächlich geändert hat
 		# (Performance) - realistisch ändert sich das höchstens 1x pro
 		# Frettchen-Leben (beim Legendär-Werden), NIE danach.
-		var legend_key: String = ""
+		# v16.25: dazu gehören auch Fellfarbe und Alltagskleidung (look_seed). Stirbt ein Frettchen,
+		# rutschen die anderen in der Liste nach, der Schlüssel merkt das.
+		var legend_key: String = str(fe.look_seed)
 		if fe.is_legendary:
-			legend_key = ",".join(PackedStringArray(fe.legendary_accessories))
+			legend_key += "," + ",".join(PackedStringArray(fe.legendary_accessories))
 		if str(fn.get_meta("legend_key", "")) != legend_key:
-			_clear_ferret_accessories(fn)
-			if fe.is_legendary:
-				_attach_ferret_accessories(fn, fe.legendary_accessories)
-				_attach_holy_glow(fn)
+			FerretLook.anziehen(fn, FerretLook.aus_zahl(fe.look_seed), fe.legendary_accessories if fe.is_legendary else [])
+			_clear_holy_glow(fn)
+			if fe.is_legendary: _attach_holy_glow(fn)
 			fn.set_meta("legend_key", legend_key)
 		if fe.is_legendary:
 			var glow_light: OmniLight3D = fn.get_node_or_null("LegendaryFX/HolyGlowLight") as OmniLight3D
@@ -2132,117 +2251,12 @@ func update_ferrets(ferrets: Array) -> void:
 				# Phase zwischen mehreren legendären Frettchen.
 				glow_light.light_energy = 1.0 + 0.45 * absf(sin(Time.get_ticks_msec() * 0.0018 + float(i)))
 
-## Feature (v11.9, Legendäre Frettchen): entfernt alle Kind-Nodes des
-## LegendaryFX-Ankers (Accessoires + Glow-Licht/-Sprite) - Vorbereitung für
-## einen Neuaufbau nach einer Set-Änderung, siehe update_ferrets() oben.
-## Bug-Fix (v11.18): Accessoires hängen seit diesem Fix direkt an "fn"
-## (siehe _attach_ferret_accessories()), NICHT mehr am LegendaryFX-Anker -
-## dieser trägt jetzt nur noch den Holy-Glow-Effekt. Diese Funktion muss
-## deshalb BEIDE Stellen leeren: per Namens-Präfix markierte Accessoire-
-## Kinder direkt an "fn", plus alle Kinder von "LegendaryFX" (Glow-Licht/
-## -Sprite).
-func _clear_ferret_accessories(fn: Node3D) -> void:
-	for c in fn.get_children():
-		if str(c.name).begins_with("AccessoryItem_"): c.queue_free()
+## Entfernt Glow-Licht und -Kugel des LegendaryFX-Ankers. Kleidung und Accessoires räumt FerretLook.anziehen() selbst auf.
+func _clear_holy_glow(fn: Node3D) -> void:
 	var fx: Node3D = fn.get_node_or_null("LegendaryFX")
 	if fx != null:
-		for c in fx.get_children(): c.queue_free()
-
-## Feature (v11.9, Legendäre Frettchen): instanziiert das individuelle
-## Accessoire-Set (siehe FerretAccessories.pick_random_set()) unter dem
-## LegendaryFX-Anker des Frettchens.
-## Bug-Fix (v11.16): Nutzer meldete, dass Accessoires trotz korrekt
-## gefüllter Daten (Profil-Panel zeigt sie an) NICHT sichtbar im 3D-Modell
-## erscheinen, während "Holy Glow" (nativ per OmniLight3D/MeshInstance3D
-## erzeugt statt aus einer .glb geladen) einwandfrei rendert. Datei-Analyse
-## (Material-Werte, Mesh-Geometrie, glTF-Struktur) ergab KEINEN erkennbaren
-## Fehler in den .glb-Dateien selbst - ohne Godot-Editor liess sich die
-## exakte Ursache nicht abschliessend verifizieren. Dieses Logging macht
-## einen etwaigen stillen Lade-/Instanziierungs-Fehlschlag (z.B. falls
-## Godot die neu hinzugefügten .glb-Dateien noch nicht importiert hat)
-## sichtbar, statt ihn kommentarlos zu ignorieren - siehe General.md für
-## die vollständige Fehlersuche-Dokumentation dieser Session.
-## Bug-Fix (v11.18): Nutzer meldete per Screenshot ein riesiges, falsch
-## positioniertes Accessoire (Farbe passte zu "Schal") statt eines gar nicht
-## sichtbaren - das widerlegt die frühere Theorie eines Lade-Fehlschlags
-## und deutet auf ein Skalierungs-/Transform-Problem hin. Datei-seitig
-## (Material, Mesh-Geometrie, glTF-Struktur, Skalierungs-Rechnung von Hand)
-## liess sich KEIN Fehler finden, aber die vorherige Konstruktion (Accessoire
-## als Kind eines GEGEN-skalierten LegendaryFX-Ankers, der wiederum Kind des
-## 2.2x-skalierten Frettchens ist - zwei ineinander verschachtelte
-## Skalierungs-Stufen) war unnötig fehleranfällig. Jetzt: Accessoires
-## hängen DIREKT an "fn" (dem Frettchen-Root), mit Position UND Skalierung
-## explizit VORBERECHNET (durch FERRET_MODEL_SCALE geteilt) statt sich auf
-## eine automatische Aufhebung durch die Elternkette zu verlassen - weniger
-## Verschachtelung, weniger Fehlerüllen, leichter nachvollziehbar. Die
-## GLB-Dateien selbst wurden zusätzlich neu generiert (fehlende
-## Vertex-Normalen ergänzt, echte Lücke gegenüber der glTF-Spec-Empfehlung).
-func _attach_ferret_accessories(fn: Node3D, accessory_ids: Array) -> void:
-	for aid in accessory_ids:
-		var ad: Dictionary = FerretAccessories.get_accessory(str(aid))
-		if ad.is_empty():
-			push_warning("FerretAccessories: unbekannte Accessoire-ID '%s'" % str(aid))
-			continue
-		var scene: PackedScene = ACCESSORY_SCENES.get(str(aid), null) as PackedScene
-		if scene == null:
-			push_warning("Accessoire-Szene nicht geladen (preload fehlgeschlagen?): '%s'" % str(aid))
-			continue
-		var acc_inst := scene.instantiate() as Node3D
-		if acc_inst == null:
-			push_warning("Accessoire '%s': instantiate() lieferte kein Node3D (Szenen-Root falscher Typ?)." % str(aid))
-			continue
-		acc_inst.name = "AccessoryItem_" + str(aid)
-		_disable_shadows(acc_inst)
-		acc_inst.visible = true
-		# Bug-Fix (v11.20): zusätzlich zum Skalierungs-Fix aus v11.19 wurde
-		# ein Achsen-Konventionsfehler in den .glb-Dateien selbst behoben
-		# (trimesh baut Primitive standardmässig mit "Höhe" entlang der
-		# Z-Achse, glTF/Godot erwarten Y-als-oben) - betraf v.a. Kopf-
-		# Accessoires (Krone/Zylinder/Zauberhut), die dadurch "liegend" statt
-		# "stehend" erschienen und ür ins Frettchen hineinstecken konnten.
-		# Siehe General.md für Details zur Korrektur der .glb-Dateien selbst.
-		# Revert (v11.23): der v11.22-Versuch (Position durch
-		# FERRET_MODEL_SCALE teilen + acc_inst.scale = 1/FERRET_MODEL_SCALE)
-		# beruhte auf einer FALSCHEN Annahme - dass die "offset"-Werte in
-		# FerretAccessories.gd als reale End-Meter gedacht seien und noch
-		# eine Gegen-Skalierung fehlte. Tatsächlich war aber der Zylinderhut
-		# bereits VOR diesem Versuch korrekt positioniert (vom Nutzer in
-		# v11.21 bestätigt) - d.h. die Offsets waren schon immer für genau
-		# DIESES Setup kalibriert (direktes Kind von "fn", keine
-		# Gegen-Skalierung; die .glb-Meshes selbst wurden bewusst klein
-		# gebaut, damit sie durch fn's 2.2x-Skalierung auf sichtbare Grösse
-		# aufgeblasen werden). Der v11.22-Fix hat dadurch alle Accessoires
-		# zusätzlich um 2.2x verkleinert UND ihre Weltposition von
-		# offset*2.2 auf schlicht offset reduziert - Nutzer-Feedback:
-		# Accessoires danach komplett unsichtbar (vermutlich zu klein und zu
-		# tief im Körper-Mesh vergraben). Zurück zum Original-Verhalten:
-		# acc_inst OHNE eigene Skalierung, Position direkt = offset (wird
-		# über fn's geerbte 2.2x-Skalierung automatisch korrekt aufgeblasen
-		# UND positioniert).
-		# Fix v11.24 (auf Basis exakter trimesh-Vermessung von ferret.glb,
-		# statt Schätzwerten): Body_mesh belegt exakt X[-0.065,0.065]
-		# Y[0.13,0.27] Z[-0.21,0.21], Head_mesh exakt X[-0.05,0.05]
-		# Y[0.19,0.29] Z[0.21,0.33] - beide stossen bei Z=0.21 NAHTLOS
-		# aneinander (kein Lücken-/Kehlbereich). NECK-Accessoires (Fliege/
-		# Schal/Medaille) lagen bisher bei Z≈0.18-0.19 - das ist WEIT INNEN
-		# in der massiven Body-Box (numerisch bestätigt), daher unsichtbar.
-		# Tatsächlich gibt es aber eine echte Lücke: für Y<0.19 (unterhalb
-		# von Head_mesh) UND Z>0.21 (ausserhalb von Body_mesh) existiert GAR
-		# KEINE Geometrie ("Kehlnische" unterhalb des Kopfes). Neue Offsets
-		# für BOWTIE/MEDAL/SCARF liegen jetzt in genau dieser Nische (siehe
-		# FerretAccessories.gd für die einzelnen, per Mesh-Extents
-		# durchgerechneten Werte). CAPE bekommt zusätzlich ein optionales
-		# "rot_x" (X-Achsen-Rotation): eine an Y hängende, papierdünne
-		# Flagge kollidiert bei JEDER Z-Position innerhalb der Body-Box
-		# zwangsläufig mit deren massivem Volumen (Y=0.13-0.27 UND
-		# Z=-0.21..0.21 überschneiden sich mit dem Körper komplett). Mit
-		# rot_x=PI/2 wird die Flagge stattdessen zu einem dünnen,
-		# waagerechten Rücken-Umhang, der OBERHALB der Body-Mesh-Oberkante
-		# (Y=0.27) aufliegt statt durch den Körper zu clippen.
-		acc_inst.position = ad.get("offset", Vector3.ZERO) as Vector3
-		acc_inst.rotation.x = float(ad.get("rot_x", 0.0))
-		acc_inst.rotation.y = float(ad.get("rot_y", 0.0))
-		fn.add_child(acc_inst)
+		for c in fx.get_children():
+			fx.remove_child(c); c.queue_free()
 
 ## Feature (v11.9, Legendäre Frettchen): "Holy Glow" - ein warmes, goldenes
 ## Licht (OmniLight3D, in update_ferrets() sanft pulsierend) plus eine kleine

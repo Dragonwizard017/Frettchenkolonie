@@ -14,8 +14,8 @@ const MODELS := {
 	"station": "res://assets/station.glb",
 	"depot": "res://assets/depot.glb",
 }
-const LOCO_HITCH: float = 1.27       # analog RailRenderer
-const WAGON_SPACING: float = 0.66
+const LOCO_HITCH: float = 1.66       # analog RailRenderer, hier in Metern
+const WAGON_SPACING: float = 1.40
 
 func _ready() -> void:
 	var a := OS.get_cmdline_user_args()

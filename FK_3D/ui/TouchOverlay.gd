@@ -55,15 +55,23 @@ func _ready() -> void:
 ## Erzeugt einen Touch-Button mit rundem Hintergrund.
 ## sz  = Größe in Pixel (quadratisch)
 ## col = Hintergrundfarbe
-const TOUCH_PANELS: Array = ["TechTreePanel", "AchievementPanel", "ExpeditionPanel", "GraveyardPanel",
-	"DistrictPanel", "ColonyPanel", "LinePanel", "WorldMapPanel", "NeighborPanel"]
+const HUD: GDScript = preload("res://ui/HUD.gd")   # Gruppen und Fenster: HUD.GRUPPEN
 var _is_fp: bool = false
-var _gated: Array = []      # [Knopf, Fenstername]
+var _gated: Array = []      # [Knopf, Fenstername, Gruppen-ID]
+var _grp_btns: Dictionary = {}   # Gruppen-ID -> Knopf
+var _gruppe: String = ""         # offene Gruppe
 
 func _process(_dt: float) -> void:
 	if not visible: return
+	offset_bottom = UITheme.free_bottom(self) - get_viewport_rect().size.y   # Knöpfe über die Bauleiste heben
+	var offen: Dictionary = {}
 	for g in _gated:
-		(g[0] as Control).visible = not _is_fp and FeatureGate.is_open(str(g[1]))
+		var auf: bool = not _is_fp and FeatureGate.is_open(str(g[1]))
+		(g[0] as Control).visible = auf and g[2] == _gruppe
+		if auf: offen[g[2]] = true
+	for id in _grp_btns:
+		(_grp_btns[id] as Button).visible = offen.has(id)
+		(_grp_btns[id] as Button).modulate = UITheme.C_ACCENT_HI if id == _gruppe else Color.WHITE
 
 func _touch_btn(label: String, sz: int = 56, col: Color = Color(UITheme.C_PANEL, 0.88)) -> Button:
 	var b := Button.new()
@@ -186,33 +194,24 @@ func _build_action_buttons() -> void:
 	base.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(base)
 
-	# Obere Reihe: Panel-Buttons
-	var top_row := HBoxContainer.new()
-	top_row.name = "TopRow"
-	top_row.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	top_row.offset_right = 0; top_row.offset_top = 0
-	top_row.offset_left = -512; top_row.offset_bottom = 52
-	top_row.add_theme_constant_override("separation", 6)
-	base.add_child(top_row)
-
-	var panel_buttons: Array = [
-		["🔬", "TechTree",       func(): _open_panel("TechTreePanel")],
-		["🏆", "Achievements",   func(): _open_panel("AchievementPanel")],
-		["🗺️", "Expeditionen",   func(): _open_panel("ExpeditionPanel")],
-		["🪦", "Gräberfeld",     func(): _open_panel("GraveyardPanel")],
-		["🏘️", "Bezirke",        func(): _open_panel("DistrictPanel")],
-		["🏛️", "Kolonien",       func(): _open_panel("ColonyPanel")],
-		["🚂", "Linien",         func(): _open_panel("LinePanel")],
-		["🧭", "Weltkarte",      func(): _open_panel("WorldMapPanel")],
-		["🤝", "Nachbarn",       func(): _open_panel("NeighborPanel")],
-	]
-	for pd in panel_buttons:
-		var b := _touch_btn(pd[0], 48)
-		b.tooltip_text = pd[1] as String
-		b.pressed.connect(pd[2])
-		top_row.add_child(b)
-		_iso_only_group.append(b)
-		_gated.append([b, TOUCH_PANELS[_gated.size()]])
+	# Obere Reihe: die drei Gruppen, darüber die Fenster der offenen Gruppe
+	var rows: Array = []
+	for o in [["SubRow", -58.0], ["TopRow", 0.0]]:
+		var r := HBoxContainer.new(); r.name = o[0]
+		r.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+		r.offset_right = 0; r.offset_left = -290; r.offset_top = o[1]; r.offset_bottom = float(o[1]) + 52.0
+		r.add_theme_constant_override("separation", 6); r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		base.add_child(r); rows.append(r)
+	for g in HUD.GRUPPEN:
+		var gid: String = str(g["id"])
+		var gb := _touch_btn(str(g["icon"]), 48); gb.tooltip_text = str(g["name"])
+		gb.pressed.connect(func(): _gruppe = "" if _gruppe == gid else gid)
+		rows[1].add_child(gb); _grp_btns[gid] = gb
+		for it in g["items"]:
+			var b := _touch_btn(str(it[1]), 48); b.tooltip_text = str(it[2])
+			var panel: String = it[3]
+			b.pressed.connect(func(): _gruppe = ""; _open_panel(panel))
+			rows[0].add_child(b); _gated.append([b, panel, gid])
 
 	# Mittlere Reihe: Spielsteuerung
 	var mid_row := HBoxContainer.new()

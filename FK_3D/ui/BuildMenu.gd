@@ -1,9 +1,46 @@
-## BuildMenu.gd
+## BuildMenu.gd - Bauleiste am unteren Bildrand (v16.25)
+## Unten: Epoche, "Zuletzt gebaut", 7 Kategorien, Suche. Ein Klick auf eine Kategorie öffnet darüber
+## eine Reihe Karten, ein zweiter Klick (oder ESC) schließt sie. Neues Gebäude = in KATEGORIEN eintragen
+## (tools/Regeln.gd prüft, dass keins fehlt) und mit tools/Vorschaubilder.tscn ein Bild erzeugen.
 extends Control
 
-var _container: VBoxContainer = null
+## Einträge: Gebäude-ID oder Werkzeug "MODUS:UNTERART" (siehe GameState.set_placement)
+const KATEGORIEN: Array = [
+	{"id": "WOHNEN", "name": "Wohnen", "icon": "🏠", "items": ["HOUSE", "GATHERING_PLACE", "TAVERN", "BATHHOUSE", "THEATER", "NURSERY", "GRAVEYARD", "TOWN_HALL"]},
+	{"id": "ESSEN", "name": "Essen & Wasser", "icon": "🍎", "items": ["WELL", "BERRY_GATHERER", "HUNTER_HUT", "GARDEN", "FARMHOUSE", "FIELD:SET", "FIELD:CLEAR",
+		"COOKHOUSE", "FOOD_STORE", "WATER_PUMP", "WATER_TOWER", "RESERVOIR", "DAM", "IRRIGATION", "AQUEDUCT"]},
+	{"id": "ROHSTOFFE", "name": "Rohstoffe", "icon": "🪓", "items": ["LUMBERJACK", "FORESTER", "QUARRY", "IRON_MINE", "COAL_MINE"]},
+	{"id": "WERK", "name": "Werkstätten", "icon": "🔨", "items": ["SAWMILL", "WORKSHOP", "WATERWHEEL", "SMELTER", "DYNAMITE_WORKSHOP", "BLAST_FURNACE", "MACHINE_FACTORY"]},
+	{"id": "LAGER", "name": "Lager & Bauen", "icon": "📦", "items": ["STORAGE", "LARGE_STORAGE", "WAREHOUSE", "CONSTRUCTION_YARD_1", "CONSTRUCTION_YARD_2", "ENGINEERS_GUILD", "CONSTRUCTION_OFFICE"]},
+	{"id": "REISEN", "name": "Reisen & Wissen", "icon": "🧭", "items": ["RESEARCH_HUT", "EXPEDITION_CAMP", "DISTRICT_GATE", "OBSERVATORY", "STATION", "DEPOT", "RAIL:PLACE", "RAIL:REMOVE"]},
+	{"id": "GESTALTEN", "name": "Gestalten", "icon": "🌷", "items": ["PATH:DIRT", "PATH:STONE", "PATH:PLANKS", "TERRAIN:RAISE", "TERRAIN:DYNAMITE",
+		"DECO_FLOWERS", "DECO_BUSH", "DECO_MUSHROOM", "DECO_STONES", "DECO_LANTERN", "STATUE"]},
+]
+const WERKZEUGE: Dictionary = {
+	"FIELD:SET": {"name": "Feld setzen", "icon": "🌾", "hint": "Ziehen zum Malen, nur auf Wiesen"},
+	"FIELD:CLEAR": {"name": "Feld entfernen", "icon": "🚫", "hint": "Ziehen zum Entfernen"},
+	"RAIL:PLACE": {"name": "Gleis legen", "icon": "🛤️", "hint": "Ziehen zum Malen, nur flach, nicht über Wasser oder Gebirge"},
+	"RAIL:REMOVE": {"name": "Gleis entfernen", "icon": "🚫", "hint": "Ziehen zum Entfernen"},
+	"PATH:DIRT": {"icon": "👣", "hint": "Ziehen zum Malen"},
+	"PATH:STONE": {"icon": "👣", "hint": "Ziehen zum Malen"},
+	"PATH:PLANKS": {"icon": "👣", "hint": "Ziehen zum Malen"},
+	"TERRAIN:RAISE": {"name": "Erde aufschütten", "icon": "⛰️", "hint": "Hebt das Gelände an. Ziehen zum Malen"},
+	"TERRAIN:DYNAMITE": {"name": "Sprengstoff", "icon": "🧨", "hint": "Senkt das Gelände ab. Klick legt, noch ein Klick zündet"},
+}
+const ZULETZT: String = "ZULETZT"
+const MAX_ZULETZT: int = 8
+const CFG_PATH: String = "user://bauleiste.cfg"
+const MAX_BREITE: float = 1240.0
+const KARTE: Vector2 = Vector2(116, 112)
+
+var _container: HBoxContainer = null    # die Karten
+var _strip: ScrollContainer = null
+var _info: Label = null                 # Hinweis neben den Karten (nichts gefunden, noch gesperrt ...)
 var _epoch_btn: Button = null
-var _collapsed: bool = false
+var _suchfeld: LineEdit = null
+var _kat_btns: Dictionary = {}          # Kategorie-ID -> Button
+var _offen: String = ""                 # offene Kategorie, "" = zu
+var _zuletzt: Array = []                # zuletzt gebaute Gebäude-IDs, neueste zuerst
 
 # v15.7: Tooltip beim Hovern über Gebäude (Beschreibung + Produktionsdaten, siehe BuildingTooltip)
 var _tip: PanelContainer = null
@@ -17,22 +54,119 @@ const TIP_WIDTH: float = 340.0
 const TIP_DELAY: float = 0.25
 
 func _ready() -> void:
-	_container  = get_node_or_null("Outer/ScrollContainer/VBoxContainer")
-	_epoch_btn  = get_node_or_null("Outer/Header/EpochBtn")
-	if _epoch_btn: _epoch_btn.pressed.connect(_on_epoch_btn_pressed)
-	var toggle: Button = get_node_or_null("Outer/Header/ToggleBtn")
-	if toggle: toggle.pressed.connect(_toggle_collapse)
+	_lade_zuletzt()
+	_baue_leiste()
+	get_viewport().size_changed.connect(_breite_anpassen)
+	_breite_anpassen()
 	GameState.build_menu_update_requested.connect(refresh)
 	GameState.placement_mode_changed.connect(func(_m,_s): refresh())
 	GameState.state_changed.connect(_on_state_changed)
+	GameState.building_placed.connect(_on_building_placed)
 	visibility_changed.connect(_tip_hide)
 	call_deferred("_build_tip")
 
-## Bug-Fix (fehlender Epochen-Button): Klick auf den Epochen-Button im Header
-## versucht direkt, die nächste Epoche freizuschalten. Davor gab es überhaupt
-## keinen dauerhaft sichtbaren Weg dafür - der alte Unlock-Button erschien nur
-## ganz unten in der Liste und auch nur, wenn man sich die Epoche bereits
-## leisten konnte.
+func _baue_leiste() -> void:
+	var outer := VBoxContainer.new(); outer.name = "Outer"
+	outer.add_theme_constant_override("separation", 6); add_child(outer)
+	_strip = ScrollContainer.new(); _strip.name = "Karten"
+	_strip.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_strip.custom_minimum_size = Vector2(0, KARTE.y + 12.0); _strip.visible = false
+	_strip.get_h_scroll_bar().custom_minimum_size.y = 8.0   # das Theme gibt der Leiste sonst keine Höhe
+	outer.add_child(_strip)
+	var reihe := HBoxContainer.new(); reihe.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	reihe.alignment = BoxContainer.ALIGNMENT_CENTER; _strip.add_child(reihe)
+	_container = HBoxContainer.new(); _container.name = "Liste"
+	_container.add_theme_constant_override("separation", 6); reihe.add_child(_container)
+	_info = UITheme.lbl("", "Muted"); _info.visible = false; reihe.add_child(_info)
+
+	var hdr := HBoxContainer.new(); hdr.name = "Header"
+	hdr.add_theme_constant_override("separation", 4); outer.add_child(hdr)
+	_epoch_btn = UITheme.btn("Epoche 1", "", Vector2(136, 52)); _epoch_btn.name = "EpochBtn"
+	_epoch_btn.add_theme_font_size_override("font_size", 12)
+	_epoch_btn.clip_text = true
+	_epoch_btn.pressed.connect(_on_epoch_btn_pressed); hdr.add_child(_epoch_btn)
+	_kat_knopf(hdr, ZULETZT, "Zuletzt", "🕘", UITheme.C_TEXT)
+	for k in KATEGORIEN: _kat_knopf(hdr, str(k["id"]), str(k["name"]), str(k["icon"]), UITheme.CAT_COLORS[k["id"]])
+	_suchfeld = LineEdit.new(); _suchfeld.name = "Suche"
+	_suchfeld.placeholder_text = "Suchen …"; _suchfeld.clear_button_enabled = true
+	_suchfeld.custom_minimum_size = Vector2(130, 0); _suchfeld.add_theme_font_size_override("font_size", 14)
+	_suchfeld.tooltip_text = "Name oder Ware eingeben, z. B. Wasser. Enter wählt den ersten Treffer."
+	_suchfeld.text_changed.connect(func(_t): refresh())
+	_suchfeld.text_submitted.connect(_on_suche_enter)
+	hdr.add_child(_suchfeld)
+
+func _kat_knopf(hdr: Control, id: String, titel: String, icon: String, farbe: Color) -> void:
+	var b := UITheme.btn("", "BuildItem", Vector2(76, 52)); b.name = "Kat_" + id
+	b.toggle_mode = true; b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; b.clip_contents = true
+	b.tooltip_text = "Zuletzt gebaut" if id == ZULETZT else titel
+	var vb := VBoxContainer.new(); vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vb.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	vb.alignment = BoxContainer.ALIGNMENT_CENTER; vb.add_theme_constant_override("separation", -2); b.add_child(vb)
+	for teil in [[icon, 20, farbe], [titel, 12, UITheme.C_TEXT]]:
+		var l := UITheme.lbl(str(teil[0])); l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.clip_text = true
+		l.add_theme_font_size_override("font_size", int(teil[1])); l.add_theme_color_override("font_color", teil[2])
+		vb.add_child(l)
+	b.pressed.connect(func(): open_category("" if _offen == id and _suchfeld.text == "" else id))
+	hdr.add_child(b); _kat_btns[id] = b
+
+func _breite_anpassen() -> void:
+	var breite: float = minf(get_viewport_rect().size.x - 16.0, MAX_BREITE)
+	# große UI-Skalierung = wenig Platz: Knöpfe schmaler, unter den Symbolen kleinere Schrift
+	var eng: bool = breite < 1100.0
+	_epoch_btn.custom_minimum_size.x = 132.0 if eng else 136.0
+	_epoch_btn.add_theme_font_size_override("font_size", 10 if eng else 12)
+	_suchfeld.custom_minimum_size.x = 92.0 if eng else 130.0
+	for id in _kat_btns:
+		var b := _kat_btns[id] as Button
+		b.custom_minimum_size.x = 60.0 if eng else 76.0
+		(b.get_child(0).get_child(1) as Label).add_theme_font_size_override("font_size", 10 if eng else 12)
+	offset_left = -breite * 0.5; offset_right = breite * 0.5
+
+## Öffnet eine Kategorie (ID aus KATEGORIEN oder ZULETZT); "" schließt die Kartenreihe.
+func open_category(id: String) -> void:
+	_offen = id
+	_suchfeld.text = ""; _suchfeld.release_focus()
+	_strip.scroll_horizontal = 0
+	refresh(true)
+
+func _input(event: InputEvent) -> void:
+	# Klick außerhalb beendet die Texteingabe, sonst blieben die Kameratasten gesperrt
+	if event is InputEventMouseButton and (event as InputEventMouseButton).pressed and _suchfeld.has_focus() \
+			and not _suchfeld.get_global_rect().has_point((event as InputEventMouseButton).position):
+		_suchfeld.release_focus()
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	# ESC schließt erst die Kartenreihe; Platzieren abbrechen und Pause macht weiter der GameController
+	if not is_visible_in_tree() or not event.is_pressed() or (event as InputEventKey).keycode != KEY_ESCAPE: return
+	if not GameState.placement_mode.is_empty() or not _strip.visible: return
+	open_category(""); get_viewport().set_input_as_handled()
+
+func _on_suche_enter(_t: String) -> void:
+	_suchfeld.release_focus()
+	for c in _container.get_children():
+		if c is Button and not c.is_queued_for_deletion() and not (c as Button).disabled:
+			(c as Button).pressed.emit(); return
+
+# ── Zuletzt gebaut ───────────────────────────────────────────────────────────
+func _on_building_placed(b) -> void:
+	# nur, was der Spieler selbst setzt (nicht Startgebäude oder das Gründungspaket einer Kolonie)
+	if b == null or GameState.placement_mode != "BUILDING" or str(GameState.placement_sub) != str(b.id): return
+	_zuletzt.erase(str(b.id)); _zuletzt.push_front(str(b.id))
+	if _zuletzt.size() > MAX_ZULETZT: _zuletzt.resize(MAX_ZULETZT)
+	var cf := ConfigFile.new(); cf.set_value("bau", "zuletzt", _zuletzt); cf.save(CFG_PATH)
+	if _offen == ZULETZT: refresh()
+
+func _lade_zuletzt() -> void:
+	var cf := ConfigFile.new()
+	if cf.load(CFG_PATH) != OK: return
+	var liste: Variant = cf.get_value("bau", "zuletzt", [])
+	if liste is Array:
+		for id in liste:
+			if BuildingData.BUILDINGS.has(str(id)) and _zuletzt.size() < MAX_ZULETZT: _zuletzt.append(str(id))
+
+# ── Epoche ───────────────────────────────────────────────────────────────────
+## Versucht, die nächste Epoche freizuschalten.
 func _on_epoch_btn_pressed() -> void:
 	var next_id: String = TechTreeSys.get_next_epoch_id()
 	if next_id == "":
@@ -46,114 +180,6 @@ func _on_epoch_btn_pressed() -> void:
 		else:
 			GameState.notify("Nicht genug Wissenspunkte für die nächste Epoche!")
 	refresh()
-
-## Bug-Fix (v14.3, gemeldet: "das Baufeld lässt sich nicht einklappen"):
-## _toggle_collapse() hat bisher NUR die Bauliste (ScrollContainer)
-## unsichtbar gemacht - das Panel selbst (BuildMenu, dieses Control hier)
-## hatte aber eine FEST codierte Breite (offset_right = 224 in
-## Main.gd._build_build_menu()), die sich nie geändert hat. Eingeklappt
-## stand also weiterhin ein leerer, 224px breiter, dunkler Balken über der
-## Karte - sah für Spieler exakt so aus, als würde gar nichts passieren.
-## Jetzt wird beim Einklappen zusätzlich die Panelbreite selbst auf einen
-## schmalen Streifen (nur Kopfzeile mit dem Umschalt-Button) reduziert, und
-## der Button zeigt ">>"/"<<"  passend zum aktuellen Zustand.
-const EXPANDED_WIDTH: float = 216.0
-const COLLAPSED_WIDTH: float = 52.0
-
-func _toggle_collapse() -> void:
-	_collapsed = !_collapsed
-	var sc: Control = get_node_or_null("Outer/ScrollContainer")
-	if sc: sc.visible = !_collapsed
-	var epoch_btn_node: Control = get_node_or_null("Outer/Header/EpochBtn")
-	if epoch_btn_node: epoch_btn_node.visible = !_collapsed
-	offset_right = COLLAPSED_WIDTH if _collapsed else EXPANDED_WIDTH
-	var toggle: Button = get_node_or_null("Outer/Header/ToggleBtn")
-	if toggle: toggle.text = ">>" if _collapsed else "<<"
-
-## v15.8 (Performance-Fix): das Menü wurde jede Sekunde komplett neu gebaut (~350 ms wegen der
-## RichText-Karten = Ruckler im Sekundentakt). Jetzt nur noch, wenn sich der Inhalt WIRKLICH ändert -
-## erkannt an einer Signatur (freigeschaltete Gebäude, Auswahl, Bezahlbarkeit der Kosten).
-var _last_sig: String = ""
-
-func _menu_signature() -> String:
-	var parts: PackedStringArray = []
-	parts.append(str(TechTreeSys.get_epoch()))
-	parts.append("%s:%s" % [GameState.placement_mode, str(GameState.placement_sub)])
-	parts.append("1" if GameState.dev_all_buildings else "0")
-	parts.append("F1" if ExploreSys.enabled else "F0")
-	var all_b: Dictionary = BuildingData.BUILDINGS
-	for bid in TechTreeSys.get_unlocked_buildings():
-		if not all_b.has(bid): continue
-		var costs: Dictionary = (all_b[bid] as Dictionary).get("costs", {}) as Dictionary
-		var bits: String = "1" if BuildingSys.can_build(str(bid)) else "0"
-		for res in costs: bits += "1" if ResourceSys.has(str(res), float(costs[res])) else "0"
-		parts.append(str(bid) + bits)
-	for ptype in BuildingData.PATH_TYPES:
-		var pc: Dictionary = (BuildingData.PATH_TYPES[ptype] as Dictionary).get("costs", {}) as Dictionary
-		parts.append(str(ptype) + ("1" if ResourceSys.can_afford(pc) else "0"))
-	parts.append("R" + ("1" if ResourceSys.can_afford(RailSys.RAIL_COSTS) else "0"))
-	parts.append("S" + ("1" if ResourceSys.has("STONE", 2) else "0"))
-	parts.append("D" + str(int(float(ResourceSys.resources.get("DYNAMITE", 0.0)))))
-	return "|".join(parts)
-
-func refresh(force: bool = false) -> void:
-	if not is_inside_tree() or _container == null: return
-	var sig: String = _menu_signature()
-	if not force and sig == _last_sig and _container.get_child_count() > 0:
-		_update_epoch_btn()     # billig; Forschungspunkte ändern den Text, ohne dass sich die Einträge ändern
-		return
-	_last_sig = sig
-	# v15.8: das Menü wird im 1-Sekunden-Takt neu aufgebaut (Kauf-Sperren aktuell halten). Der Tooltip
-	# darf dabei NICHT schließen (war der Fehler: er verschwand nach <= 1 s), sondern wird danach
-	# an den neuen Eintrag gebunden. Schließen tut ihn nur noch: Maus weg, Klick, Menü weg.
-	var keep_tip: String = _tip_bid if (_tip != null and _tip.visible) else ""
-	for c in _container.get_children(): c.queue_free()
-	var unlocked: Array = TechTreeSys.get_unlocked_buildings()
-	_update_epoch_btn()
-	var all_b: Dictionary = BuildingData.BUILDINGS
-	var type_order: Array = ["BUILDER","HOUSING","STORAGE","COLLECTOR","PROCESSOR",
-		"MULTIPROCESSOR","HUNTER","FARMHOUSE","FORESTER","HAPPINESS","WATERWHEEL","DAM","DISTRICT_GATE","TOWN_HALL","EXPLORER","STATION","DEPOT","EXPEDITION","GRAVEYARD"]
-	var type_labels: Dictionary = {
-		"BUILDER":"Bauhöfe","HOUSING":"Wohnen","STORAGE":"Lager","COLLECTOR":"Sammler",
-		"PROCESSOR":"Verarbeitung","MULTIPROCESSOR":"Küche","HUNTER":"Jagd",
-		"FARMHOUSE":"Landwirtschaft","FORESTER":"Forstwirtschaft","HAPPINESS":"Glück",
-		"WATERWHEEL":"Wasserrad","DAM":"Dämme","DISTRICT_GATE":"Bezirke","TOWN_HALL":"Kolonie","EXPLORER":"Erkundung","STATION":"Bahnhöfe","DEPOT":"Depots","EXPEDITION":"Expeditionen","GRAVEYARD":"Gedenkstätte"}
-	for btype in type_order:
-		var ids: Array = []
-		for bid in unlocked:
-			if not all_b.has(bid): continue
-			var bd: Dictionary = all_b[bid] as Dictionary
-			# v16.6: Erkundungsstation nur auf Entdeckerkarten (Nebel) sinnvoll
-			if btype == "EXPLORER" and not ExploreSys.enabled and not GameState.dev_all_buildings: continue
-			if str(bd.get("type","")) == btype and str(bd.get("type","")) != "DECO": ids.append(str(bid))
-		if ids.is_empty(): continue
-		_add_header(str(type_labels.get(btype, btype)))
-		for bid in ids: _add_building_btn(str(bid))
-		# Feature (v14.5, Timberborn-Feld-System): Feld-Werkzeug direkt unter
-		# dem Bauernhof-Button, nur sichtbar, sobald FARMHOUSE freigeschaltet
-		# ist (sonst gäbe es noch gar kein Gebäude, das Felder bewirtschaftet).
-		if btype == "FARMHOUSE":
-			_add_field_btn("SET", "🌾 Feld setzen", "Kostenlos  Drag=malen  nur auf Wiesen")
-			_add_field_btn("CLEAR", "🚫 Feld entfernen", "Drag=malen")
-	# Feature (v16.2, Schiene): Gleis-Werkzeug, sichtbar sobald Bahnhöfe freigeschaltet sind.
-	if "STATION" in unlocked or GameState.dev_all_buildings:
-		_add_header("Gleise")
-		_add_rail_btn("PLACE", "🛤️ Gleis legen", RailSys.RAIL_COSTS, "ziehen zum Malen · nur flach, kein Wasser/Gebirge")
-		_add_rail_btn("REMOVE", "🚫 Gleis entfernen", {}, "ziehen zum Entfernen")
-	_add_header("Wege")
-	for ptype in BuildingData.PATH_TYPES: _add_path_btn(str(ptype))
-	var decos: Array = []
-	for bid in unlocked:
-		if not all_b.has(bid): continue
-		if str((all_b[bid] as Dictionary).get("type","")) == "DECO": decos.append(str(bid))
-	if not decos.is_empty():
-		_add_header("Dekorationen")
-		for bid in decos: _add_building_btn(str(bid))
-	_add_header("Terrain")
-	_add_terrain_btn("RAISE","Erde aufschütten","2 Stein/Tile  Drag=malen", ResourceSys.has("STONE",2))
-	var dyn: int = int(float(ResourceSys.resources.get("DYNAMITE",0.0)))
-	_add_terrain_btn("DYNAMITE","Sprengstoff (%d)" % dyn,"1 Dynamit  Klick=Legen  Nochmal=Zünden", dyn>=1)
-	if keep_tip != "": _tip_rebind(keep_tip)
 
 ## Aktualisiert Text/Status des Epochen-Buttons im Header (zeigt aktuelle
 ## Epoche; falls eine nächste Epoche verfügbar ist, deren Namen + Kosten;
@@ -186,112 +212,156 @@ func _update_epoch_btn() -> void:
 	_epoch_btn.disabled = not can
 	_epoch_btn.theme_type_variation = "PrimaryButton" if can else ""
 
-func _add_header(text: String) -> void:
-	# v15.0: Abschnittskopf als Versalien in Akzentfarbe (statt "-- Text --")
-	if _container.get_child_count() > 0:
-		var gap := Control.new(); gap.custom_minimum_size = Vector2(0, 2); _container.add_child(gap)
-	var lbl := UITheme.lbl(text.to_upper(), "Subheading")
-	_container.add_child(lbl)
+# ── Welche Einträge? ─────────────────────────────────────────────────────────
+## Freigeschaltet und auf dieser Karte sinnvoll?
+func _verfuegbar(e: String, unlocked: Array) -> bool:
+	if e.begins_with("FIELD:"): return "FARMHOUSE" in unlocked
+	if e.begins_with("RAIL:"): return "STATION" in unlocked or GameState.dev_all_buildings
+	if e.contains(":"): return true
+	# v16.6: Erkundungsstation nur auf Entdeckerkarten (Nebel) sinnvoll
+	if e == "OBSERVATORY" and not ExploreSys.enabled and not GameState.dev_all_buildings: return false
+	return e in unlocked
 
-func _add_building_btn(bid: String) -> void:
-	var all_b: Dictionary = BuildingData.BUILDINGS
-	if not all_b.has(bid): return
-	var data: Dictionary = all_b[bid] as Dictionary
-	var can: bool = BuildingSys.can_build(bid) or GameState.dev_all_buildings
-	var btn: Button = _make_btn(str(data.get("icon","?"))+"  "+str(data.get("name",bid)), _costs_rich(data.get("costs",{}) as Dictionary), can)
-	if GameState.placement_mode == "BUILDING" and GameState.placement_sub == bid:
-		_mark_selected(btn)
-	var b: String = bid
-	btn.pressed.connect(func(): GameState.set_placement("BUILDING", b); refresh())
-	btn.set_meta("bid", b)
-	btn.mouse_entered.connect(func(): _tip_request(btn, b))
-	btn.mouse_exited.connect(func(): _tip_exit(btn))
-	btn.pressed.connect(_tip_hide)     # Klick (Platzieren) schließt den Tooltip
-	_container.add_child(btn)
+func _name(e: String) -> String:
+	if e.begins_with("PATH:"): return str((BuildingData.PATH_TYPES[e.get_slice(":", 1)] as Dictionary)["name"])
+	if e == "TERRAIN:DYNAMITE": return "Sprengstoff (%d)" % int(float(ResourceSys.resources.get("DYNAMITE", 0.0)))
+	if WERKZEUGE.has(e): return str((WERKZEUGE[e] as Dictionary)["name"])
+	return str((BuildingData.BUILDINGS[e] as Dictionary).get("name", e))
 
-func _add_rail_btn(sub: String, title: String, costs: Dictionary, hint: String) -> void:
-	var can: bool = costs.is_empty() or ResourceSys.can_afford(costs) or GameState.dev_all_buildings
-	var desc: String = (_costs_rich(costs) + "  " if not costs.is_empty() else "") + "[color=#b8a98c]· " + hint + "[/color]"
-	var btn: Button = _make_btn(title, desc, can)
-	if GameState.placement_mode == "RAIL" and GameState.placement_sub == sub:
-		_mark_selected(btn)
-	var s: String = sub
-	btn.pressed.connect(func(): GameState.set_placement("RAIL", s); refresh())
-	_container.add_child(btn)
+func _kosten(e: String) -> Dictionary:
+	if e.begins_with("PATH:"): return (BuildingData.PATH_TYPES[e.get_slice(":", 1)] as Dictionary).get("costs", {}) as Dictionary
+	match e:
+		"RAIL:PLACE": return RailSys.RAIL_COSTS
+		"TERRAIN:RAISE": return {"STONE": 2}
+		"TERRAIN:DYNAMITE": return {"DYNAMITE": 1}
+	if e.contains(":"): return {}
+	return (BuildingData.BUILDINGS[e] as Dictionary).get("costs", {}) as Dictionary
 
-func _add_path_btn(ptype: String) -> void:
-	var pt: Dictionary = BuildingData.PATH_TYPES.get(ptype,{}) as Dictionary
-	var costs: Dictionary = pt.get("costs",{}) as Dictionary
-	var can: bool = ResourceSys.can_afford(costs) or GameState.dev_all_buildings
-	var btn: Button = _make_btn(str(pt.get("name",ptype))+" (Weg)", _costs_rich(costs)+"  [color=#b8a98c]· ziehen zum Malen[/color]", can)
-	var p: String = ptype
-	btn.pressed.connect(func(): GameState.set_placement("PATH", p); refresh())
-	_container.add_child(btn)
+func _baubar(e: String) -> bool:
+	if e.begins_with("TERRAIN:"): return ResourceSys.can_afford(_kosten(e))
+	if GameState.dev_all_buildings: return true
+	if e.contains(":"): return _kosten(e).is_empty() or ResourceSys.can_afford(_kosten(e))
+	return BuildingSys.can_build(e)
 
-func _add_terrain_btn(sub: String, title: String, desc: String, enabled: bool) -> void:
-	var btn: Button = _make_btn(title, desc, enabled)
-	if GameState.placement_mode == "TERRAIN" and GameState.placement_sub == sub:
-		_mark_selected(btn)
-	var s: String = sub
-	btn.pressed.connect(func(): GameState.set_placement("TERRAIN", s); refresh())
-	_container.add_child(btn)
+## Passt der Eintrag zur Suche? Gesucht wird im Namen und in den Waren, die das Gebäude liefert.
+func _passt(e: String, suche: String) -> bool:
+	var text: String = _name(e)
+	if not e.contains(":"):
+		var d: Dictionary = BuildingData.BUILDINGS[e] as Dictionary
+		var waren: Array = [d.get("produces", ""), d.get("collects_resource", "")]
+		waren.append_array(d.get("recipes", []) as Array)
+		for w in waren: text += " " + BuildingData.res_name(str(w))
+	return text.to_lower().contains(suche)
 
-## Feature (v14.5, Timberborn-Feld-System): Feld-Werkzeug-Button, analog zu
-## _add_terrain_btn() oben - setzt placement_mode "FIELD" mit sub "SET" bzw.
-## "CLEAR" (siehe GameController._place_field()).
-func _add_field_btn(sub: String, title: String, desc: String) -> void:
-	var btn: Button = _make_btn(title, desc, true)
-	if GameState.placement_mode == "FIELD" and GameState.placement_sub == sub:
-		_mark_selected(btn)
-	var s: String = sub
-	btn.pressed.connect(func(): GameState.set_placement("FIELD", s); refresh())
-	_container.add_child(btn)
+func _suche() -> String: return _suchfeld.text.strip_edges().to_lower()
 
-## Alte, seit Einführung von TechTreePanel.gd nicht mehr aufgerufene
-## Hilfsfunktion für einen einzelnen Tech-Knoten-Button. Referenzierte bisher
-## TechTreeSys.nodes/can_unlock()/unlock(), die es seit dem Tech-Tree-Umbau
-## nicht mehr gibt (Bugfix, obwohl aktuell unbenutzt - falls diese Funktion
-## später wieder verdrahtet wird, soll sie nicht sofort abstürzen).
-func _add_tech_btn(tid: String) -> void:
-	var nd: Dictionary = TechTreeSys.NODES.get(tid,{}) as Dictionary
-	var btn: Button = _make_btn("Erforschen: "+str(nd.get("name",tid)), "🔬"+str(int(nd.get("cost",0.0))), TechTreeSys.can_unlock_node(tid))
-	var t: String = tid
-	btn.pressed.connect(func(): TechTreeSys.unlock_node(t); refresh())
-	_container.add_child(btn)
+## Liefert {"liste": sichtbare Einträge, "info": Hinweistext}
+func _inhalt() -> Dictionary:
+	var unlocked: Array = TechTreeSys.get_unlocked_buildings()
+	var liste: Array = []; var gesperrt: Array = []
+	var s: String = _suche()
+	if s != "":
+		for k in KATEGORIEN:
+			for e in k["items"]:
+				if not _passt(str(e), s): continue
+				if _verfuegbar(str(e), unlocked): liste.append(str(e))
+				elif not str(e).contains(":") and (e != "OBSERVATORY" or ExploreSys.enabled): gesperrt.append(_name(str(e)))
+		var info: String = ""
+		if liste.is_empty() and gesperrt.is_empty(): info = "Nichts gefunden."
+		elif not gesperrt.is_empty():
+			info = "Noch nicht erforscht:\n" + "\n".join(gesperrt.slice(0, 4)) + ("\n…" if gesperrt.size() > 4 else "")
+		return {"liste": liste, "info": info}
+	if _offen == ZULETZT:
+		for e in _zuletzt:
+			if _verfuegbar(str(e), unlocked): liste.append(str(e))
+		return {"liste": liste, "info": "Hier erscheinen die Gebäude, die du zuletzt gebaut hast." if liste.is_empty() else ""}
+	for k in KATEGORIEN:
+		if k["id"] != _offen: continue
+		for e in k["items"]:
+			if _verfuegbar(str(e), unlocked): liste.append(str(e))
+	return {"liste": liste, "info": "Hier ist noch nichts erforscht." if liste.is_empty() else ""}
 
-## v15.0: Eintrag als Karte - Titel fett, darunter die Kostenzeile (BBCode erlaubt).
-func _make_btn(title: String, sub: String, enabled: bool) -> Button:
-	var btn := Button.new()
-	btn.theme_type_variation = "BuildItem"
-	btn.disabled = not enabled
-	btn.toggle_mode = true
-	btn.focus_mode = Control.FOCUS_NONE
-	btn.custom_minimum_size = Vector2(0, 44)
-	btn.clip_contents = true
-	var mc := MarginContainer.new(); mc.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	mc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	mc.add_theme_constant_override("margin_left", 10); mc.add_theme_constant_override("margin_right", 6)
-	mc.add_theme_constant_override("margin_top", 3);  mc.add_theme_constant_override("margin_bottom", 3)
-	btn.add_child(mc)
+# ── Aufbau ───────────────────────────────────────────────────────────────────
+## v15.8 (Performance): die Karten werden nur neu gebaut, wenn sich ihr Inhalt WIRKLICH ändert -
+## erkannt an einer Signatur (Einträge, Auswahl, Bezahlbarkeit der Kosten).
+var _last_sig: String = ""
+
+func _menu_signature(inhalt: Dictionary) -> String:
+	var parts: PackedStringArray = ["%s:%s" % [GameState.placement_mode, str(GameState.placement_sub)], str(inhalt["info"])]
+	for e in inhalt["liste"]:
+		var bits: String = "1" if _baubar(e) else "0"
+		var costs: Dictionary = _kosten(e)
+		for res in costs: bits += "1" if ResourceSys.has(str(res), float(costs[res])) else "0"
+		parts.append(_name(e) + bits)
+	return "|".join(parts)
+
+func refresh(force: bool = false) -> void:
+	if not is_inside_tree() or _container == null: return
+	_update_epoch_btn()
+	var s: String = _suche()
+	for id in _kat_btns: (_kat_btns[id] as Button).set_pressed_no_signal(s == "" and id == _offen)
+	if s == "" and _offen == "":
+		if _strip.visible:
+			_strip.visible = false; _tip_hide(); _last_sig = ""
+			_leeren()
+		return
+	var inhalt: Dictionary = _inhalt()
+	var sig: String = _menu_signature(inhalt)
+	if not force and sig == _last_sig and _strip.visible: return
+	_last_sig = sig
+	# Der Tooltip darf bei einem Neuaufbau NICHT schließen, sondern wird danach an die neue Karte
+	# gebunden. Schließen tut ihn nur: Maus weg, Klick, Menü weg.
+	var keep_tip: String = _tip_bid if (_tip != null and _tip.visible) else ""
+	_leeren()
+	for e in inhalt["liste"]: _container.add_child(_karte(str(e)))
+	_info.text = str(inhalt["info"]); _info.visible = _info.text != ""
+	_strip.visible = true
+	if keep_tip != "": _tip_rebind(keep_tip)
+
+func _leeren() -> void:
+	for c in _container.get_children():
+		_container.remove_child(c); c.queue_free()
+
+## Karte: Bild des Modells (oder Symbol), Name, Kosten.
+func _karte(e: String) -> Button:
+	var werkzeug: bool = e.contains(":")
+	var an: bool = _baubar(e)
+	var btn := UITheme.btn("", "BuildItem", Vector2(maxf(KARTE.x, _kosten(e).size() * 37.0 + 10.0), KARTE.y))
+	btn.disabled = not an; btn.toggle_mode = true; btn.clip_contents = true
+	var modus: String = e.get_slice(":", 0) if werkzeug else "BUILDING"
+	var unterart: String = e.get_slice(":", 1) if werkzeug else e
+	btn.set_pressed_no_signal(GameState.placement_mode == modus and str(GameState.placement_sub) == unterart)
 	var vb := VBoxContainer.new(); vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	vb.add_theme_constant_override("separation", 1); vb.alignment = BoxContainer.ALIGNMENT_CENTER
-	mc.add_child(vb)
-	var tl := Label.new(); tl.text = title; tl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tl.add_theme_font_size_override("font_size", 14)
-	tl.clip_text = true
-	vb.add_child(tl)
+	vb.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 4)
+	vb.add_theme_constant_override("separation", 0); btn.add_child(vb)
+	var pfad: String = "res://assets/build_icons/%s.png" % e
+	if not werkzeug and ResourceLoader.exists(pfad):
+		var bild := TextureRect.new(); bild.texture = load(pfad)
+		bild.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; bild.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		bild.size_flags_vertical = Control.SIZE_EXPAND_FILL; bild.mouse_filter = Control.MOUSE_FILTER_IGNORE; vb.add_child(bild)
+	else:
+		var sym := UITheme.lbl(str((WERKZEUGE[e] if werkzeug else BuildingData.BUILDINGS[e])["icon"]))
+		sym.add_theme_font_size_override("font_size", 34); sym.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		sym.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; sym.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		if e.begins_with("PATH:"): sym.add_theme_color_override("font_color", ((BuildingData.PATH_TYPES[unterart] as Dictionary)["color"] as Color).lightened(0.25))
+		vb.add_child(sym)
+	var tl := UITheme.lbl(_name(e)); tl.add_theme_font_size_override("font_size", 12 if tl.text.length() < 16 else 11)
+	tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; tl.clip_text = true
+	tl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; tl.mouse_filter = Control.MOUSE_FILTER_IGNORE; vb.add_child(tl)
 	var rt := RichTextLabel.new(); rt.bbcode_enabled = true; rt.fit_content = true
-	rt.scroll_active = false; rt.autowrap_mode = TextServer.AUTOWRAP_OFF
-	rt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rt.scroll_active = false; rt.autowrap_mode = TextServer.AUTOWRAP_OFF; rt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	rt.add_theme_font_size_override("normal_font_size", 11)
-	rt.add_theme_color_override("default_color", UITheme.C_TEXT_MUTED)
-	rt.text = sub
-	vb.add_child(rt)
-	if not enabled: btn.modulate = Color(1, 1, 1, 0.6)
+	rt.text = "[center]" + _costs_rich(_kosten(e)) + "[/center]"; vb.add_child(rt)
+	if not an: btn.modulate = Color(1, 1, 1, 0.6)
+	btn.pressed.connect(func(): GameState.set_placement(modus, unterart); refresh(true))
+	btn.pressed.connect(_tip_hide)     # Klick (Platzieren) schließt den Tooltip
+	if werkzeug:
+		btn.tooltip_text = "%s\n%s" % [_name(e), str((WERKZEUGE[e] as Dictionary)["hint"])]
+	else:
+		btn.set_meta("bid", e)
+		btn.mouse_entered.connect(func(): _tip_request(btn, e))
+		btn.mouse_exited.connect(func(): _tip_exit(btn))
 	return btn
-
-func _mark_selected(btn: Button) -> void:
-	btn.set_pressed_no_signal(true)
 
 ## Kostenzeile mit BBCode: getönte Icons, nicht bezahlbare Beträge in Rot.
 func _costs_rich(costs: Dictionary) -> String:
@@ -303,13 +373,7 @@ func _costs_rich(costs: Dictionary) -> String:
 		var col: Color = UITheme.RES_COLORS.get(r, UITheme.C_TEXT_MUTED)
 		var amount_col: Color = UITheme.C_TEXT_MUTED if ResourceSys.has(r, need) else UITheme.C_DANGER
 		parts.append("[color=%s]%s[/color] [color=%s]%s[/color]" % [UITheme.hex(col), str(icons.get(r, "?")), UITheme.hex(amount_col), str(costs[res])])
-	return "   ".join(parts) if not parts.is_empty() else "[color=#b8a98c]kostenlos[/color]"
-
-func _costs_str(costs: Dictionary) -> String:
-	var parts: Array = []
-	var icons: Dictionary = BuildingData.RESOURCE_ICONS
-	for res in costs: parts.append(str(icons.get(str(res),"?"))+str(costs[res]))
-	return " ".join(parts)
+	return "  ".join(parts) if not parts.is_empty() else "[color=#b8a98c]kostenlos[/color]"
 
 func _on_state_changed(state: GameState.State) -> void:
 	visible = (state == GameState.State.PLAYING)
@@ -404,14 +468,10 @@ func _tip_show() -> void:
 	if _tip_poll != null: _tip_poll.start()
 	call_deferred("_tip_place")
 
-## Rechts neben dem Menü, auf Höhe des Eintrags, nie aus dem Bildschirm heraus.
+## Über der Karte, nie aus dem Bildschirm heraus.
 func _tip_place() -> void:
 	if _tip == null or _tip_btn == null or not is_instance_valid(_tip_btn): return
 	var vp: Vector2 = get_viewport_rect().size
 	var br: Rect2 = _tip_btn.get_global_rect()
-	var mr: Rect2 = get_global_rect()
-	var sz: Vector2 = _tip.size
-	var x: float = mr.end.x + 8.0
-	if x + sz.x > vp.x - 8.0: x = maxf(8.0, vp.x - sz.x - 8.0)
-	var y: float = clampf(br.position.y, 44.0, maxf(44.0, vp.y - sz.y - 8.0))
-	_tip.global_position = Vector2(x, y)
+	var x: float = clampf(br.get_center().x - _tip.size.x * 0.5, 8.0, maxf(8.0, vp.x - _tip.size.x - 8.0))
+	_tip.global_position = Vector2(x, maxf(44.0, get_global_rect().position.y - _tip.size.y - 8.0))

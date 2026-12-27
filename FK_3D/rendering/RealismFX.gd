@@ -70,11 +70,11 @@ func _enable() -> void:
 	_env.background_mode = Environment.BG_SKY
 	_env.sky = _sky
 	_env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	_env.ambient_light_sky_contribution = 1.0
+	_env.ambient_light_sky_contribution = 0.55   # Rest: warmes Umgebungslicht aus WarmLight
 	_env.ambient_light_energy = 0.7
 	_env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	_env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	_env.tonemap_exposure = 0.98   # ACES hellt auf -> knapp unter 1, sonst überbelichtet
+	_env.tonemap_exposure = 0.76   # ACES hellt auf -> knapp unter 1, sonst überbelichtet
 	_env.glow_enabled = true
 	_env.glow_intensity = 0.4
 	_env.glow_strength = 0.9
@@ -90,7 +90,7 @@ func _enable() -> void:
 		_env.ssao_intensity = 2.0
 		_env.ssao_power = 1.5
 		_env.ssao_detail = 0.4
-	_env.fog_light_color = Color(0.72, 0.82, 0.92)
+	_env.fog_light_color = Color(0.90, 0.84, 0.76)
 	_env.fog_sun_scatter = 0.35
 	_env.fog_sky_affect = 0.12   # Himmel nicht auswaschen
 	if _sun != null:
@@ -157,7 +157,7 @@ func update_frame(delta: float, pct: float, night_t: float) -> void:
 		if _season != null:
 			_sky_mat.set_shader_parameter("tint", Vector3(_season.sky_tint.r, _season.sky_tint.g, _season.sky_tint.b))
 			_sky_mat.set_shader_parameter("cloud_cover", _season.cloud_cover)
-	_env.ambient_light_energy = lerpf(0.7, 1.4, night_t)
+	_env.ambient_light_energy = lerpf(0.7, 1.7, night_t)
 	_apply_camera_mode(false)
 
 # Dunst/Volumetrik nur mit perspektivischer Kamera (Frettchenmodus/Panorama):
@@ -175,7 +175,7 @@ func _apply_camera_mode(force: bool) -> void:
 	_env.volumetric_fog_enabled = vol
 	if vol:
 		_env.volumetric_fog_density = 0.005
-		_env.volumetric_fog_albedo = Color(0.92, 0.94, 1.0)
+		_env.volumetric_fog_albedo = Color(1.0, 0.95, 0.88)
 		_env.volumetric_fog_anisotropy = 0.7
 		_env.volumetric_fog_length = 90.0
 		_env.volumetric_fog_ambient_inject = 0.1

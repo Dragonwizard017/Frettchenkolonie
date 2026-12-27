@@ -42,6 +42,9 @@ func _ready() -> void:
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_hint.add_theme_font_size_override("font_size", 15)
 	_hint.add_theme_color_override("font_color", Color(1, 1, 1, 0.85))
+	# dunkler Rand: auf den hellen Bildern (Sand, Himmel) sonst kaum lesbar
+	_hint.add_theme_color_override("font_outline_color", Color(0.1, 0.07, 0.04, 0.8))
+	_hint.add_theme_constant_override("outline_size", 6)
 	_hint.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	_hint.anchor_left = 0.0; _hint.anchor_right = 1.0
 	_hint.offset_top = -64; _hint.offset_bottom = -32
