@@ -26,7 +26,7 @@ var _summe: int = 0
 func _init() -> void:
 	blickpunkt = Vector3(0.0, 0.74, 0.0); feld_kamera = Vector3(0.0, 1.0, 2.05)
 
-func hilfe() -> String: return "Maus oder ◀ ▶: Platz wählen, [E] absetzen. Rechts steht, was als Nächstes kommt"
+func hilfe() -> String: return "Maus oder Pfeiltasten: Platz wählen, [E] absetzen. Rechts steht, was als Nächstes kommt"
 func meldung() -> String: return "%s   Noch %d Waren" % [_wort, waren.size()]
 func verlauf() -> float: return maxf(zeit / dauer, 1.0 - float(waren.size()) / maxf(1.0, _alle))
 func guete() -> float: return clampf((float(gepackt) / maxf(1.0, _summe) - 0.52) / 0.44, 0.0, 1.0)

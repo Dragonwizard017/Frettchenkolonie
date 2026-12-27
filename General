@@ -63,8 +63,13 @@ Hinweise weiter unten zu ZIP-Packen, Lock oder Push sind veraltet, wenn sie `AGE
   (Regalware, Pflanzen), mit `stempel()` bauen, sonst dauert ein Raum Minuten.
 - **Kleine Dateien:** `tools/klein.py` entfernt beim Export nie sichtbare Flächen und speichert Punkte und Normalen kürzer. Die Muster liegen einmal als
   `assets/innen/strich_*.png` neben den Räumen und gehören mit ins Repo.
-- **Aufgaben ohne eigene Ware:** `WorkRewards.AUFGABEN`: `PUMP` (Wasser), `PACK` (holt fertige Ware aus Betrieben), `DANCE`/`BATH`/`CANDLES` (Laune der Kolonie),
+- **Aufgaben ohne eigene Ware:** `WorkRewards.AUFGABEN`: `PUMP` (Wasser), `PACK` (holt fertige Ware aus Betrieben), `DANCE`/`BATH`/`STAMP` (Laune der Kolonie), `BEETE` (Beeren),
   `SCOUT` (deckt Nebel auf, ohne Nebel Wissen). Neue Aufgabe: dort eintragen und in `WorkRewards.hoechstens()` und `abrechnen()` ergänzen.
+- **Feststimmung:** Tanzen, Baden und Stempeln heben die Laune und lassen die Kolonie danach `WorkRewards.FEST_DAUER` Sekunden schneller arbeiten
+  (`PopMgr.feste`, wird gespeichert, wirkt in `BuildingEntity.get_worker_efficiency()`). So lohnt es sich auch bei 100 % Laune.
+- **Töne im Minispiel:** `klang.emit()`. Wasser, Wind, Vögel und Grillen sind Endlosschleifen (`InteriorManager.DAUERTON`) und hören von selbst auf, sobald das
+  Spiel sie nicht mehr anfordert. Eigene Musik blendet das Spiel in `ausklingen()` aus.
+- **Tanzmusik:** `tools/gen_tanzmusik.py` erzeugt `assets/sfx/tanz_polka.wav` und `game/work/DanceTakt.gd` zusammen. Nie nur eines davon ändern.
 - **Draußen arbeiten:** `InteriorManager.arbeit_draussen()` stellt dasselbe Minispiel neben Baum, Fels, Busch, Ufer oder Baustelle (`_feldplatz` sucht den
   Platz, im Wasser zählt die Oberfläche). Kamera und Höhe dafür: `feld_kamera`, `feld_hoehe` im Spiel. Ertrag: `WorkRewards.DRAUSSEN` (halb so viel wie im
   Gebäude), begrenzt durch das Vorkommen. `ui/MinigameOverlay.gd` wird nicht mehr gestartet.

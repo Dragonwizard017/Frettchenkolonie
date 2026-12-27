@@ -20,7 +20,7 @@ var _wort: String = "Such den tiefen Riss"
 func _init() -> void:
 	blickpunkt = Vector3(0.0, 0.24, 0.0); feld_kamera = Vector3(0.30, 1.12, 0.92); feld_hoehe = 0.28
 
-func hilfe() -> String: return "Maus oder ◀ ▶: Klotz drehen, bis der dunkle Riss zwischen den Kerben liegt. [E]: zuschlagen"
+func hilfe() -> String: return "Maus oder Pfeiltasten: Klotz drehen, bis der dunkle Riss zwischen den Kerben liegt. [E]: zuschlagen"
 func meldung() -> String: return "%s   (%d von %d)" % [_wort, mini(_nr + 1, anzahl), anzahl]
 func verlauf() -> float: return maxf(zeit / dauer, float(_nr) / anzahl)
 func guete() -> float: return clampf(_punkte / anzahl, 0.0, 1.0)

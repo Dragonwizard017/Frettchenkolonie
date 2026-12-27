@@ -26,7 +26,8 @@ const SPIELE: Dictionary = {
 	"PACK": "res://game/work/PackGame.gd",
 	"DANCE": "res://game/work/DanceGame.gd",
 	"BATH": "res://game/work/BathGame.gd",
-	"CANDLES": "res://game/work/CandleGame.gd",
+	"STAMP": "res://game/work/StampGame.gd",
+	"BEETE": "res://game/work/PlantGame.gd",
 	"SCOUT": "res://game/work/ScoutGame.gd",
 }
 const TAETIGKEIT: Dictionary = {"PLANKS": "Bretter sägen", "STEW": "Eintopf rühren", "BREAD": "Brot backen",
@@ -34,7 +35,7 @@ const TAETIGKEIT: Dictionary = {"PLANKS": "Bretter sägen", "STEW": "Eintopf rü
 	"WOOD": "Holz spalten", "STONE": "Keile setzen", "BERRIES": "Reife Beeren fangen", "WATER": "Eimer hochkurbeln",
 	"TOOLS": "Heiß schmieden", "SCIENCE": "Versuchsreihe mischen", "BUILD": "Balken einpassen",
 	"WHEAT": "Weizen worfeln", "MEAT": "Ruhige Pfote am Bogen", "PUMP": "Im Takt pumpen", "PACK": "Kisten packen",
-	"DANCE": "Tanzen", "BATH": "Badewasser mischen", "CANDLES": "Festkerzen hüten", "SCOUT": "Ausschau halten"}
+	"DANCE": "Im Takt tanzen", "BATH": "Badewasser mischen", "STAMP": "Anträge stempeln", "BEETE": "Beete pflegen", "SCOUT": "Ausschau halten"}
 
 var dauer: float = 25.0
 var zeit: float = 0.0
@@ -50,6 +51,7 @@ var blickpunkt: Vector3 = Vector3.ZERO          # dorthin schaut die Kamera am A
 var im_freien: bool = false                      # am Baum, Fels, Busch, Ufer oder auf der Baustelle statt im Gebäude
 var am_haus: bool = false                        # am echten Gebäude: Brunnenring und Pfosten stehen schon da
 var feld_kamera: Vector3 = Vector3(0.0, 1.0, 1.15)      # Blick auf die Arbeit, wenn sie draußen steht
+var feld_breite: float = 0.0                    # > 0: braucht draußen so viel ebenen Platz nach links und rechts
 var feld_hoehe: float = 0.0                     # so hoch über dem Boden liegt der Ursprung draußen
 var _kits: Array = []
 
@@ -88,6 +90,8 @@ func schritt(_dt: float) -> void: pass
 func guete() -> float: return 0.0               # Können bisher, 0..1
 ## Auswahlspiele: so viele Felder gibt es nebeneinander und übereinander. Ein Tastendruck springt genau ein Feld weiter. 0 = Zeiger gleitet.
 func felder() -> Vector2i: return Vector2i.ZERO
+## Runde vorbei oder abgebrochen: eigene Musik ausblenden
+func ausklingen() -> void: pass
 func verlauf() -> float: return clampf(zeit / dauer, 0.0, 1.0)      # 0 = Anfang, 1 = vorbei
 func hilfe() -> String: return ""               # was man tun muss, kurz
 func meldung() -> String: return ""             # was gerade los ist

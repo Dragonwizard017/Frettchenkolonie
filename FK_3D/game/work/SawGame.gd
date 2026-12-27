@@ -18,7 +18,7 @@ var _spaene: CPUParticles3D = null
 var _laut: float = 0.0
 var _z: float = 0.0
 
-func hilfe() -> String: return "Maus oder ◀ ▶: Brett schieben, bis die Kreidelinie aufs Sägeblatt trifft"
+func hilfe() -> String: return "Maus oder Pfeiltasten: Brett schieben, bis die Kreidelinie aufs Sägeblatt trifft"
 func meldung() -> String:
 	if _s < 0.0: return "Brett %d von %d" % [mini(_nr + 1, anzahl), anzahl]
 	return "Genau auf der Linie!" if _abstand < 0.018 * leicht else ("Knapp daneben" if _abstand < 0.05 * leicht else "Zurück zur Linie!")

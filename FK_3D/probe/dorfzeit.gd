@@ -1,12 +1,16 @@
 extends Probe
-## Probierwelt zu "Dorfzeit: zwölf neue Räume und acht neue Minispiele"
+## Probierwelt zu "Dorfzeit: zwölf neue Räume und neun neue Minispiele", mit den Korrekturen aus Leanders Rückmeldung
 
 func titel() -> String: return "Dorfzeit von innen"
 
 func neues() -> Array: return [
 	"Zwölf neue Innenräume: Bauernhof, Jägerhütte, Taverne, Badehaus, Rathaus, beide Lager, Wasserturm, Gewächshaus, Expeditionslager, großer Bauhof und Bezirkstor.",
 	"Weizen worfeln im Bauernhof und Bogenschießen in der Jägerhütte. Damit gibt es Weizen und Fleisch auch im Frettchen-Modus.",
-	"Taverne, Badehaus und Rathaus: Tanzen, Badewasser mischen und Festkerzen hüten heben die Laune der ganzen Kolonie.",
+	"NEU nach deiner Rückmeldung: In der Taverne tanzt man im Takt zu einer fröhlichen Polka.",
+	"NEU: Im Rathaus stempelt man Bürgeranträge statt Kerzen anzuzünden.",
+	"NEU: Garten und Gewächshaus haben ein eigenes Spiel: gießen, Unkraut ziehen, Beeren pflücken.",
+	"NEU: Tanzen, Baden und Stempeln bringen Feststimmung. Zwei Minuten lang arbeiten alle schneller, auch wenn die Laune schon bei 100 % steht.",
+	"NEU: Geräusche aus Minispielen hören mit dem Spiel auf. Im Tal des Expeditionslagers hat alles Abstand. Das Vordach am Gewächshaus ist aus Glas.",
 	"Lager und Bezirkstor: Kisten packen holt fertige Ware aus vollen Betrieben ins Lager.",
 	"Expeditionslager: Ausschau halten deckt den Nebel auf. Ohne Nebel gibt es Wissen.",
 	"Garten, Wasserpumpe, Reservoir, Wasserrad und Schleuse haben keinen Innenraum. Dort arbeitet man direkt am Gebäude.",
@@ -16,15 +20,17 @@ func neues() -> Array: return [
 func liste() -> Array: return [
 	{"text": "Bauernhof: Weizen hochwerfen, wenn der Windsack waagerecht steht, und die Schale unter das Korn halten", "wo": "hof", "frettchen": true},
 	{"text": "Jägerhütte: Ruhig halten, dann auf die schwingenden Scheiben schießen. Ist es zu schwer oder zu leicht?", "wo": "jagd", "frettchen": true},
-	{"text": "Taverne: Auf die leuchtende Platte springen. Macht das Tanzen Spaß?", "wo": "taverne", "frettchen": true},
-	{"text": "Badehaus: Heiß und kalt mischen, bis die Badegäste zufrieden sind", "wo": "bad", "frettchen": true},
-	{"text": "Rathaus: Kerzen anzünden und zitternde Flammen beschützen", "wo": "rathaus", "frettchen": true},
+	{"text": "Taverne: Hüpfen, genau wenn die Note landet. Passt die Musik, und trifft der Takt?", "wo": "taverne", "frettchen": true},
+	{"text": "Badehaus: Heiß und kalt mischen. Ist das Wasserrauschen danach wirklich weg?", "wo": "bad", "frettchen": true},
+	{"text": "Rathaus: Anträge mit dem passenden Stempel stempeln. Ohne rotes Siegel zurückgeben", "wo": "rathaus", "frettchen": true},
 	{"text": "Großes Lager: Kisten packen. Danach liegen die Waren aus dem Sägewerk und der Werkstatt im Lager", "wo": "lager", "frettchen": true},
 	{"text": "Wasserturm: Im Takt pumpen, der Zeiger soll im grünen Bereich bleiben", "wo": "turm", "frettchen": true},
-	{"text": "Expeditionslager: Ausschau halten. Danach ist ein Stück vom Nebel weg", "wo": "expedition", "frettchen": true},
-	{"text": "Garten: Direkt davor mit [E] Beeren sortieren, ohne hineinzugehen", "wo": "garten", "frettchen": true},
+	{"text": "Expeditionslager: Ausschau halten. Steckt nichts mehr ineinander? Danach ist ein Stück vom Nebel weg", "wo": "expedition", "frettchen": true},
+	{"text": "Garten: Direkt davor mit [E] gießen, Unkraut ziehen und Beeren pflücken", "wo": "garten", "frettchen": true},
+	{"text": "Gewächshaus: Ist das Vordach aus Glas schön? Drinnen gibt es dasselbe Beetspiel", "wo": "glashaus", "frettchen": true},
+	{"text": "Nach Taverne, Badehaus oder Rathaus: Steht dort, wie die Laune steigt und wie viel schneller alle arbeiten?", "wo": "bad", "frettchen": true},
 	{"text": "Wasserpumpe am Teich: Direkt davor mit [E] pumpen", "wo": "pumpe", "frettchen": true},
-	{"text": "Lebensmittellager, Gewächshaus und Bezirkstor von innen ansehen: Passt die Einrichtung zum Gebäude?", "wo": "essen", "frettchen": true},
+	{"text": "Lebensmittellager und Bezirkstor von innen ansehen: Passt die Einrichtung zum Gebäude?", "wo": "essen", "frettchen": true},
 	{"text": "Großer Bauhof: Balken einpassen. Eine Baustelle mit Material steht daneben", "wo": "bau", "frettchen": true},
 	{"text": "Läuft es in den neuen Räumen flüssig?"},
 ]
@@ -57,3 +63,5 @@ func welt() -> void:
 	baue("WATER_PUMP", 0, 11, "pumpe", 1)
 	baue("RESERVOIR", 4, 11, "reservoir")
 	ExploreSys.init_world((gc.get("world") as Array).size(), ((gc.get("world") as Array)[0] as Array).size(), true, mitte, 17.0)      # rundherum Nebel fürs Expeditionslager
+	# Gemischte Laune, damit man sieht, wie Tanzen, Baden und Stempeln sie heben
+	for f in PopMgr.ferrets: (f as FerretEntity).needs["happiness"] = randf_range(45.0, 65.0)

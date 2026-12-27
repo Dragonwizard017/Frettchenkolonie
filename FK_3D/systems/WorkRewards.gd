@@ -15,8 +15,10 @@ const VORBILD: Dictionary = {"WOOD": "LUMBERJACK", "STONE": "QUARRY", "BERRIES":
 const FEST: Dictionary = {"WHEAT": 40.0}         # hängt sonst an den Feldern
 ## Aufgaben ohne eigene Ware: welche Ware, Name und Zeichen dazu gehören
 const AUFGABEN: Dictionary = {"PUMP": ["WATER", "Wasser", "💧"], "PACK": ["", "Waren", "📦"], "DANCE": ["LAUNE", "Laune", "🎵"], "BATH": ["LAUNE", "Laune", "🛁"],
-	"CANDLES": ["LAUNE", "Laune", "🕯️"], "SCOUT": ["", "", "🔭"]}
+	"STAMP": ["LAUNE", "Laune", "📜"], "BEETE": ["BERRIES", "Beeren", "🌱"], "SCOUT": ["", "", "🔭"]}
 const LAUNE_RUNDE: float = 15.0                 # so viel Laune bekommt jedes Frettchen der Kolonie höchstens
+const FEST_DAUER: float = 120.0                 # so lange hält die Feststimmung danach an (Spielsekunden)
+const FEST_TEMPO: float = 0.15                  # so viel schneller arbeitet die Kolonie dabei höchstens
 const PACK_RUNDE: float = 60.0
 const PACK_FUND: float = 12.0                   # nichts abzuholen: Beim Aufräumen findet sich wenigstens das
 const KUNDSCHAFT_RADIUS: float = 5.0
@@ -30,6 +32,7 @@ static func hoechstens(b: BuildingEntity, ware: String) -> float:
 		var s: BuildingEntity = baustelle(b)
 		return bau_menge(s) if s != null else minf(FERTIGTEILE_RUNDE, FERTIGTEILE_MAX - b.fertigteile)
 	if ist_laune(ware): return LAUNE_RUNDE
+	ware = _echt(ware)
 	if ware == "SCOUT": return KUNDSCHAFT_WISSEN if _nebel_ziel(b).x < 0 else roundf(PI * KUNDSCHAFT_RADIUS * KUNDSCHAFT_RADIUS)
 	if ware == "PACK":
 		var da: float = abzuholen(b.colony_id)
@@ -56,6 +59,9 @@ static func name_von(ware: String) -> String:
 	if ware == "SCOUT": return "Felder im Nebel" if ExploreSys.enabled and ExploreSys.fraction() < 1.0 else BuildingData.res_name("SCIENCE")
 	if AUFGABEN.has(ware): return str(AUFGABEN[ware][1])
 	return "Baufortschritt" if ware == "BUILD" else BuildingData.res_name(ware)
+
+## Beete pflegen bringt Beeren. Alles andere behält seinen Namen.
+static func _echt(ware: String) -> String: return "BERRIES" if ware == "BEETE" else ware
 
 static func ist_laune(ware: String) -> bool: return AUFGABEN.has(ware) and AUFGABEN[ware][0] == "LAUNE"
 
@@ -92,7 +98,7 @@ static func _bestand(kolonie: int, r: String) -> float:
 ## Freier Platz im Lager der Kolonie; Rohstoffe, die dabei verbraucht werden, zählen als frei.
 static func platz(b: BuildingEntity, ware: String) -> float:
 	if ware in ["SCIENCE", "BUILD", "SCOUT"] or ist_laune(ware): return INF
-	if ware == "PUMP": ware = "WATER"
+	ware = "WATER" if ware == "PUMP" else _echt(ware)
 	var i: Dictionary = ResourceSys.pool_info(b.colony_id)
 	if ware == "WATER": return maxf(0.0, float(i["water_capacity"]) - float(i["water"]))
 	var frei: float = maxf(0.0, float(i["capacity"]) - float(i["stored"]))
@@ -108,11 +114,11 @@ static func abrechnen(b: BuildingEntity, ware: String, guete: float, grenze: flo
 		var m: float = minf(_mit_bonus(_nach_koennen(guete, grenze)), FERTIGTEILE_MAX - b.fertigteile)
 		b.fertigteile += m
 		return {"menge": m, "voll": false}
-	if ist_laune(ware): return _laune(b, _mit_bonus(_nach_koennen(guete, grenze)))
+	if ist_laune(ware): return _laune(b, _mit_bonus(_nach_koennen(guete, grenze)), guete)
 	if ware == "SCOUT" and _nebel_ziel(b).x >= 0: return _aufdecken(b, guete)
 	if ware == "PACK": return _abholen(b, _mit_bonus(_nach_koennen(guete, grenze)))
 	if ware == "SCOUT": ware = "SCIENCE"
-	if ware == "PUMP": ware = "WATER"
+	ware = "WATER" if ware == "PUMP" else _echt(ware)
 	var alt: int = ResourceSys.current_colony
 	ResourceSys.use_colony(b.colony_id)
 	var menge: float = _nach_koennen(guete, grenze)
@@ -158,15 +164,24 @@ static func _einlagern(ware: String, menge: float) -> float:
 
 # ── Aufgaben ohne eigene Ware ───────────────────────────────────────────────
 
-## Feiern, Baden, Festkerzen: hebt die Laune aller Frettchen der Kolonie. Gemeldet wird, wie viel im Schnitt ankam.
-static func _laune(b: BuildingEntity, m: float) -> Dictionary:
-	var summe: float = 0.0; var n: int = 0
+## Tanzen, Baden, Anträge: hebt die Laune aller Frettchen der Kolonie. Steht sie schon auf 100 %, wäre das umsonst.
+## Darum gibt es immer auch Feststimmung: Die ganze Kolonie arbeitet eine Weile schneller (PopMgr.feste).
+static func _laune(b: BuildingEntity, m: float, guete: float) -> Dictionary:
+	var summe: float = 0.0; var vorher: float = 0.0; var n: int = 0
 	for e in PopMgr.ferrets:
 		var f: FerretEntity = e as FerretEntity
 		if f.colony_id != b.colony_id: continue
 		var alt: float = float(f.needs.get("happiness", 50.0)); var neu: float = minf(100.0, alt + m)
-		f.needs["happiness"] = neu; summe += neu - alt; n += 1
-	return {"menge": roundf(summe / maxf(1.0, n)), "voll": false}
+		f.needs["happiness"] = neu; summe += neu - alt; vorher += alt; n += 1
+	var von: float = vorher / maxf(1.0, n); var plus: float = summe / maxf(1.0, n)
+	var tempo: float = FEST_TEMPO * (MITMACHEN + (1.0 - MITMACHEN) * clampf(guete, 0.0, 1.0))
+	PopMgr.fest_feiern(b.colony_id, tempo, FEST_DAUER)
+	return {"menge": roundf(plus), "voll": false, "von": von, "auf": von + plus, "tempo": tempo}
+
+static func fest_text(e: Dictionary) -> String:
+	var von: int = roundi(float(e["von"])); var auf: int = roundi(float(e["auf"]))
+	return "%s  ·  %d Minuten Feststimmung: alle arbeiten %d %% schneller" % ["Laune %d %% ➜ %d %%" % [von, auf] if auf > von else "Laune bleibt bei %d %%" % auf,
+		roundi(FEST_DAUER / 60.0), roundi(float(e["tempo"]) * 100.0)]
 
 ## Fertige Ware, die in den Betrieben der Kolonie auf Abholung wartet
 static func abzuholen(kolonie: int) -> float:

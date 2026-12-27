@@ -127,6 +127,7 @@ func _physics_process(_dt: float) -> void:
 
 func _process(dt: float) -> void:
 	if player == null: return
+	_klang_pruefen(dt)
 	if spiel != null: _arbeiten(dt)
 	_neu_t -= dt
 	if _neu_t <= 0.0:
@@ -347,7 +348,7 @@ func hinweis() -> String:
 
 ## Beim Mitbauen: wohin geht die Arbeit?
 func _wofuer(w: String) -> String:
-	if WorkRewards.ist_laune(w): return " für alle Frettchen der Kolonie"
+	if WorkRewards.ist_laune(w): return " für alle Frettchen, dazu Feststimmung (alle arbeiten schneller)"
 	if w == "PACK": return " aus den Betrieben ins Lager" if WorkRewards.abzuholen(gebaeude.colony_id) >= 1.0 else ", die beim Aufräumen auftauchen"
 	if w != "BUILD": return ""
 	var s: BuildingEntity = WorkRewards.baustelle(gebaeude)
@@ -397,8 +398,9 @@ func arbeit_am_haus(b: BuildingEntity) -> bool:
 	spiel = WorkGame.neu(w); spiel.im_freien = true; spiel.am_haus = winde != null; _haus = b
 	_feld = Node3D.new(); _feld.name = "Feldarbeit"; add_child(_feld); _feld.add_child(spiel)
 	if winde == null:                                                    # Garten, Pumpe, Reservoir, Wasserrad, Schleuse: der Arbeitsplatz steht davor
-		_feld.global_transform = _feldplatz(Vector2i(b.tile_x, b.tile_y)); _feld.global_position.y += spiel.feld_hoehe
+		_feld.global_transform = _feldplatz(Vector2i(b.tile_x, b.tile_y), spiel.feld_breite); _feld.global_position.y += spiel.feld_hoehe
 		(gc.get("renderer") as WorldRenderer3D).platz_da = _feld.global_position
+		_gewaechs_weg(spiel.feld_breite)
 		_beginnen(w, float(WorkRewards.moeglich(b, w)["menge"]), spiel.feld_kamera)
 		return true
 	var s: float = winde.global_basis.get_scale().x; var ort: Vector3 = winde.global_position
@@ -426,14 +428,15 @@ func arbeit_draussen(w: String, ziel: Vector2i, baustelle: BuildingEntity = null
 		GameState.notify(_voll_text(w), Color(0.8, 0.6, 0.2)); return false
 	spiel = WorkGame.neu(w); spiel.im_freien = true
 	_feld = Node3D.new(); _feld.name = "Feldarbeit"; add_child(_feld); _feld.add_child(spiel)
-	_feld.global_transform = _feldplatz(ziel); _feld.global_position.y += spiel.feld_hoehe
+	_feld.global_transform = _feldplatz(ziel, spiel.feld_breite); _feld.global_position.y += spiel.feld_hoehe
 	_beginnen(w, menge, spiel.feld_kamera)
 	return true
 
 const FELD_ABSTAND: float = 1.35                 # Arbeitsplatz ab der Mitte der Zielkachel
 const FELD_KAMERA: float = 1.7                   # so weit dahinter muss auch noch Platz für den Blick sein
 ## Ebener, freier Platz neben dem Ziel, möglichst auf der Seite des Frettchens. +z zeigt zum Betrachter.
-func _feldplatz(ziel: Vector2i) -> Transform3D:
+## breite: halbe Breite des Arbeitsplatzes. Breite Plätze meiden Hänge und stehen notfalls auf dem höchsten Boden darunter.
+func _feldplatz(ziel: Vector2i, breite: float = 0.0) -> Transform3D:
 	var r: WorldRenderer3D = gc.get("renderer") as WorldRenderer3D
 	var m: Vector3 = r.tile_to_world3d(ziel.x, ziel.y)
 	var hin: Vector3 = player.global_position - m; hin.y = 0.0
@@ -448,9 +451,13 @@ func _feldplatz(ziel: Vector2i) -> Transform3D:
 		var w: float = absf(wrapf(a - start, -PI, PI)) * 0.6 + absf(boden - (player.global_position.y)) * 1.5
 		w += _belegt(ort, ziel) * 6.0 + _belegt(m + d * (FELD_ABSTAND + FELD_KAMERA), Vector2i(-1, -1)) * 2.0
 		if absf(_boden(m + d * (FELD_ABSTAND + FELD_KAMERA)) - boden) > 0.4: w += 2.0
+		var hoch: float = boden
+		if breite > 0.0:
+			for e in [Vector2(-1, -0.5), Vector2(1, -0.5), Vector2(-1, 0.5), Vector2(1, 0.5), Vector2(-1, 1.6), Vector2(1, 1.6), Vector2(0, 1.6)]:
+				var h: float = _boden(ort + d.cross(Vector3.UP) * e.x * breite + d * e.y * breite); hoch = maxf(hoch, h); w += minf(2.0, absf(h - boden)) * 3.0
 		for s in [-0.75, 0.75]:                                          # nicht an der Kante einer Stufe
 			if absf(_boden(ort + d.cross(Vector3.UP) * float(s)) - boden) > 0.4: w += 1.2
-		if w < best_w: best_w = w; best = Transform3D(Basis(Vector3.UP, a), Vector3(ort.x, boden, ort.z))
+		if w < best_w: best_w = w; best = Transform3D(Basis(Vector3.UP, a), Vector3(ort.x, hoch, ort.z))
 	return best
 
 func _boden(p: Vector3) -> float:
@@ -470,6 +477,18 @@ func _belegt(p: Vector3, ausser: Vector2i) -> float:
 	if k.get("building") != null or str(k.get("biome", "")) == "WATER": return 1.0
 	return 0.5 if k.get("resource_node") != null else 0.0
 
+## Bäume, Büsche und Felsen, die im breiten Arbeitsplatz oder vor der Kamera stehen, sind solange unsichtbar
+var _gewaechse: Array = []
+func _gewaechs_weg(breite: float) -> void:
+	if breite <= 0.0: return
+	var r: WorldRenderer3D = gc.get("renderer") as WorldRenderer3D
+	for art in ["_tree_nodes", "_bush_nodes", "_rock_nodes", "_ore_nodes"]:
+		for e in (r.get(art) as Dictionary).values():
+			var n: Node3D = (e as Dictionary)["node"] as Node3D
+			if n == null or not is_instance_valid(n) or not n.visible: continue
+			var o: Vector3 = _feld.global_transform.affine_inverse() * n.global_position
+			if absf(o.x) < breite + 0.9 and o.z > -1.3 and o.z < 2.6: n.visible = false; _gewaechse.append(n)
+
 ## Was auf dem Arbeitsplatz steht, solange niemand arbeitet (Knoten Weg_<WARE> im Raum)
 func _weg(sichtbar: bool) -> void:
 	if raum == null or _feld != null: return
@@ -478,6 +497,7 @@ func _weg(sichtbar: bool) -> void:
 
 func abbrechen(sofort: bool = false) -> void:
 	if spiel == null: return
+	spiel.ausklingen(); _klang_aus()
 	if _nachlauf <= 0.0: _hud.ergebnis("Abgebrochen", "Nichts verbraucht, nichts verdient", false); _nachlauf = 0.6
 	if sofort: _arbeit_ende()
 
@@ -535,24 +555,30 @@ func _tasten(dt: float) -> void:
 func _abrechnen() -> void:
 	var g: float = spiel.guete()
 	var e: Dictionary = {}
+	spiel.ausklingen(); _klang_aus()
 	if _haus != null: e = WorkRewards.abrechnen(_haus, ware, g, _grenze)
 	elif _feld == null: e = WorkRewards.abrechnen(gebaeude, ware, g, _grenze)
 	elif ware == "BUILD": e = WorkRewards.bauen(_bau, g, _grenze)
 	else: e = WorkRewards.abrechnen_draussen(ware, g, _grenze, _knoten)
 	if bool(e.get("leer", false)): vorkommen_leer.emit()
 	var wort: String = "Meisterhaft!" if g > 0.9 else ("Sehr gut!" if g > 0.7 else ("Ordentlich" if g > 0.4 else "Übung macht den Meister"))
-	_hud.ergebnis(wort, "+%d %s %s%s" % [roundi(float(e["menge"])), WorkRewards.zeichen(ware), WorkRewards.name_von(ware),
+	if e.has("von"): _hud.ergebnis(wort, WorkRewards.fest_text(e), true)
+	else: _hud.ergebnis(wort, "+%d %s %s%s" % [roundi(float(e["menge"])), WorkRewards.zeichen(ware), WorkRewards.name_von(ware),
 		"  ·  Lager voll" if bool(e["voll"]) else ""], true)
-	_nachlauf = 2.2
+	_nachlauf = 3.4 if e.has("von") else 2.2
 	SoundSys.play_notify()
 	fertig_gearbeitet.emit(ware, float(e["menge"]), g)
 
 func _arbeit_ende() -> void:
+	_klang_aus()
 	if spiel != null: spiel.queue_free()
 	_weg(true)
 	if _feld != null: _feld.queue_free()
 	if _versteckt != null and is_instance_valid(_versteckt): _versteckt.visible = true
 	(gc.get("renderer") as WorldRenderer3D).platz_da = Vector3.INF
+	for n in _gewaechse:
+		if is_instance_valid(n): (n as Node3D).visible = true
+	_gewaechse = []
 	_feld = null; _knoten = {}; _bau = null; _haus = null; _versteckt = null
 	spiel = null; ware = ""; _fp_anzeige(false); player.camera.fov = PlayerController.FOV
 	if _hud != null: _hud.hide()
@@ -585,9 +611,28 @@ func _klang(n: String, hoehe: float) -> void:
 	if _toene.is_empty():
 		for i in 4:
 			var p := AudioStreamPlayer.new(); add_child(p); _toene.append(p)
+	var s: AudioStream = load("res://assets/sfx/world_%s.wav" % n) as AudioStream; var dauernd: bool = n in DAUERTON
+	if dauernd:                                                          # läuft schon: nur verlängern, nicht noch einmal übereinander starten
+		_dauer_rest = DAUERTON_REST
+		for q: AudioStreamPlayer in _toene:
+			if q.playing and q.stream == s: q.pitch_scale = clampf(hoehe, 0.4, 2.5); return
 	var t: AudioStreamPlayer = _toene.pop_front(); _toene.append(t)
-	t.stream = load("res://assets/sfx/world_%s.wav" % n) as AudioStream
-	t.pitch_scale = clampf(hoehe, 0.4, 2.5); t.volume_db = linear_to_db(maxf(0.0001, SoundSys.sfx_vol * 0.9)); t.play()
+	t.stream = s; t.pitch_scale = clampf(hoehe, 0.4, 2.5)
+	t.volume_db = linear_to_db(maxf(0.0001, SoundSys.sfx_vol * 0.9 * (0.5 if dauernd else 1.0))); t.play()
+
+## Wasser, Wind und Co. sind Endlosschleifen (WorldAudio). Sie laufen nur weiter, solange das Spiel sie immer wieder anfordert.
+const DAUERTON: Array = ["water", "wind", "birds", "crickets"]
+const DAUERTON_REST: float = 1.6
+var _dauer_rest: float = 0.0
+func _klang_pruefen(dt: float) -> void:
+	if _dauer_rest <= 0.0: return
+	_dauer_rest -= dt
+	if _dauer_rest <= 0.0 or not GameState.is_playing(): _klang_aus()
+
+func _klang_aus() -> void:
+	_dauer_rest = 0.0
+	for t: AudioStreamPlayer in _toene:
+		if t.playing and t.stream != null and (t.stream as AudioStreamWAV).loop_mode != AudioStreamWAV.LOOP_DISABLED: t.stop()
 
 func _licht(dt: float) -> void:
 	if raum == null: return

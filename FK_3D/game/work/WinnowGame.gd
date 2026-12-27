@@ -30,7 +30,7 @@ var _wort: String = "Auf den Wind achten"
 func _init() -> void:
 	blickpunkt = Vector3(0.0, 0.72, 0.0); feld_kamera = Vector3(0.0, 1.10, 1.75)
 
-func hilfe() -> String: return "[E] hochwerfen, wenn das Band waagrecht weht. Dann mit Maus oder ◀ ▶ unter das Korn"
+func hilfe() -> String: return "[E] hochwerfen, wenn das Band waagrecht weht. Dann mit Maus oder Pfeiltasten unter das Korn"
 func meldung() -> String: return "%s   Wurf %d von %d" % [_wort, mini(wuerfe + 1, anzahl), anzahl]
 func verlauf() -> float: return maxf(zeit / dauer, float(wuerfe) / anzahl)
 func guete() -> float: return clampf(_punkte / anzahl * 1.08, 0.0, 1.0)

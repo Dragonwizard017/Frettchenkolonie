@@ -456,7 +456,7 @@ func get_worker_mood() -> float:
 
 ## Gemeinsamer Leistungsfaktor der Belegschaft (Eigenschaften und Laune) für alle Produktionsformeln.
 func get_worker_efficiency() -> float:
-	return (1.0 + get_worker_trait_bonus()) * get_worker_mood()
+	return (1.0 + get_worker_trait_bonus()) * get_worker_mood() * (1.0 + PopMgr.fest_tempo(colony_id))
 
 @warning_ignore("unused_parameter")
 func _collect(dt: float, world: Array) -> void:

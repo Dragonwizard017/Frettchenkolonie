@@ -23,7 +23,7 @@ const TREFFER: float = 0.085
 func _init() -> void:
 	blickpunkt = Vector3(0.0, 0.62, 0.0); feld_kamera = Vector3(0.0, 1.30, 1.95); dauer = 28.0
 
-func hilfe() -> String: return "Maus oder ◀ ▶: Hebel zwischen kalt und warm. Die rote Säule im grünen Feld halten"
+func hilfe() -> String: return "Maus oder Pfeiltasten: Hebel zwischen kalt und warm. Die rote Säule im grünen Feld halten"
 func meldung() -> String: return _wort
 func guete() -> float: return clampf((_punkte / maxf(1.0, _zeit_gezaehlt) - 0.12) / 0.70, 0.0, 1.0)
 func abstand() -> float: return warm - wunsch

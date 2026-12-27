@@ -19,7 +19,7 @@ var _laut: float = 0.0
 
 func _init() -> void: blickpunkt = Vector3(0.0, -0.12, 0.0)
 
-func hilfe() -> String: return "Maus oder ◀ ▶: kurbeln. Gleichmäßig drehen, nicht zu schnell"
+func hilfe() -> String: return "Maus oder Pfeiltasten: kurbeln. Gleichmäßig drehen, nicht zu schnell"
 func meldung() -> String:
 	if _stich > 0.0: return "Stichflamme! Weiterdrehen!"
 	if absf(drehung) > SCHNELL: return "Zu schnell, der Saft spritzt!"

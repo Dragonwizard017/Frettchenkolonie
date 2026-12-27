@@ -24,13 +24,13 @@ const WAREN: Dictionary = {
 	"LUMBERJACK": ["WOOD"], "BERRY_GATHERER": ["BERRIES"], "RESEARCH_HUT": ["SCIENCE"],
 	"QUARRY": ["STONE"], "QUARRY_ADV": ["STONE"], "WORKSHOP": ["TOOLS"], "WORKSHOP_ADV": ["TOOLS"],
 	"CONSTRUCTION_YARD_1": ["BUILD"], "CONSTRUCTION_YARD_1_ADV": ["BUILD"], "CONSTRUCTION_YARD_2": ["BUILD"],
-	"FARMHOUSE": ["WHEAT"], "HUNTER_HUT": ["MEAT"], "GARDEN_ADV": ["BERRIES"], "WATER_TOWER": ["PUMP"],
-	"TAVERN": ["DANCE"], "BATHHOUSE": ["BATH"], "TOWN_HALL": ["CANDLES"], "EXPEDITION_CAMP": ["SCOUT"],
+	"FARMHOUSE": ["WHEAT"], "HUNTER_HUT": ["MEAT"], "GARDEN_ADV": ["BEETE"], "WATER_TOWER": ["PUMP"],
+	"TAVERN": ["DANCE"], "BATHHOUSE": ["BATH"], "TOWN_HALL": ["STAMP"], "EXPEDITION_CAMP": ["SCOUT"],
 	"LARGE_STORAGE": ["PACK"], "FOOD_STORE": ["PACK"], "DISTRICT_GATE": ["PACK"],
 }
 
 ## Hier ergibt ein Innenraum keinen Sinn: Man arbeitet direkt am Gebäude. Der Brunnen benutzt seine echte Winde, sonst steht der Arbeitsplatz davor.
-const AM_HAUS: Dictionary = {"WELL": "WATER", "GARDEN": "BERRIES", "WATER_PUMP": "PUMP", "RESERVOIR": "PUMP", "WATERWHEEL": "PUMP", "DAM_ADV": "PUMP"}
+const AM_HAUS: Dictionary = {"WELL": "WATER", "GARDEN": "BEETE", "WATER_PUMP": "PUMP", "RESERVOIR": "PUMP", "WATERWHEEL": "PUMP", "DAM_ADV": "PUMP"}
 
 static func pfad(id: String) -> String:
 	return ORDNER + str(RAUM[id]) + ".glb" if RAUM.has(id) else ""

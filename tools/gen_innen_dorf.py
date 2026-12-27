@@ -133,22 +133,119 @@ def thermometer():
     box((0.30, 0.06, 0.24), (0, 0.03, 0), "M_Balken", 0.02)
 
 
-def leuchter():
-    lathe([(0.20, 0), (0.17, 0.03), (0.05, 0.05), (0.035, 0.12), (0.055, 0.16), (0.03, 0.20), (0.03, 0.33)], (0, 0, 0), "M_Gelb", 16, 0.004)
+def zeichen(i):
+    """Worum es im Antrag geht, flach in der Ebene: 0 Haus, 1 Beeren, 2 Wassertropfen. Mitte bei (0, 0), etwa 0.16 gross."""
+    if i == 0:
+        box((0.115, 0.014, 0.085), (0, 0, 0.032), "M_Hellholz", 0.003)
+        finish(mesh("Dach", [(-0.085, h, -0.008) for h in (-0.008, 0.010)] + [(0.085, h, -0.008) for h in (-0.008, 0.010)] + [(0, h, -0.085) for h in (-0.008, 0.010)], [(1, 3, 5), (0, 4, 2), (0, 2, 3, 1), (2, 4, 5, 3), (4, 0, 1, 5)]), 0, 1, "M_Rot")
+        box((0.030, 0.018, 0.050), (0, 0.001, 0.050), "M_Balken", 0)
+    elif i == 1:
+        for x, z in ((-0.036, 0.020), (0.036, 0.026), (0.0, -0.030)):
+            ball(0.036, (x, 0, z), "M_Bluete", 0.5, 11)
+        for q in (-1, 1):
+            box((0.055, 0.012, 0.026), (q * 0.030, 0.004, -0.072), "M_Blatt", 0.004, rot=(0, q * 28, 0))
+    else:
+        rod(0.050, 0.014, (0, 0, 0.026), "M_Wasser", "y", 18, 0)
+        finish(mesh("Spitze", [(-0.047, h, 0.010) for h in (-0.007, 0.007)] + [(0.047, h, 0.010) for h in (-0.007, 0.007)] + [(0, h, -0.085) for h in (-0.007, 0.007)], [(1, 3, 5), (0, 4, 2), (0, 2, 3, 1), (2, 4, 5, 3), (4, 0, 1, 5)]), 0, 1, "M_Wasser")
+
+
+STEMPELFARBE = ("M_Rot", "M_Bluete", "M_Blau", "M_Dunkel")
+
+
+def stempelgriff(i):
+    """Stempel steht auf y = 0. Vorn auf dem Fuss und oben auf dem Schild sieht man, wofuer er ist. 3 = zurueck."""
+    m = STEMPELFARBE[i]
+    box((0.20, 0.055, 0.17), (0, 0.028, 0), m, 0.016)
+    lathe([(0.030, 0.05), (0.022, 0.10), (0.040, 0.15), (0.046, 0.19), (0.030, 0.225), (0, 0.232)], (0, 0, 0), "M_Holz", 14, 0.003)
+
+
+def staender(i):
+    """Schild hinter dem Stempel mit grossem Zeichen"""
+    box((0.27, 0.035, 0.27), (0, 0.016, 0), "M_Holz", 0.012)
+    box((0.27, 0.26, 0.022), (0, 0.42, -0.125), "M_Creme", 0.012)
+    for q in (-1, 1):
+        box((0.026, 0.55, 0.026), (q * 0.135, 0.275, -0.125), "M_Balken", 0.006)
+    box((0.31, 0.030, 0.030), (0, 0.555, -0.125), STEMPELFARBE[i], 0.006)
+    if i < 3:
+        gross((0, 0.42, -0.110), 0, lambda: hoch(lambda: zeichen(i)), 1.25)
+    else:
+        for q in (-1, 1):
+            box((0.20, 0.034, 0.014), (0, 0.42, -0.108), "M_Rot", 0.004, rot=(0, 0, q * 45))
+
+
+def hoch(f):
+    """Flach liegendes Teil aufrichten, damit man es von vorn sieht"""
+    vor = set(bpy.data.objects)
+    f()
+    bpy.context.view_layer.update()
+    for o in set(bpy.data.objects) - vor:
+        if o.parent is None:
+            o.matrix_world = Matrix.Rotation(math.radians(90), 4, "X") @ o.matrix_world
+
+
+def antrag():
+    box((0.36, 0.010, 0.46), (0, 0.005, 0), "M_Creme", 0.002)
+    for i in range(3):
+        box((0.24 - 0.05 * (i == 2), 0.003, 0.012), (-0.025 * (i == 2), 0.0115, 0.055 + 0.036 * i), "M_Balken", 0)
+    box((0.30, 0.003, 0.012), (0, 0.0115, -0.205), "M_Gelb", 0)
+
+
+def siegel():
+    lathe([(0.046, 0), (0.040, 0.012), (0.030, 0.013), (0.028, 0.009), (0, 0.009)], (0, 0, 0), "M_Rot", 13, wobble=0.10)
+    for q in (-1, 1):
+        box((0.022, 0.004, 0.075), (q * 0.018, 0.001, 0.055), "M_Rot", 0, rot=(0, q * 14, 0))
+
+
+def aktenstapel(n, seed=1):
+    r = random.Random(seed)
+    for i in range(n):
+        box((0.36, 0.016, 0.46), (r.uniform(-0.012, 0.012), 0.009 + 0.018 * i, r.uniform(-0.012, 0.012)), ("M_Creme", "M_Wand", "M_Sack")[i % 3], 0.002, rot=(0, r.uniform(-6, 6), 0))
+
+
+def schreibtisch():
+    """Der Ratstisch, wie er im Raum steht, wenn gerade niemand stempelt"""
+    for i in range(4):
+        gross((-0.60 + 0.40 * i, 0, -0.10), 0, lambda: (staender(i), gross((0, 0.03, 0.02), 0, lambda: stempelgriff(i), 1.0)), 1.0)
+    gross((0, 0, 0.22), 6, lambda: (antrag(), gross((0, 0.012, -0.08), 0, lambda: zeichen(0), 1.0)), 0.8)
+
+
+BEET_X, BEET_Z = 0.36, 0.36                                             # Abstand der Pflanzen (game/work/PlantGame.gd)
+
+
+def beetkasten():
+    b, t = 4 * BEET_X + 0.06, 2 * BEET_Z + 0.06
+    box((b, 0.12, t), (0, 0.07, 0), "M_Erde", 0.01, teilen=2)
+    for q in (-1, 1):
+        box((b + 0.12, 0.17, 0.05), (0, 0.085, q * (t / 2 + 0.02)), "M_Holz", 0.014)
+        box((0.05, 0.17, t + 0.04), (q * (b / 2 + 0.03), 0.085, 0), "M_Holz", 0.014)
+        for k in (-1, 1):
+            box((0.075, 0.21, 0.075), (q * (b / 2 + 0.03), 0.105, k * (t / 2 + 0.02)), "M_Balken", 0.014)
+
+
+def beetpflanze():
+    """Ausgewachsen 0.30 hoch, das Spiel macht sie kleiner. Beeren kommen einzeln dazu."""
+    rod(0.011, 0.20, (0, 0.10, 0), "M_Blatt", "y", 6, 0)
+    busch(0, 0.12, 0, 0.115, "M_Blatt")
+    busch(0, 0.22, 0, 0.080, "M_Busch")
+
+
+def unkraut():
+    for i in range(6):
+        a = i * tau / 6
+        stange(0.012, 0.17, (0.030 * math.cos(a), 0.075, 0.030 * math.sin(a)), "M_DachWohnen" if i % 2 else "M_DachWerk", "y", 5, 0, rot=(26 * math.sin(a), 0, -26 * math.cos(a)))
+    ball(0.034, (0, 0.17, 0), "M_Gelb", 0.7, 9)
     for i in range(7):
-        x, y = (i - 3) * 0.225, 0.20 + 0.055 * (3 - abs(i - 3))
-        lathe([(0.018, -0.035), (0.055, -0.012), (0.062, 0.004), (0.036, 0.004), (0, 0)], (x, y, 0), "M_Gelb", 14)
-        if i != 3:
-            rod(0.013, y - 0.06, (x, (y - 0.03) / 2 + 0.03, 0), "M_Gelb", "y", 8, 0)
-    box((1.42, 0.028, 0.06), (0, 0.055, 0), "M_Gelb", 0.01)
-    for s in (-1, 1):
-        box((0.12, 0.05, 0.16), (s * 0.66, 0.022, 0), "M_Gelb", 0.015)
+        a = i * tau / 7
+        ball(0.017, (0.036 * math.cos(a), 0.17, 0.036 * math.sin(a)), "M_Creme", 0.6, 6)
 
 
-def kerze():
-    lathe([(0.030, 0), (0.028, 0.22), (0.020, 0.235), (0, 0.23)], (0, 0, 0), "M_Creme", 12)
-    rod(0.004, 0.03, (0, 0.245, 0), "M_Dunkel", "y", 5, 0)
-    ball(0.012, (0.026, 0.19, 0.008), "M_Creme", 1.6, 6)
+def giesskanne():
+    """Ursprung am Brausekopf, die Kanne haengt rechts daneben und kippt nach links"""
+    lathe([(0.085, 0), (0.105, 0.02), (0.095, 0.19), (0.080, 0.20), (0.078, 0.17), (0, 0.16)], (0.30, -0.02, 0), "M_DachWerk", 16, 0.004)
+    lathe([(0.108, 0.05), (0.112, 0.06), (0.108, 0.07)], (0.30, -0.02, 0), "M_Gelb", 16)
+    stange(0.017, 0.24, (0.118, 0.020, 0), "M_DachWerk", "y", 8, 0, rot=(0, 0, 70))
+    lathe([(0.020, 0.05), (0.052, 0.004), (0, 0)], (0, 0.055, 0), "M_Gelb", 13, rot=(0, 0, 28))
+    ring(0.075, 0.335, 0.115, 0, "M_Gelb", 0.018, 360)
 
 
 def huegel(punkte, z, m, dicke=0.06):
@@ -242,7 +339,7 @@ def requisiten_dorf():
             if o.parent is None:
                 o.parent = e
     for name, f in (("Bogen", bogenwaffe), ("Pfeil", pfeil), ("Scheibe", zielscheibe), ("Worfel", worfel), ("Windmast", windmast), ("Regal", packregal), ("Wanne", wanne),
-                    ("Mischer", mischer), ("Thermometer", thermometer), ("Leuchter", leuchter), ("Kerze", kerze), ("Tal", tal), ("Turm", turm), ("Baumriese", baumriese),
+                    ("Mischer", mischer), ("Thermometer", thermometer), ("Antrag", antrag), ("Siegel", siegel), ("Beetkasten", beetkasten), ("Beetpflanze", beetpflanze), ("Unkraut", unkraut), ("Giesskanne", giesskanne), ("Akten", lambda: aktenstapel(5)), ("Tal", tal), ("Turm", turm), ("Baumriese", baumriese),
                     ("Felsnadel", felsnadel), ("Boot", boot), ("Lagerfeuer", lagerfeuer), ("Pumpe", pumpe), ("Schwengel", schwengel), ("Zuber", zuber)):
         t(name, f)
     for i in (1, 2, 3):
@@ -250,7 +347,11 @@ def requisiten_dorf():
     t("Kornhaufen", lambda: (lathe([(0.42, 0), (0.30, 0.10), (0.14, 0.24), (0, 0.29)], (0, 0, 0), "M_Heu", 20, wobble=0.04), lathe([(0.20, 0), (0.09, 0.09), (0, 0.11)], (0.36, 0, 0.08), "M_Heu", 14, wobble=0.05)))
     t("Platte", lambda: (box((0.57, 0.05, 0.57), (0, 0.025, 0), "M_Holz", 0.02), rod(0.25, 0.012, (0, 0.050, 0), "M_Hellholz", "y", 24, 0)))
     t("Mischhebel", lambda: (rod(0.018, 0.30, (0, 0.16, 0), "M_Metall", "y", 8, 0), ball(0.045, (0, 0.32, 0), "M_Gelb", n=11), rod(0.045, 0.05, (0, 0, 0.02), "M_Metall", "z", 10, 0.005)))
-    t("Kienspan", lambda: (stange(0.008, 0.42, (0.13, 0.13, 0.10), "M_Balken", "y", 6, 0, rot=(35, 0, -45)), ball(0.022, (0, 0, 0), "M_Glut", 1.5, 8)))
+    for i in range(4):
+        t("Stempel_%d" % i, lambda: stempelgriff(i))
+        t("Staender_%d" % i, lambda: staender(i))
+    for i in range(3):
+        t("Anliegen_%d" % i, lambda: zeichen(i))
 
 
 _stempel = {}
@@ -810,7 +911,7 @@ def town_hall():
     for x_, m, s in ((-1.25, "M_DachWerk", 1.0), (0, "M_Rot", 1.15), (1.25, "M_DachWerk", 1.0)):
         gross((x_, 0.16, hinten + 0.50), 0, lambda: thron(m, s), 1.0)
     kol((0, 0.6, hinten + 0.75), (4.8, 1.2, 1.5))
-    # Arbeitsplatz: Festkerzen auf dem Ratstisch
+    # Arbeitsplatz: Antraege stempeln am Ratstisch
     x, z, h = 0.0, -1.95, 0.56
     box((2.6, 0.09, 0.85), (x, h - 0.045, z), "M_Hellholz", 0.03, teilen=2)
     box((2.3, 0.44, 0.62), (x, 0.23, z), "M_Holz", 0.03, teilen=1)
@@ -818,11 +919,12 @@ def town_hall():
         box((0.52, 0.30, 0.02), (x + s * 0.74, 0.25, z + 0.315), "M_Hellholz", 0.02)
     box((2.0, 0.012, 0.42), (x, h + 0.004, z), "M_Rot", 0)
     kol((x, h / 2, z), (2.6, h, 0.85))
-    def festkerzen():
-        gross((x, h, z), 0, leuchter, 1.0)
-        for i in range(7):
-            gross((x + (i - 3) * 0.225, h + 0.20 + 0.055 * (3 - abs(i - 3)), z), 0, kerze, 1.0)
-    weg("CANDLES", festkerzen)
+    box((0.75, 0.34, 0.55), (x, 0.33, z - 1.34), "M_Holz", 0.03)          # Tritt fuer die Buerger, die einen Antrag bringen
+    box((0.79, 0.04, 0.59), (x, 0.51, z - 1.34), "M_Hellholz", 0.012)
+    kol((x, 0.3, z - 1.34), (0.75, 0.6, 0.55))
+    weg("STAMP", lambda: gross((x, h + 0.01, z), 0, schreibtisch, 1.0))
+    for s in (-1, 1):                                                   # Aktenstapel an den Tischenden
+        gross((x + s * 1.07, h, z + 0.05), 8 * s, lambda: aktenstapel(5 + 2 * s, 3 + s), 0.75)
     # Mittelgang mit Laeufer, links und rechts Baenke fuer die Buergerschaft
     box((1.35, 0.014, 5.2), (0, 0.004, 1.75), "M_Rot", 0, teilen=2)
     for s in (-1, 1):
@@ -886,7 +988,7 @@ def town_hall():
     anker("Licht_Rad", (0, 2.60, 1.2))
     haengelampe(-3.6, 2.2, -0.6, 0.7, "Links", 1.8)
     haengelampe(3.6, 2.2, -0.6, 0.7, "Rechts", 1.8)
-    arbeit("CANDLES", x, h + 0.01, z, (0, 0.95, 1.65))
+    arbeit("STAMP", x, h + 0.01, z, (0, 1.02, 1.50))
 
 
 # ── Grosses Lager und Lebensmittellager ─────────────────────────────────────
@@ -1185,10 +1287,14 @@ def garden_adv():
     for i in range(9):
         a = 0.35 + i * 0.32
         blume(1.02 * math.cos(a), 0.44, hinten + 1.45 + 1.02 * math.sin(a), ("M_Bluete", "M_Rot", "M_Creme", "M_DachLager")[i % 4])
-    # Arbeitsplatz: Lesetisch
+    # Arbeitsplatz: Anzuchtbeet auf dem Pflanztisch
     x, z = 0.0, -0.85
-    tisch(x, z, 1.9, 0.75, 0.46)
-    weg("BERRIES", lambda: [korb(x + q, 0.46, z, 0.15, m) for q, m in ((-0.55, "M_Blau"), (0, "M_Rot"), (0.55, "M_Blau"))])
+    tisch(x, z, 1.9, 0.95, 0.40)
+    def beet():
+        gross((x, 0.40, z), 0, beetkasten, 1.0)
+        for i in range(8):
+            gross((x + (i % 4 - 1.5) * BEET_X, 0.52, z + (i // 4 - 0.5) * BEET_Z), 40 * i, beetpflanze, 0.75 + 0.08 * (i % 3))
+    weg("BEETE", beet)
     # Beete an beiden Seiten: Tomaten an Stangen, Kohl, Erdbeeren
     for s in (-1, 1):
         bx = s * (b / 2 - 0.85)
@@ -1240,7 +1346,7 @@ def garden_adv():
     haengelampe(-1.9, 1.85, -0.6, 0.55, "Links", 1.6)
     haengelampe(1.9, 1.85, -0.6, 0.55, "Rechts", 1.6)
     haengelampe(qx, 1.8, qz, 0.6, "Laube", 1.6)
-    arbeit("BERRIES", x, 0.46, z, (0, 0.72, 1.45))
+    arbeit("BEETE", x, 0.40, z, (0, 1.20, 1.25))
     platz(1, -b / 2 + 2.05, -1.7, -90)
     platz(2, b / 2 - 2.05, 0.45, 90)
 

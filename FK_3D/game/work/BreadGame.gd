@@ -28,7 +28,7 @@ var _kam0: Transform3D = Transform3D()
 
 func felder() -> Vector2i: return Vector2i(3, 0) if phase > 0 else Vector2i.ZERO
 func hilfe() -> String:
-	return "[E], wenn der Ring den Teig berührt" if phase == 0 else "◀ ▶: Laib wählen, [E]: herausholen, wenn er goldbraun ist"
+	return "[E], wenn der Ring den Teig berührt" if phase == 0 else "Pfeiltasten: Laib wählen, [E]: herausholen, wenn er goldbraun ist"
 func meldung() -> String: return _wort
 
 func verlauf() -> float: return 0.5 * _schlag / schlaege if phase == 0 else 0.5 + 0.5 * minf(1.0, float(braeune.max()) / 1.75)

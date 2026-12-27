@@ -12,6 +12,19 @@ var _last_growth_block_hint_day: Dictionary = {}
 ## Feature (v16.0, Kolonie-Fundament): Durchschnitts-Glück pro Kolonie. total_happiness
 ## (von StatsPanel u.a. gelesen) zeigt immer die der AKTIVEN Kolonie.
 var colony_happiness: Dictionary = {}
+## Feststimmung nach Tanz, Bad oder Bürgerstunde (WorkRewards): colony_id -> {"rest": Sekunden, "tempo": 0.15 = 15 % schneller}
+var feste: Dictionary = {}
+
+func fest_feiern(cid: int, tempo: float, dauer: float) -> void:
+	feste[cid] = {"rest": dauer, "tempo": maxf(tempo, fest_tempo(cid))}
+
+func fest_tempo(cid: int) -> float:
+	return float((feste[cid] as Dictionary)["tempo"]) if feste.has(cid) else 0.0
+
+func _feste_altern(dt: float) -> void:
+	for cid in feste.keys():
+		feste[cid]["rest"] = float(feste[cid]["rest"]) - dt
+		if float(feste[cid]["rest"]) <= 0.0: feste.erase(cid)
 
 func init(start_pop: int = 5, center: Vector2i = Vector2i(30, 30)) -> void:
 	ferrets = []
@@ -20,7 +33,7 @@ func init(start_pop: int = 5, center: Vector2i = Vector2i(30, 30)) -> void:
 	growth_timer = 0.0
 	_death_count = 0
 	_last_death_count = 0
-	colony_happiness = {}
+	colony_happiness = {}; feste = {}
 	_last_bed_hint_day = {}
 	_last_growth_block_hint_day = {}
 	for _i in start_pop:
@@ -33,6 +46,7 @@ func update(dt: float, is_day: bool, world: Array = []) -> void:
 	# Feature (v16.0, Kolonie-Fundament): die Frettchen-Liste `ferrets` bleibt EINE
 	# Liste (der Renderer ordnet Knoten nach Listenindex zu), die Logik läuft aber
 	# je Kolonie im Kontext von deren Ressourcen-Pool.
+	_feste_altern(dt)
 	var groups: Dictionary = _group_by_colony()
 	for cid_v in groups.keys():
 		ResourceSys.use_colony(int(cid_v))
@@ -460,10 +474,14 @@ func serialize() -> Dictionary:
 	for f in ferrets:
 		var fe: FerretEntity = f
 		f_data.append(fe.serialize())
-	return {"ferrets": f_data, "dead": dead_ferrets.duplicate(true)}
+	var fest: Dictionary = {}
+	for cid in feste: fest[str(cid)] = feste[cid]
+	return {"ferrets": f_data, "dead": dead_ferrets.duplicate(true), "feste": fest}
 
 func deserialize(data: Dictionary) -> void:
-	ferrets = []
+	ferrets = []; feste = {}
+	var fest: Dictionary = data.get("feste", {}) as Dictionary
+	for c in fest: feste[int(str(c))] = {"rest": float(fest[c]["rest"]), "tempo": float(fest[c]["tempo"])}
 	var dead = data.get("dead", [])
 	dead_ferrets = (dead as Array).duplicate(true)
 	var flist = data.get("ferrets", [])

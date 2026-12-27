@@ -303,7 +303,27 @@ def eingang_water_tower():
 
 
 def eingang_garden_adv():
-    vorbau("M_Hellholz", K, "M_Hellholz", pfosten="M_Hellholz", fuss="M_Stein")
+    """Kleines Glashaus wie das grosse dahinter: Holzrahmen, Waende, Giebel und Dach aus Glas."""
+    first, vorn = 1.12, 0.10
+    seite = BR - 0.02
+    front(BR, HOCH, -0.08, -0.02, "M_Hellholz")
+    stock()
+    fundament("M_Stein")
+    laenge, mitte = TIEF + vorn, (vorn - TIEF) / 2
+    for s in (-1, 1):
+        box((0.09, HOCH + 0.02, 0.09), (s * BR, HOCH / 2, -0.04), "M_Hellholz", 0.02, 1)
+        box((0.022, HOCH - 0.16, TIEF - 0.12), (s * seite, 0.13 + (HOCH - 0.16) / 2, -TIEF / 2 - 0.02), "M_Glas", 0, 1)
+        box((0.05, HOCH - 0.10, 0.05), (s * seite, 0.10 + (HOCH - 0.10) / 2, -TIEF / 2), "M_Hellholz", 0.01, 1)
+        box((0.075, 0.07, laenge), (s * (BR + 0.01), HOCH + 0.01, mitte), "M_Hellholz", 0.016, 1)      # Traufbalken
+        w = math.degrees(math.atan2(first - HOCH, BR + 0.05))
+        l = math.hypot(first - HOCH, BR + 0.05)
+        box((l, 0.022, laenge - 0.03), (s * (BR + 0.05) / 2, (first + HOCH) / 2 + 0.03, mitte), "M_Glas", 0, 1, rot=(0, 0, -s * w))
+        for z in (vorn - 0.03, mitte, 0.03 - TIEF):                     # Sparren
+            box((l + 0.05, 0.055, 0.05), (s * (BR + 0.05) / 2, (first + HOCH) / 2 + 0.035, z), "M_Hellholz", 0.012, 1, rot=(0, 0, -s * w))
+    box((2 * BR + 0.10, 0.08, 0.08), (0, HOCH + 0.01, -0.03), "M_Hellholz", 0.02, 1)
+    box((0.09, 0.08, laenge + 0.02), (0, first + 0.05, mitte), "M_Hellholz", 0.02, 1)
+    finish(mesh("Giebelglas", [(-BR, HOCH + 0.04, -0.035), (BR, HOCH + 0.04, -0.035), (0, first + 0.01, -0.035), (-BR, HOCH + 0.04, -0.05), (BR, HOCH + 0.04, -0.05), (0, first + 0.01, -0.05)], [(0, 1, 2), (3, 5, 4)]), 0, 1, "M_Glas")
+    lampe()
     for s in (-1, 1):
         for i in range(4):
             lathe([(0, -0.05), (0.058, -0.015), (0.050, 0.035), (0, 0.055)], (s * (BR + 0.02 * (-1) ** i), 0.08 + 0.17 * i, 0.01), "M_Blatt", 7, wobble=0.14)
