@@ -26,6 +26,7 @@ var _stauch: float = 0.0
 var _wort: String = "Im Takt kneten"
 var _kam0: Transform3D = Transform3D()
 
+func felder() -> Vector2i: return Vector2i(3, 0) if phase > 0 else Vector2i.ZERO
 func hilfe() -> String:
 	return "[E], wenn der Ring den Teig berührt" if phase == 0 else "◀ ▶: Laib wählen, [E]: herausholen, wenn er goldbraun ist"
 func meldung() -> String: return _wort

@@ -326,6 +326,7 @@ var _chain_line_node: MeshInstance3D  = null
 var _chain_line_mesh: ImmediateMesh   = null
 var _ferret_root:     Node3D         = null
 var _ferret_nodes:    Array          = []
+var platz_da: Vector3 = Vector3.INF             # Spiel am Brunnen: Arbeiter dicht daran sind solange unsichtbar, sonst stehen sie vor der Kamera
 var _highlight_node:  MeshInstance3D = null
 var _ghost_node:      MeshInstance3D = null
 
@@ -2135,7 +2136,7 @@ func update_ferrets(ferrets: Array, dt: float = 0.016) -> void:
 			fn.visible = false
 			if fn.has_meta("mound"): (fn.get_meta("mound") as Node3D).visible = false
 			continue
-		fn.visible = true
+		fn.visible = not platz_da.is_finite() or Vector2(fn.global_position.x - platz_da.x, fn.global_position.z - platz_da.z).length() > 3.0
 		var fe: FerretEntity = ferrets[i] as FerretEntity
 		# pos ist jetzt Tile-Koordinaten (Floats)
 		var ftx: int = clampi(int(fe.pos.x), 0, world_w - 1)

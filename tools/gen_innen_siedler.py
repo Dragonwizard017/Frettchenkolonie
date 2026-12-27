@@ -379,96 +379,6 @@ def berry_gatherer():
 
 # ── Brunnen ─────────────────────────────────────────────────────────────────
 
-def well():
-    b, t = 9.4, 8.2
-    huelle(b, t, 3.0, 4.6, wand="M_Stein", sockel=None, dach="M_Balken", binder=3)
-    steinboden(b, t, "M_Platte", 0.8)
-    hinten = -t / 2
-    # Blickfang: Quelle in einer Nische, das Wasser faellt in ein Becken
-    for y, r in ((0.6, 0.62), (1.5, 0.66), (2.3, 0.55)):
-        for s in (-1, 1):
-            fels(s * 1.45, y - 0.45, hinten + 0.20, r, "M_Fels", 0.95, 12)
-            fels(s * 2.35, y - 0.55, hinten + 0.08, r * 0.9, "M_Fels", 0.95, 12)
-    for x in (-0.75, 0, 0.75):
-        fels(x, 2.25, hinten + 0.16, 0.52, "M_Fels", 0.8, 12)
-    box((2.2, 2.4, 0.12), (0, 1.2, hinten + 0.06), "M_FelsDunkel", 0, teilen=2)
-    lathe([(1.35, 0), (1.42, 0.36), (1.45, 0.42), (1.18, 0.42), (1.14, 0.30)], (0, 0, hinten + 0.85), "M_Stein", 22, 0.03, wobble=0.02)
-    schieb("Becken", (0, 0.30, hinten + 0.85), [lathe([(1.18, 0.29), (1.18, 0.32), (0, 0.325)], (0, 0, hinten + 0.85), "M_Wasser", 22)], [(0, (0, 0, 0)), (24, (0, 0.022, 0)), (48, (0, 0, 0))])
-    for i, (x, w) in enumerate(((-0.22, 0.16), (0.0, 0.24), (0.22, 0.15))):
-        schieb("Fall%d" % i, (x, 1.2, hinten + 0.42), [box((w, 2.0, 0.07), (x, 1.24, hinten + 0.42 + 0.03 * i), "M_Wasser", 0.02, teilen=1)], [(0, (0, 0, 0)), (7 + 2 * i, (0.012, -0.05, 0.01)), (14 + 4 * i, (0, 0, 0))])
-    for i in range(7):
-        a = i * 0.9
-        schieb("Schaum%d" % i, (0, 0, 0), [ball(0.07, (0.30 * math.cos(a), 0.34, hinten + 0.62 + 0.18 * math.sin(a)), "M_Creme", 0.5, 8)], [(0, (0, 0, 0)), (6 + i, (0, 0.05, 0)), (12 + 2 * i, (0, 0, 0))])
-    kol((0, 0.6, hinten + 0.8), (3.6, 1.2, 1.9))
-    for x, z, r in ((-1.75, hinten + 1.35, 0.24), (1.8, hinten + 1.25, 0.28), (2.35, hinten + 0.95, 0.2), (-2.5, hinten + 0.9, 0.2)):
-        busch(x, -0.02, z, r, "M_Blatt")
-    # Schacht in der Raummitte
-    x, z = 0.0, -0.85
-    lathe([(0.95, 0), (0.92, 0.05), (0, 0.055)], (x, 0, z), "M_Stein", 24, 0.01)
-    brunnenring(x, 0.0, z, 0.42)
-    kol((x, 0.25, z), (1.15, 0.5, 1.0))
-    def winde():
-        for s in (-1, 1):
-            box((0.10, 1.32, 0.11), (x + s * 0.50, 0.66, z), "M_Balken", 0.03)
-        rod(0.03, 1.18, (x, 1.16, z), "M_Dunkel", "x", 9, 0)
-        rod(0.075, 0.44, (x, 1.16, z), "M_Sack", "x", 14, 0.012)
-        box((0.035, 0.27, 0.045), (x + 0.60, 1.275, z), "M_Balken", 0.01)
-        rod(0.024, 0.16, (x + 0.68, 1.39, z), "M_Hellholz", "x", 8, 0)
-        rod(0.011, 0.36, (x, 0.95, z), "M_Heu", "y", 6, 0)
-        lathe([(0.088, 0.56), (0.118, 0.77), (0.105, 0.77), (0, 0.72)], (x, 0, z), "M_Holz", 14)
-    weg("WATER", winde)
-    # Rinne vom Becken nach rechts zu den Faessern
-    for i in range(4):
-        box((0.85, 0.05, 0.34), (1.75 + 0.80 * i * 0.9, 0.46 - 0.035 * i, -2.05), "M_Holz", 0.012, rot=(0, 0, -3))
-        for q in (-1, 1):
-            box((0.85, 0.14, 0.04), (1.75 + 0.72 * i, 0.52 - 0.035 * i, -2.05 + q * 0.16), "M_Holz", 0.012, rot=(0, 0, -3))
-        box((0.07, 0.42 - 0.03 * i, 0.26), (1.75 + 0.72 * i, 0.21, -2.05), "M_Balken", 0.015)
-    box((2.75, 0.02, 0.27), (2.8, 0.50, -2.05), "M_Wasser", 0, rot=(0, 0, -2.6))
-    kol((2.9, 0.3, -2.05), (3.0, 0.6, 0.4))
-    for q in ((b / 2 - 0.50, -1.35, 1.9), (b / 2 - 0.50, -0.65, 1.9), (b / 2 - 0.48, 0.0, 1.7)):
-        gross((q[0], 0, q[1]), 0, lambda: fass(0, 0, 0, oben="M_Wasser"), q[2])
-    kol((b / 2 - 0.5, 0.35, -0.65), (0.6, 0.7, 2.0))
-    # Links: Eimerregal, Waschtrog
-    def eimer(f, x_, y, z_):
-        lathe([(0.085, 0), (0.115, 0.20), (0.10, 0.20), (0, 0.16)], (x_ + 0.08, y, z_), ("M_Holz", "M_Hellholz", "M_DachWerk")[f % 3], 12, 0.004)
-        lathe([(0.112, 0.145), (0.119, 0.16), (0.114, 0.175)], (x_ + 0.08, y, z_), "M_Metall", 12)
-        return 0.31
-    an_wand("links", b, t, -1.15, lambda: regal(2.2, 1.55, 3, eimer, 0.36))
-    kol((-b / 2 + 0.2, 0.8, -1.15), (0.42, 1.55, 2.25))
-    def trog():
-        box((1.5, 0.38, 0.62), (0, 0.32, 0), "M_Holz", 0.04, teilen=1)
-        box((1.36, 0.03, 0.48), (0, 0.50, 0), "M_Wasser", 0)
-        for q in (-1, 1):
-            box((0.12, 0.16, 0.70), (q * 0.55, 0.08, 0), "M_Balken", 0.02)
-        for i in range(5):
-            ball(0.045 + 0.015 * (i % 2), (-0.35 + 0.13 * i, 0.53, 0.08 * (-1) ** i), "M_Creme", 0.8, 8)
-    gross((-b / 2 + 0.55, 0, 1.25), 90, trog, 1.0)
-    kol((-b / 2 + 0.55, 0.3, 1.25), (0.7, 0.6, 1.55))
-    rod(0.014, 2.6, (-b / 2 + 1.0, 2.05, 2.05), "M_Heu", "z", 5, 0)      # Waescheleine
-    for i, m in enumerate(("M_Rot", "M_Creme", "M_Blau", "M_Gelb")):
-        schwing("Tuch%d" % i, (-b / 2 + 1.0, 2.05, 1.15 + 0.58 * i), [box((0.02, 0.42, 0.40), (-b / 2 + 1.0, 1.83, 1.15 + 0.58 * i), m, 0.006, teilen=1)], "z", 5, 84 + 12 * i)
-    # Rechts vorn: Teestube
-    teppich(3.0, 2.35, 0.95, "M_DachReise")
-    tisch(3.0, 2.35, 0.80, 0.70, 0.36)
-    lathe([(0, 0), (0.09, 0.01), (0.12, 0.08), (0.08, 0.15), (0, 0.18)], (3.02, 0.36, 2.30), "M_DachReise", 12)
-    becher(2.78, 0.36, 2.48)
-    becher(3.26, 0.36, 2.42)
-    for q in ((2.3, 2.5), (3.7, 2.15), (3.1, 3.05)):
-        hocker(*q)
-    ofen(b / 2 - 0.62, t / 2 - 0.62)
-    fensterreihe(b, t, links=(1.25,), rechts=(-0.65, 1.6), vorn=(-2.6, 2.6), y=1.95)
-    # Eigenes Detail: Frosch auf dem Beckenrand
-    puls("Frosch", (0.95, 0.43, hinten + 1.78), [ball(0.10, (0.95, 0.49, hinten + 1.78), "M_Busch", 0.7, 10), ball(0.030, (0.90, 0.57, hinten + 1.82), "M_Creme", n=7), ball(0.030, (1.00, 0.57, hinten + 1.82), "M_Creme", n=7),
-                                                      ball(0.014, (0.90, 0.58, hinten + 1.85), "M_Dunkel", n=6), ball(0.014, (1.00, 0.58, hinten + 1.85), "M_Dunkel", n=6)], 0.10, 40)
-    haengelampe(-1.55, 2.1, 0.45, 0.45, "Mitte", 1.8)
-    haengelampe(-3.0, 2.0, 2.5, 0.45, "Links", 1.6)
-    haengelampe(3.0, 2.05, 1.9, 0.45, "Rechts", 1.7)
-    arbeit("WATER", x, 0.0, z, (0, 1.30, 1.55))
-    platz(1, 2.65, -0.95, 120)
-
-
-# ── Werkstatt ───────────────────────────────────────────────────────────────
-
 def amboss(x, z, s=1.0):
     lathe([(0.24, 0), (0.21, 0.08), (0.21, 0.24)], (x, 0, z), "M_Balken", 14, 0.012)
     box((0.42, 0.06, 0.26), (x, 0.27, z), "M_Dunkel", 0.02)
@@ -820,7 +730,7 @@ def construction_yard_adv():
     bauhof(13.0, 10.4, 3.8, 6.2, True)
 
 
-RAEUME = ["lumberjack", "quarry", "quarry_adv", "berry_gatherer", "well", "workshop", "workshop_adv", "research_hut", "construction_yard", "construction_yard_adv"]
+RAEUME = ["lumberjack", "quarry", "quarry_adv", "berry_gatherer", "workshop", "workshop_adv", "research_hut", "construction_yard", "construction_yard_adv"]
 
 if __name__ == "__main__":
     gi.bauen((sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []) or RAEUME, globals())

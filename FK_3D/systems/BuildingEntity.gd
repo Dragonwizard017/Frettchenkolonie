@@ -13,6 +13,7 @@ var costs: Dictionary = {}
 var is_under_construction: bool = true
 var construction_progress: float = 0.0
 var construction_work_needed: float = 30.0
+var fertigteile: float = 0.0            # Bauhof: vorgebauter Fortschritt für die nächste Baustelle (WorkRewards)
 var assigned_builder = null
 var placed_day: int = 0
 var max_workers: int = 0
@@ -669,7 +670,7 @@ func serialize() -> Dictionary:
 	return {
 		"id": id, "tile_x": tile_x, "tile_y": tile_y,
 		"is_under_construction": is_under_construction,
-		"construction_progress": construction_progress,
+		"construction_progress": construction_progress, "fertigteile": fertigteile,
 		"level": level, "production_progress": production_progress,
 		"work_priority": work_priority, "placed_day": placed_day,
 		"worker_cap": worker_cap,
@@ -690,6 +691,7 @@ static func deserialize(data: Dictionary) -> BuildingEntity:
 	if b == null: return null
 	b.is_under_construction = bool(data.get("is_under_construction", false))
 	b.construction_progress = float(data.get("construction_progress", b.construction_work_needed))
+	b.fertigteile = float(data.get("fertigteile", 0.0))
 	b.level = int(data.get("level", 1))
 	b.production_progress = float(data.get("production_progress", 0.0))
 	b.work_priority = int(data.get("work_priority", 3))

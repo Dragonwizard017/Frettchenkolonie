@@ -7,6 +7,7 @@ const LADEN_AB: float = 7.0                     # Meter bis zur Tür
 const AUF_AB: float = 2.3
 const RAUM_ORT: Vector3 = Vector3(0.0, -300.0, 0.0)
 const SEITEN: Array = [Vector2i(0, 1), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, -1)]
+const BRUNNEN = preload("res://game/work/WellGame.gd")
 const SCHWELLE: float = 0.985                   # Abstand der Schwelle von der Kachelmitte
 
 signal gewechselt(drinnen: bool)
@@ -74,8 +75,9 @@ func tueren_pruefen() -> void:
 		if b == gebaeude: _haus_ebene(DoorPortal.EBENE_TUER)        # nach einem Ausbau steht dort ein neues Modell
 		if b == gebaeude and _tueren.has(b): continue              # Tür in Benutzung bleibt, wo sie ist
 		var p: DoorPortal = _tueren.get(b)
+		if p != null and p.art != b.id: p.queue_free(); p = null         # umgebaut: anderer Vorbau
 		if p == null:
-			p = DoorPortal.new(); p.name = "Tuer_%d_%d" % [b.tile_x, b.tile_y]; add_child(p); _tueren[b] = p
+			p = DoorPortal.new(); p.art = b.id; p.name = "Tuer_%d_%d" % [b.tile_x, b.tile_y]; add_child(p); _tueren[b] = p
 		if s == Vector2i.ZERO: continue
 		var o: Vector3 = (gc.get("renderer") as WorldRenderer3D).tile_to_world3d(b.tile_x, b.tile_y)
 		p.treppe((gc.get("renderer") as WorldRenderer3D).tile_to_world3d(b.tile_x + s.x, b.tile_y + s.y).y < o.y - 0.1)
@@ -93,8 +95,12 @@ func _vorstand(b: BuildingEntity, s: Vector2i) -> float:
 	if haus == null: return SCHWELLE
 	var key: String = "%s|%d|%s" % [b.id, b.level, s]
 	if _vor.has(key): return _vor[key]
-	var weit: float = SCHWELLE
-	var in_tuer: Transform3D = Transform3D(Basis(Vector3.UP, atan2(float(s.x), float(s.y))), (gc.get("renderer") as WorldRenderer3D).tile_to_world3d(b.tile_x, b.tile_y)).affine_inverse()
+	_vor[key] = vorstand_von(haus, Transform3D(Basis(Vector3.UP, atan2(float(s.x), float(s.y))), (gc.get("renderer") as WorldRenderer3D).tile_to_world3d(b.tile_x, b.tile_y)))
+	return _vor[key]
+var _vor: Dictionary = {}
+
+static func vorstand_von(haus: Node3D, mitte: Transform3D) -> float:
+	var weit: float = SCHWELLE; var in_tuer: Transform3D = mitte.affine_inverse()
 	for m in haus.find_children("*", "MeshInstance3D", true, false):
 		var mi: MeshInstance3D = m as MeshInstance3D
 		if mi.mesh == null: continue
@@ -103,9 +109,7 @@ func _vorstand(b: BuildingEntity, s: Vector2i) -> float:
 		for i in range(0, f.size(), 3):
 			var k: AABB = AABB(t * f[i], Vector3.ZERO).expand(t * f[i + 1]).expand(t * f[i + 2])
 			if k.position.x < 0.32 and k.end.x > -0.32 and k.position.y < 0.66 and k.end.y > -0.05: weit = maxf(weit, k.end.z + DoorPortal.TIEFE + 0.01)
-	_vor[key] = minf(weit, 1.3)
-	return _vor[key]
-var _vor: Dictionary = {}
+	return minf(weit, 1.3)
 
 func leeren() -> void:
 	abbrechen(true)
@@ -269,8 +273,18 @@ func hat_tuer(b: BuildingEntity) -> bool:
 
 ## Aus der Kolonie-Ansicht: das eigene Frettchen vor die Tür stellen und in den Frettchen-Modus wechseln.
 func hinlaufen(b: BuildingEntity) -> void:
-	if spiel != null or not InteriorData.betretbar(b): return
-	if RailSys.riding != null: return
+	if spiel != null or RailSys.riding != null: return
+	if b != null and InteriorData.AM_HAUS.has(b.id) and not b.is_under_construction:
+		if drinnen: _hinausstellen()
+		var r: WorldRenderer3D = gc.get("renderer") as WorldRenderer3D; var mitte: Vector3 = r.tile_to_world3d(b.tile_x, b.tile_y)
+		var s: Vector2i = freie_seite(b)
+		if s == Vector2i.ZERO: s = Vector2i(0, 1)
+		GameState.building_deselected.emit(); gc.set("_player_pos_valid", true)
+		player.teleport_to(Vector3(mitte.x + s.x * 1.6, r.tile_to_world3d(b.tile_x + s.x, b.tile_y + s.y).y, mitte.z + s.y * 1.6), atan2(float(s.x), float(s.y)))
+		player.global_position.y -= 1.0
+		if not bool(gc.get("_fp_mode")): gc.call("_toggle_fp_mode")
+		return
+	if not InteriorData.betretbar(b): return
 	tueren_pruefen()
 	if not _tueren.has(b): return
 	if drinnen: _hinausstellen()
@@ -301,6 +315,8 @@ var _toene: Array = []
 var _feld: Node3D = null                        # Arbeitsplatz unter freiem Himmel, null = im Gebäude
 var _knoten: Dictionary = {}                    # Vorkommen der Kachel, leer = Wasser oder Baustelle
 var _bau: BuildingEntity = null
+var _haus: BuildingEntity = null                # Spiel am echten Gebäude (Brunnen)
+var _versteckt: Node3D = null                   # Teil des Gebäudes, das solange das Spiel zeigt
 
 func arbeitet() -> bool: return spiel != null
 
@@ -327,7 +343,14 @@ func hinweis() -> String:
 	var k: Dictionary = WorkRewards.kosten(w, float(m["menge"]))
 	for r in k: kosten.append("%d %s" % [maxi(1, roundi(float(k[r]))), BuildingData.res_name(str(r))])
 	return "[E] %s %s: bis zu %d %s%s" % [icon, WorkGame.TAETIGKEIT[w], roundi(float(m["menge"])), WorkRewards.name_von(w),
-		"" if kosten.is_empty() else " (braucht bis zu %s)" % " und ".join(kosten)]
+		_wofuer(w) if kosten.is_empty() else " (braucht bis zu %s)" % " und ".join(kosten)]
+
+## Beim Mitbauen: wohin geht die Arbeit?
+func _wofuer(w: String) -> String:
+	if w != "BUILD": return ""
+	var s: BuildingEntity = WorkRewards.baustelle(gebaeude)
+	if s == null: return " als Fertigteile für die nächste Baustelle"
+	return " für die Baustelle %s%s" % [s.name, "" if s.is_fully_supplied() else " (Material fehlt noch)"]
 
 func arbeit_starten() -> bool:
 	var w: String = ziel_ware()
@@ -352,12 +375,35 @@ func _beginnen(w: String, grenze: float, auge: Vector3) -> void:
 	spiel.klang.connect(_klang); spiel.starten()
 	_weg(false)
 	_blick = spiel.global_transform * spiel.kamera
-	_zeiger = Vector2.ZERO; _druck = false; _gleiten = 0.0; _nachlauf = 0.0
+	_zeiger = Vector2.ZERO; _druck = false; _gleiten = 0.0; _nachlauf = 0.0; _richtung = [0, 0]
+	get_viewport().gui_release_focus()                                  # sonst schluckt ein angeklickter Knopf Tasten
 	player.movement_enabled = false; player.velocity = Vector3.ZERO
 	if _hud == null:
 		_hud = WorkHud.new(); var ui: Node = gc.get_node_or_null("GameUI/UIRoot")
 		(ui if ui != null else self).add_child(_hud)
 	_hud.zeigen(spiel, ware); _fp_anzeige(true)
+
+## Am echten Gebäude im Freien (Brunnen), ohne Innenraum. Bringt so viel wie ein Arbeitsplatz drinnen.
+func arbeit_am_haus(b: BuildingEntity) -> bool:
+	if spiel != null or drinnen or b == null or not InteriorData.AM_HAUS.has(b.id): return false
+	var w: String = str(InteriorData.AM_HAUS[b.id])
+	var haus: Node3D = _haus_modell(b)
+	var winde: Node3D = haus.find_child("*_Winde", true, false) as Node3D if haus != null else null
+	if winde == null: return false
+	if WorkRewards.platz(b, w) < 1.0:
+		GameState.notify(_voll_text(w), Color(0.8, 0.6, 0.2)); return false
+	spiel = WorkGame.neu(w); spiel.im_freien = true; spiel.am_haus = true; _haus = b
+	_feld = Node3D.new(); _feld.name = "Feldarbeit"; add_child(_feld); _feld.add_child(spiel)
+	var s: float = winde.global_basis.get_scale().x; var ort: Vector3 = winde.global_position
+	var vorn: Vector3 = haus.global_basis.z; vorn.y = 0.0                # von der Seite aus, auf der das Frettchen steht; die Pfosten stehen links und rechts
+	if vorn.dot(player.global_position - ort) < 0.0: vorn = -vorn
+	_feld.global_transform = Transform3D(Basis(Vector3.UP, atan2(vorn.x, vorn.z)).scaled(Vector3.ONE * s), ort - Vector3(0.0, BRUNNEN.WINDE * s, 0.0))
+	winde.visible = false; _versteckt = winde; (gc.get("renderer") as WorldRenderer3D).platz_da = ort
+	_beginnen(w, float(WorkRewards.moeglich(b, w)["menge"]), spiel.feld_kamera)
+	return true
+
+func _haus_modell(b: BuildingEntity) -> Node3D:
+	return ((gc.get("renderer") as WorldRenderer3D).get("_building_nodes") as Dictionary).get("%d,%d" % [b.tile_x, b.tile_y]) as Node3D
 
 ## Draußen: ziel = Kachel mit Vorkommen, Wasser oder Baustelle.
 func arbeit_draussen(w: String, ziel: Vector2i, baustelle: BuildingEntity = null) -> bool:
@@ -430,7 +476,7 @@ func abbrechen(sofort: bool = false) -> void:
 
 func _arbeiten(dt: float) -> void:
 	if not GameState.is_playing(): return
-	if _feld != null and ware == "WATER":                              # steigt das Wasser während des Spiels, steigt der Brunnen mit
+	if _feld != null and ware == "WATER" and _haus == null:                              # steigt das Wasser während des Spiels, steigt der Brunnen mit
 		_feld.global_position.y = maxf(_feld.global_position.y, _boden(_feld.global_position) + spiel.feld_hoehe)
 	var ziel: Transform3D = (spiel.global_transform * spiel.kamera).orthonormalized()
 	_blick = _blick.orthonormalized().interpolate_with(ziel, minf(1.0, dt * 5.0))
@@ -447,16 +493,43 @@ func _arbeiten(dt: float) -> void:
 		if _nachlauf <= 0.0: _nachlauf = -1.0; _hud.hide()
 		return
 	if _gleiten < 1.0: _druck = false; return
-	var t: Vector2 = Input.get_vector("move_left", "move_right", "move_down", "move_up")
-	_zeiger = (_zeiger + t * dt * 1.9).clamp(-Vector2.ONE, Vector2.ONE)
+	_tasten(dt)
 	spiel.spielen(dt, _zeiger, _druck); _druck = false
 	_hud.stand()
 	if spiel.fertig: _abrechnen()
 
+const TASTEN: Array = [["move_left", "move_right"], ["move_down", "move_up"]]
+var _richtung: Array = [0, 0]                   # zuletzt gedrückte Richtung je Achse: Drückt man die zweite Taste, bevor die erste los ist, gilt die neue
+var _halte: Array = [0.0, 0.0]                  # so lange ist sie schon unten
+## Pfeiltasten und WASD. Auswahlspiele springen je Tastendruck genau ein Feld (gehalten: weiter), sonst gleitet der Zeiger und beschleunigt.
+func _tasten(dt: float) -> void:
+	var f: Vector2i = spiel.felder()
+	for achse in 2:
+		var neu: int = 0
+		for i in 2:
+			if Input.is_action_just_pressed(TASTEN[achse][i]): neu = i * 2 - 1
+		var alt: int = _richtung[achse]
+		if neu != 0: _richtung[achse] = neu; _halte[achse] = 0.0
+		elif alt != 0 and not Input.is_action_pressed(TASTEN[achse][(alt + 1) / 2]):
+			_richtung[achse] = -alt if Input.is_action_pressed(TASTEN[achse][(1 - alt) / 2]) else 0; _halte[achse] = 0.0
+		elif alt == 0:                                                   # war schon vor dem Spiel gedrückt
+			for i in 2:
+				if Input.is_action_pressed(TASTEN[achse][i]): _richtung[achse] = i * 2 - 1
+		var r: int = neu if neu != 0 else int(_richtung[achse])
+		if r == 0: continue
+		var vor: float = _halte[achse]; _halte[achse] = vor + dt
+		var n: int = f[achse]
+		if n > 1:
+			var weiter: bool = neu != 0 or (vor >= 0.32 and floorf((vor - 0.32) / 0.14) != floorf((vor + dt - 0.32) / 0.14))
+			if weiter: _zeiger[achse] = clampf(roundf((_zeiger[achse] + 1.0) * 0.5 * (n - 1)) + r, 0.0, n - 1.0) / (n - 1.0) * 2.0 - 1.0
+		else:
+			_zeiger[achse] = clampf(_zeiger[achse] + r * ((0.05 if neu != 0 else 0.0) + dt * lerpf(1.4, 2.6, minf(1.0, vor / 0.4))), -1.0, 1.0)
+
 func _abrechnen() -> void:
 	var g: float = spiel.guete()
 	var e: Dictionary = {}
-	if _feld == null: e = WorkRewards.abrechnen(gebaeude, ware, g, _grenze)
+	if _haus != null: e = WorkRewards.abrechnen(_haus, ware, g, _grenze)
+	elif _feld == null: e = WorkRewards.abrechnen(gebaeude, ware, g, _grenze)
 	elif ware == "BUILD": e = WorkRewards.bauen(_bau, g, _grenze)
 	else: e = WorkRewards.abrechnen_draussen(ware, g, _grenze, _knoten)
 	if bool(e.get("leer", false)): vorkommen_leer.emit()
@@ -471,7 +544,9 @@ func _arbeit_ende() -> void:
 	if spiel != null: spiel.queue_free()
 	_weg(true)
 	if _feld != null: _feld.queue_free()
-	_feld = null; _knoten = {}; _bau = null
+	if _versteckt != null and is_instance_valid(_versteckt): _versteckt.visible = true
+	(gc.get("renderer") as WorldRenderer3D).platz_da = Vector3.INF
+	_feld = null; _knoten = {}; _bau = null; _haus = null; _versteckt = null
 	spiel = null; ware = ""; _fp_anzeige(false); player.camera.fov = PlayerController.FOV
 	if _hud != null: _hud.hide()
 	player.camera.transform = Transform3D(Basis(Vector3.RIGHT, player._pitch), Vector3(0.0, PlayerController.EYE_HEIGHT * player.duck, 0.0))

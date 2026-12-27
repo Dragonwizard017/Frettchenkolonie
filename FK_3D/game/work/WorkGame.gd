@@ -38,6 +38,7 @@ var zufall: RandomNumberGenerator = RandomNumberGenerator.new()
 var kamera: Transform3D = Transform3D()         # gewünschte Kamera im Raum dieses Knotens; Spiele dürfen sie verschieben
 var blickpunkt: Vector3 = Vector3.ZERO          # dorthin schaut die Kamera am Anfang
 var im_freien: bool = false                      # am Baum, Fels, Busch, Ufer oder auf der Baustelle statt im Gebäude
+var am_haus: bool = false                        # am echten Gebäude: Brunnenring und Pfosten stehen schon da
 var feld_kamera: Vector3 = Vector3(0.0, 1.0, 1.15)      # Blick auf die Arbeit, wenn sie draußen steht
 var feld_hoehe: float = 0.0                     # so hoch über dem Boden liegt der Ursprung draußen
 var _kit: Node = null
@@ -55,7 +56,7 @@ func starten() -> void:
 	licht.light_color = Color(1.0, 0.90, 0.74); licht.light_energy = 1.1; licht.omni_range = 3.2; licht.light_cull_mask = _ebene_jetzt
 	if im_freien: licht.light_energy = 0.35
 	add_child(licht)
-	if im_freien: unterbau()
+	if im_freien and not am_haus: unterbau()
 	aufbauen()
 
 func _exit_tree() -> void:
@@ -74,6 +75,8 @@ func aufbauen() -> void: pass
 func unterbau() -> void: pass                    # was im Gebäude schon dasteht (Hackklotz, Brunnenring ...), draußen aber fehlt
 func schritt(_dt: float) -> void: pass
 func guete() -> float: return 0.0               # Können bisher, 0..1
+## Auswahlspiele: so viele Felder gibt es nebeneinander und übereinander. Ein Tastendruck springt genau ein Feld weiter. 0 = Zeiger gleitet.
+func felder() -> Vector2i: return Vector2i.ZERO
 func verlauf() -> float: return clampf(zeit / dauer, 0.0, 1.0)      # 0 = Anfang, 1 = vorbei
 func hilfe() -> String: return ""               # was man tun muss, kurz
 func meldung() -> String: return ""             # was gerade los ist
