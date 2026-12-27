@@ -57,8 +57,9 @@ save("chop", hit(.28, [(150, .8, .05), (310, .5, .035), (640, .25, .02)], .9, (5
 save("hammer", hit(.22, [(230, .7, .04), (520, .5, .03), (1150, .2, .015)], .6))
 save("pick", hit(.35, [(1750, .4, .05), (2630, .35, .06), (3900, .2, .04), (300, .4, .02)], .8, (1500, 7000)))
 save("anvil", hit(.8, [(1180, .5, .22), (2790, .4, .18), (4120, .22, .12), (420, .3, .04)], .5, (1500, 7000)))
-x = t(.75); saw = band(noise(.75), 900, 4200) * np.abs(np.sin(2 * np.pi * 1.33 * x)) ** .7 * (0.65 + .35 * np.sign(np.sin(2 * np.pi * 62 * x)))
-save("saw", saw * np.minimum(x / .03, 1) * np.minimum((.75 - x) / .08, 1), .5)
+# Säge: weiches, dumpfes Ratschen ohne Schnarren. Sie läuft oft und lange, darum deutlich leiser als alles andere.
+x = t(.75); saw = band(noise(.75), 350, 1300) * np.sin(np.pi * x / .75) ** 1.5 * (.8 + .2 * np.sin(2 * np.pi * 21 * x))
+save("saw", saw, .16)
 y = np.zeros(int(SR * .9))
 for i in range(9):
     f = rng.uniform(180, 420); d = rng.uniform(.05, .1); q = t(d); o = int(rng.uniform(0, .75) * SR)

@@ -73,7 +73,7 @@ func schritt(dt: float) -> void:
 		_punkte.append(Vector3(LANG * 0.5 - _s, 0.058, -_z))
 		_spur_zeichnen()
 		_laut -= dt
-		if _laut <= 0.0: _laut = 0.62; klang.emit("saw", 1.0 - _abstand * 2.5)
+		if _laut <= 0.0: _laut = 1.05; klang.emit("saw", 1.0 - _abstand * 1.5)
 	elif _s >= LANG + 0.25:
 		_nr += 1
 		var weg: Node3D = _brett

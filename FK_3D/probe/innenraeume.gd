@@ -9,12 +9,14 @@ func neues() -> Array: return [
 	"Sechs Minispiele am Arbeitsplatz: Bretter sägen, Eintopf rühren, Brot backen, Braten drehen, Schalen füllen, Erzader erlauschen.",
 	"Eine gute Runde bringt etwa so viel wie 1 Minute Produktion. Verarbeitete Waren brauchen nur die Hälfte der Rohstoffe.",
 	"Im Fenster dieser Gebäude gibt es den Knopf \"Hinlaufen und reingehen\".",
+	"Die Säge ist viel leiser und klingt weicher.",
 	"Pausemenü, Grafik: \"Türen ohne Durchblick (schneller)\" für schwache Rechner.",
 ]
 
 func liste() -> Array: return [
 	{"text": "Durch die Tür ins Sägewerk laufen und wieder hinaus, auch schräg hineinschauen. Kein Ruck, keine Streifen, läuft flüssig?", "wo": "saege", "frettchen": true},
 	{"text": "Im Sägewerk mit [E] Bretter sägen. Macht es Spaß, ist es zu leicht oder zu schwer?", "wo": "saege", "frettchen": true},
+	{"text": "Beim Sägen zuhören: Ist der Ton jetzt angenehm, aber noch zu hören?", "wo": "saege", "frettchen": true},
 	{"text": "Im Kochhaus alle vier Spiele spielen: Eintopf, Brot, Braten, Schalen", "wo": "koch", "frettchen": true},
 	{"text": "In der Eisenmine die Erzader nach Gehör finden. Hört man den Unterschied?", "wo": "mine", "frettchen": true},
 	{"text": "Gefallen Größe, Licht und Einrichtung der drei Räume?", "wo": "koch", "frettchen": true},
