@@ -19,6 +19,9 @@ ausführen (nach neuen `class_name`-Skripten Pflicht!), dann:
 | Datei | Zweck | Aufruf |
 |---|---|---|
 | `Regeln.tscn` | Spielregeln ab v16.20 (Jahreszeiten, Tageslänge, Laune, Kapitel, Epochen, Bewässerung, Expeditionen, Spieltrieb). Teil von `pruefen.sh`. Neue Regel = neue Prüfung hier | `godot --headless --path . res://_t/Regeln.tscn` |
+| `Innen.tscn` | Innenräume (v16.26): läuft durch jede Tür hinein und hinaus, prüft Anker, Treppe, Blicksprünge, Speichern, Kolonie-Ansicht, Abriss. Teil von `pruefen.sh`. Bilder/Video im **Fenstermodus** | `godot --headless --path . res://_t/Innen.tscn`, Bilder: `... -- /ordner/ SAWMILL [film]` |
+| `Arbeit.tscn` | Minispiele am Arbeitsplatz (v16.26): jedes Spiel gut, planlos und gar nicht gespielt, dazu Ertrag, Verbrauch, volles Lager, Kolonien. Teil von `pruefen.sh` | `godot --headless --path . res://_t/Arbeit.tscn`, Bilder: `... -- /ordner/ BREAD [film]` |
+| `gen_innen.py` | baut Eingang, Türblatt, Treppe, Requisiten der Minispiele und alle Innenräume nach `assets/innen/` | `blender --background --python tools/gen_innen.py -- [sawmill ...]` |
 | `Jahr.tscn` | Bot spielt eine echte Kolonie ohne Hilfen und gibt alle 2 Tage Bevölkerung, Vorräte und Laune aus (Balance) | `godot --headless --fixed-fps 60 --path . res://_t/Jahr.tscn -- 41` (41 Tage, ca. 7 Min.) |
 | `Vorschaubilder.tscn` | rendert die Gebäudebilder der Bauleiste (`FK_3D/assets/build_icons/`), nötig bei neuem oder geändertem Modell | Fenstermodus: `godot --path . res://_t/Vorschaubilder.tscn -- /zielordner [ID ...]` |
 | `Bilder.tscn` | Screenshots aller Fenster in einem Lauf | unter xvfb: `... res://_t/Bilder.tscn -- /pfad/ordner [ansicht,ansicht]` |

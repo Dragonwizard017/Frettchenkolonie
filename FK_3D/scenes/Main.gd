@@ -927,6 +927,9 @@ func _build_pause_menu(root: Control) -> void:
 		tabs["Ton"].add_child(UITheme.lbl(p[1], "Muted"))
 		var sl:=HSlider.new(); sl.name=p[0]; sl.min_value=0; sl.max_value=100; sl.value=p[2]; tabs["Ton"].add_child(sl)
 	# v15.4: schaltbarer Realismus-Modus (Himmel, Licht, Schatten, Tonemapping, Glow, SSAO ...)
+	_pm_schalter(tabs["Grafik"], "DoorToggle", "Türen ohne Durchblick (schneller)", GraphicsSettings.door_simple,
+		"Zeigt in offenen Türen nur warmes Licht statt des Raums dahinter. Hilft auf schwachen Rechnern und Handys.",
+		func(on: bool): GraphicsSettings.set_door_simple(on))
 	var gfx := _pm_schalter(tabs["Grafik"], "RealismToggle", "Realistische Grafik", GraphicsSettings.realistic,
 		"Realistischer Himmel, wandernde Sonne, weiche Schatten, Bloom und Ambient Occlusion.\nKostet Leistung - bei schwächeren Geräten ausgeschaltet lassen.",
 		func(on: bool): GraphicsSettings.set_realistic(on))

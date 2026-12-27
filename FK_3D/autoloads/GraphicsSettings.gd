@@ -18,6 +18,8 @@ const UI_SCALES: Array = [0.85, 1.0, 1.15]
 var ui_scale: float = 1.0
 ## v16.21: Symbole über allen Gebäuden dauerhaft zeigen (Standard: nur bei Auswahl oder Problem)
 var show_icons: bool = false
+## v16.26: Sparmodus für Türen: warmes Licht statt Durchblick in den Innenraum
+var door_simple: bool = false
 ## Feature (v16.12, Fenstermodus): Vollbild? Persistiert; auch per F11/Alt+Enter umschaltbar.
 var window_fullscreen: bool = false
 ## v16.12: Minimale Fenstergröße. v16.14: von 960x540 auf 480x320 gesenkt - mit Stretch
@@ -45,6 +47,7 @@ func _ready() -> void:
 		ui_scale = float(cf.get_value("graphics", "ui_scale", 1.0))
 		if not UI_SCALES.has(ui_scale): ui_scale = 1.0
 		show_icons = bool(cf.get_value("graphics", "show_icons", false))
+		door_simple = bool(cf.get_value("graphics", "door_simple", false))
 		# Feature (v16.12): Fenstereinstellungen laden
 		window_fullscreen = bool(cf.get_value("window", "fullscreen", false))
 		win_maximized = bool(cf.get_value("window", "win_maximized", false))
@@ -75,6 +78,9 @@ func set_show_icons(v: bool) -> void:
 	show_icons = v
 	_save()
 	changed.emit()
+
+func set_door_simple(v: bool) -> void:
+	door_simple = v; _save()
 
 func set_ui_scale(v: float) -> void:
 	if not UI_SCALES.has(v) or is_equal_approx(v, ui_scale): return
@@ -201,6 +207,7 @@ func _apply_ui_scale() -> void:
 func _save() -> void:
 	var cf := ConfigFile.new()
 	cf.set_value("graphics", "realistic", realistic)
+	cf.set_value("graphics", "door_simple", door_simple)
 	cf.set_value("graphics", "ui_scale", ui_scale)
 	cf.set_value("graphics", "show_icons", show_icons)
 	# Feature (v16.12): Fenstereinstellungen persistieren

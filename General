@@ -36,6 +36,19 @@ Hinweise weiter unten zu ZIP-Packen, Lock oder Push sind veraltet, wenn sie `AGE
 - **Gleise** zeichnet weiter `RailRenderer.gd`: Schotterbett, Schwellen, Schienen als Querschnitte (`BETT`, `SCHIENE`) entlang einer Linie. Kurven sind Bögen (`_bogen_punkt()`); Züge fahren über `_spur_punkt()` denselben Bogen. `TrainEntity.head` läuft unverändert von Kachelmitte zu Kachelmitte, für die sichtbare Position also immer den Lok-Knoten nehmen.
 - Noch im alten Stil: Intro-Videos und Hauptmenü-Hintergrund (zeigen altes Licht und alte Frettchen). `building.glb` ist nur noch Ersatz für Gebäude ohne eigenes Modell.
 
+## Innenräume und Arbeit im Frettchen-Modus (seit v16.26)
+- **Neues Gebäude betretbar machen:** Raum in `tools/gen_innen.py` bauen, dann `InteriorData.RAUM` und `InteriorData.WAREN` ergänzen. Den Rest
+  (Tür, Treppe, Lampen, Kollision, Arbeiter) erledigen die Anker im Modell: `Tuer`, `Arbeit_<WARE>`, `Kamera_<WARE>`, `Platz_n`, `Licht_*`, `Feuer_*`,
+  `Kristall_*`, `Kol_*`. Danach laufen `Innen.tscn` und `Arbeit.tscn` von selbst auch über das neue Gebäude.
+- **Maßstab:** drinnen ist alles 2,2-mal so groß wie draußen (`DoorPortal.MASS` = `MASS` in `gen_innen.py`). Vor der Tür duckt sich der Spieler
+  (`PlayerController.duck`), beim Übertreten rechnet `InteriorManager._wechseln()` Ort, Blick und Tempo um. Deshalb gibt es keinen Schnitt.
+- **Durchblick:** `DoorPortal` zeichnet die andere Seite mit einer zweiten Kamera in die Türöffnung, nur bei offener, sichtbarer Tür. Diese Kamera
+  bekommt die Umgebung OHNE Tonemapping und Glow, sonst wird das Bild doppelt bearbeitet. Schalter "Türen ohne Durchblick" im Pausemenü.
+- **Ebenen:** 11 = Innenraum, 12 = Eingang und Gebäude vor der Nase. Neue Lichter in der Kolonie dürfen Ebene 11 nicht beleuchten (`light_cull_mask`).
+- **Türseite:** `InteriorManager.freie_seite()`: ohne Gebäude und Wasser, gleich hoch oder eine Stufe tiefer (dann mit Treppe). Rundum zugebaut = keine Tür.
+- **Neues Minispiel:** Datei in `game/work/`, erbt von `WorkGame`, Eintrag in `WorkGame.SPIELE` und `TAETIGKEIT`. Eingaben kommen nur über `spielen()`.
+- **Ertrag:** nur in `systems/WorkRewards.gd` und immer aus `BuildingData` berechnet (1 Minute Produktion, halbe Rohstoffe, höchstens ein Drittel des Lagers).
+
 ### Echte Engine-Tests in der Sandbox (seit v14.6 möglich!)
 Die frühere Annahme "kein Godot in der Sandbox" stimmt nicht mehr: `github.com`
 und `release-assets.githubusercontent.com` sind freigegeben, die Godot-Binary

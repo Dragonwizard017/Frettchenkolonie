@@ -29,6 +29,9 @@ PAL = {
     "M_Rot": "CF4A3E", "M_Blau": "4C79B8", "M_Gelb": "F2C14B", "M_Creme": "F7EBCB", "M_Sack": "D8BC86", "M_Erde": "7A5236",
     "M_Glut": "FF9A3C", "M_Busch": "5C9443", "M_Heu": "EBC65C", "M_WandRot": "C4584A", "M_WandRosa": "F2BFB0", "M_Ziegel": "B9654C", "M_Ton": "C8714A",
     "Leaves03": "4F7F45", "Leaves04": "679A4E", "Trunk4": "8A5A38",
+    # Innenraeume (gen_innen.py): Fensterscheibe (leuchtet im Spiel je nach Tageszeit), Dielen, Bodensteine, Teppich
+    "M_Scheibe": "FFF0C4", "M_Diele": "C4925C", "M_Platte": "A8967F", "M_Teppich": "B8503F",
+    "M_Suppe": "D98236", "M_Kristall": "6FD6E8", "M_Kristall2": "B58CF0",
 }
 
 
@@ -41,6 +44,7 @@ STRUKTUR = {
     "M_Fels": ("putz", 0.9), "M_FelsDunkel": ("putz", 0.9), "M_Erde": ("putz", 1.0), "M_Busch": ("nadeln", 0.9), "M_Heu": ("dach", 1.6),
     "M_WandRot": ("holz", 0.9), "M_WandRosa": ("putz", 0.75), "M_Ziegel": ("stein", 1.2), "M_Sack": ("putz", 1.2),
     "Fell": ("fell", 5.0),
+    "M_Diele": ("holz", 0.6), "M_Platte": ("putz", 0.6),
 }
 
 

@@ -51,6 +51,8 @@ var player: PlayerController = null
 var _fp_hud:  Control = null
 var _minigame: Control = null   # MinigameOverlay.gd
 var _fp_mode: bool = false
+var innen: InteriorManager = null   # v16.26: Innenräume
+var _nacht_jetzt: float = 0.0
 var _hud_node:        Control = null
 var _build_menu_node: Control = null
 # Feature (v11.25, Positions-Persistenz): sobald der Spieler einmal eine
@@ -110,6 +112,11 @@ func _ready() -> void:
 	if _minigame and not _minigame.minigame_finished.is_connected(_on_minigame_finished):
 		_minigame.minigame_finished.connect(_on_minigame_finished)
 	_connect_signals()
+	if player != null:
+		innen = InteriorManager.new(); innen.name = "InteriorManager"; add_child(innen); innen.setup(self, player)
+		innen.fertig_gearbeitet.connect(func(_w: String, menge: float, guete: float):
+			AchievementSys.report_player_minigame(menge, guete > 0.9, SeasonSys.get_season_name() == "Winter")
+			_on_hud_update())
 
 func _connect_signals() -> void:
 	# Bug7-Fix: Guard gegen doppelte Verbindungen beim Neu-Starten.
@@ -397,6 +404,7 @@ func _setup_renderer() -> void:
 
 ## v15.8: Renderer-Aufbau als Schritte (Gelände, Wasser, Bäume ... siehe WorldRenderer3D.build_world_steps()).
 func _setup_renderer_steps() -> Array:
+	if innen != null: innen.leeren()
 	if renderer == null: renderer = get_node_or_null("WorldRenderer3D") as WorldRenderer3D
 	# Feature (v16.2, Schiene): Gleisnetz kennt die Welt; Darstellung hängt direkt unter dem
 	# GameController (NICHT unter dem Renderer: build_world() räumt dessen Kinder ab).
@@ -592,6 +600,7 @@ func _update_day_night_visuals() -> void:
 	else:
 		night_t = 1.0 - smoothstep(0.95, 1.0, pct)
 
+	_nacht_jetzt = night_t
 	WarmLight.anwenden(_sun_light, _fill_light, _world_env, pct, night_t)
 
 	# v15.4: Saison-Töne überlagern, Partikel dem Fokus folgen lassen, Realismus-Modus aktualisieren
@@ -599,7 +608,7 @@ func _update_day_night_visuals() -> void:
 	if _season_vis != null:
 		_season_vis.apply_lighting(_sun_light, _fill_light, _world_env, night_t)
 		var focus: Vector3 = _cam_target
-		if _fp_mode and player != null: focus = player.global_position
+		if _fp_mode and player != null: focus = innen.vor_der_tuer() if innen.drinnen else player.global_position
 		_season_vis.process_visuals(dt_frame, focus)
 		if _world_audio != null: _world_audio.tick(dt_frame, focus, world)
 	if _realism != null:
@@ -681,7 +690,7 @@ func _handle_camera_keys(delta: float) -> void:
 # FIRST-PERSON-MODUS (v11.2)
 # ══════════════════════════════════════════════════════════════════════════════
 func _is_minigame_active() -> bool:
-	return _minigame != null and bool(_minigame.is_active())
+	return (_minigame != null and bool(_minigame.is_active())) or (innen != null and innen.arbeitet())
 
 ## Schaltet zwischen isometrischer Kolonie-Ansicht und First-Person-Steuerung
 ## des Spieler-Frettchens um. Die Kolonie-Simulation (BuildingSys.update(),
@@ -810,6 +819,12 @@ func _update_fp_interaction() -> void:
 	# Feature (v16.4, Mitfahren): während der Fahrt gibt es nur den Fahrt-/Aussteigen-Hinweis.
 	if RailSys.riding != null:
 		_update_ride_prompt(); return
+	if innen.drinnen:
+		_fp_target_kind = ""; _fp_target_ferret = null; _fp_target_train = null
+		var satz: String = innen.hinweis()
+		_fp_target_kind = "ARBEIT" if satz != "" else ""
+		if _fp_hud: _fp_hud.set_prompt(satz)
+		return
 	var ptile: Vector2i = renderer.world3d_to_tile(player.global_position)
 	var best_d: float = INF
 	var best_kind: String = ""; var best_res: String = ""; var best_tile: Vector2i = Vector2i(-1,-1)
@@ -987,6 +1002,9 @@ func _update_ride_prompt() -> void:
 ## Wird per "interact"-Taste (E) ausgelöst, wenn ein Ziel in Reichweite ist.
 func _try_start_fp_interaction() -> void:
 	if _fp_target_kind == "": return
+	if _fp_target_kind == "ARBEIT":
+		if innen.arbeit_starten() and _fp_hud: _fp_hud.set_prompt("")
+		return
 	if _fp_target_kind == "TRAIN_EXIT":
 		_exit_train(false); return
 	if _fp_target_kind == "TRAIN":
@@ -1117,6 +1135,7 @@ func _on_minigame_finished(resource: String, reward: float) -> void:
 ## 3D-Welt darunter nicht mehr.
 func _unhandled_input(event: InputEvent) -> void:
 	if not GameState.is_playing(): return
+	if innen != null and innen.eingabe(event): return     # v16.26: Minispiel am Arbeitsplatz
 	if event is InputEventKey and (event as InputEventKey).pressed:
 		match (event as InputEventKey).keycode:
 			KEY_ESCAPE:
@@ -1272,6 +1291,7 @@ func _start_player_walk_to_screen(screen_pos: Vector2) -> void:
 	var tv: Vector2i = renderer.world3d_to_tile(world_pos)
 	if tv.x < 0 or tv.y < 0 or tv.x >= world_gen.w or tv.y >= world_gen.h: return
 	var target: Vector3 = renderer.tile_to_world3d(tv.x, tv.y)
+	if innen.drinnen: innen._hinausstellen()
 	player.start_walk_to(target)
 	_player_pos_valid = true
 
@@ -2158,7 +2178,7 @@ func _dw_finish() -> void:
 ## Top-Level-Feld im Speicherstand haben (siehe SaveSystem.save()).
 func serialize_player() -> Dictionary:
 	if player == null: return {}
-	var p: Vector3 = player.global_position
+	var p: Vector3 = innen.vor_der_tuer() if innen.drinnen else player.global_position   # drinnen gespeichert = vor der Tür geladen
 	return {"pos": [p.x, p.y, p.z], "yaw": player.rotation.y, "valid": _player_pos_valid}
 
 ## Wird NACH deserialize_world() aufgerufen (siehe SaveSystem.load_game()) -

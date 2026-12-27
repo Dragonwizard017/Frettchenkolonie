@@ -54,6 +54,9 @@ func _master() -> float:
 	return clampf(SoundSys.master_vol * SoundSys.sfx_vol, 0.0, 1.0)
 
 ## Zielpegel der Schleifen für den aktuellen Zustand (ohne Audio testbar).
+## v16.26: 1 = draußen, kleiner = im Innenraum (Wände dämpfen)
+var draussen: float = 1.0
+
 func target_levels() -> Dictionary:
 	var s: int = SeasonSys.current_season
 	var day: float = 1.0 if DayNight.is_day else 0.0
@@ -71,7 +74,10 @@ func tick(delta: float, focus: Vector3, world: Array) -> void:
 	if _water_in <= 0.0:
 		_water_in = 1.0
 		_water_near = _water_amount(world)
-	_mix(delta, target_levels())
+	var l: Dictionary = target_levels()
+	if draussen < 1.0:
+		for k in l: l[k] = float(l[k]) * draussen
+	_mix(delta, l)
 	if GameState.game_speed <= 0.0: return
 	_work_in -= delta
 	if _work_in <= 0.0:

@@ -77,4 +77,8 @@ for i in range(5):
     v = np.sin(2 * np.pi * (f * r + 1500 * r * r)) + .35 * np.sin(4 * np.pi * (f * r + 1500 * r * r))
     dk[o:o + len(r)] += v * np.sin(np.pi * r / .07) ** 1.5
 save("dook", dk, .45)
+# Tür zum Innenraum: leises Knarren beim Öffnen, dumpfer Schlag beim Zufallen
+x = t(.55); kn = band(noise(.55), 300, 1800) * (np.sin(2 * np.pi * (34 * x + 30 * x * x)) > .75) + .5 * np.sin(2 * np.pi * (210 * x + 90 * x * x)) * (np.sin(2 * np.pi * (34 * x + 30 * x * x)) > .6)
+save("door_open", kn * np.sin(np.pi * x / .55) ** .7, .28)
+save("door_close", hit(.4, [(95, .9, .07), (170, .5, .05), (420, .2, .02)], .5, (300, 2500), .02), .45)
 print("fertig:", sorted(f for f in os.listdir(OUT) if f.startswith("world_")))
