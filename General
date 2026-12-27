@@ -54,11 +54,17 @@ Hinweise weiter unten zu ZIP-Packen, Lock oder Push sind veraltet, wenn sie `AGE
 - **Ebenen:** 11 = Innenraum, 12 = Eingang und Gebäude vor der Nase, 13 = Durchblick-Flächen (nie für die Durchblick-Kamera sichtbar machen, sonst Streifen). Neue Lichter in der Kolonie dürfen Ebene 11 nicht beleuchten (`light_cull_mask`).
 - **Türseite:** `InteriorManager.freie_seite()`: ohne Gebäude und Wasser, gleich hoch oder eine Stufe tiefer (dann mit Treppe). Rundum zugebaut = keine Tür.
 - **Vorbauten:** Jedes betretbare Gebäude hat `assets/innen/eingang_<id>.glb` aus `tools/gen_innen_eingang.py`, mit Wand und Dach des Hauses. Ein neuer Raum braucht dort eine Funktion `eingang_<id>()`, das Türblatt steht in `DoorPortal.BLATT`. Ansehen mit `tools/Tuerbild.tscn`.
-- **Ohne Raum:** Gebäude in `InteriorData.AM_HAUS` (Brunnen) haben keine Tür. Gespielt wird direkt am Gebäude (`InteriorManager.arbeit_am_haus()`), sein bewegliches Teil `Winde` ist solange unsichtbar.
+- **Ohne Raum:** Gebäude in `InteriorData.AM_HAUS` haben keine Tür. Gespielt wird direkt am Gebäude (`InteriorManager.arbeit_am_haus()`). Am Brunnen ist sein bewegliches Teil `Winde` solange unsichtbar, bei Garten, Pumpe, Reservoir, Wasserrad und Schleuse steht der Arbeitsplatz davor.
 - **Tasten:** `InteriorManager._tasten()`. Auswahlspiele geben in `felder()` ihre Felderzahl an, dann springt jeder Druck genau ein Feld. Ohne `felder()` gleitet der Zeiger.
 - **Bauhof:** `WorkRewards.baustelle()` nimmt belieferte Baustellen zuerst, sonst unbelieferte. Ohne Baustelle entstehen Fertigteile (`BuildingEntity.fertigteile`), die `fertigteile_liefern()` weitergibt.
 - **Siedlerzeit-Räume** stehen in `tools/gen_innen_siedler.py` (benutzt Hülle und Einrichtung aus `gen_innen.py`). Teile unter `Weg_<WARE>` verschwinden,
   solange das Minispiel läuft, z. B. der Klotz auf dem Hackklotz.
+- **Dorfzeit-Räume** stehen in `tools/gen_innen_dorf.py`, dazu `requisiten_dorf.glb`. `WorkGame.teil()` sucht erst in `requisiten.glb`, dann dort. Teile, die oft vorkommen
+  (Regalware, Pflanzen), mit `stempel()` bauen, sonst dauert ein Raum Minuten.
+- **Kleine Dateien:** `tools/klein.py` entfernt beim Export nie sichtbare Flächen und speichert Punkte und Normalen kürzer. Die Muster liegen einmal als
+  `assets/innen/strich_*.png` neben den Räumen und gehören mit ins Repo.
+- **Aufgaben ohne eigene Ware:** `WorkRewards.AUFGABEN`: `PUMP` (Wasser), `PACK` (holt fertige Ware aus Betrieben), `DANCE`/`BATH`/`CANDLES` (Laune der Kolonie),
+  `SCOUT` (deckt Nebel auf, ohne Nebel Wissen). Neue Aufgabe: dort eintragen und in `WorkRewards.hoechstens()` und `abrechnen()` ergänzen.
 - **Draußen arbeiten:** `InteriorManager.arbeit_draussen()` stellt dasselbe Minispiel neben Baum, Fels, Busch, Ufer oder Baustelle (`_feldplatz` sucht den
   Platz, im Wasser zählt die Oberfläche). Kamera und Höhe dafür: `feld_kamera`, `feld_hoehe` im Spiel. Ertrag: `WorkRewards.DRAUSSEN` (halb so viel wie im
   Gebäude), begrenzt durch das Vorkommen. `ui/MinigameOverlay.gd` wird nicht mehr gestartet.

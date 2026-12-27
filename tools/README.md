@@ -26,6 +26,8 @@ ausführen (nach neuen `class_name`-Skripten Pflicht!), dann:
 | `Arbeit.tscn` | Minispiele am Arbeitsplatz (v16.26): jedes Spiel gut, planlos und gar nicht gespielt, dazu Ertrag, Verbrauch, volles Lager, Kolonien. Teil von `pruefen.sh` | `godot --headless --path . res://_t/Arbeit.tscn`, Bilder: `... -- /ordner/ BREAD [film]` |
 | `gen_innen.py` | baut Eingang, Türblatt, Treppe, Requisiten der Minispiele und alle Innenräume nach `assets/innen/` | `blender --background --python tools/gen_innen.py -- [sawmill ...]` |
 | `gen_innen_siedler.py` | baut die Räume der Siedlerzeit (Holzfäller, Steinbruch, Beerensammler, Werkstatt, Forschungsstube, Bauhof) nach `assets/innen/` | `blender --background --python tools/gen_innen_siedler.py -- [quarry ...]` |
+| `gen_innen_dorf.py` | baut die Räume der Dorfzeit (Bauernhof, Jägerhütte, Taverne, Badehaus, Rathaus, Lager, Wasserturm, Gewächshaus, Expeditionslager, Bauhof, Bezirkstor) und die Requisiten ihrer Minispiele nach `assets/innen/` | `blender --background --python tools/gen_innen_dorf.py -- [tavern ...]` |
+| `klein.py` | verkleinert die Innenraum-Dateien, wird von den `gen_innen*.py` beim Export benutzt | |
 | `gen_innen_eingang.py` | baut zu jedem betretbaren Gebäude den passenden Vorbau mit Tür (`eingang_<id>.glb`) und die Türblätter | `blender --background --python tools/gen_innen_eingang.py -- [eingang_sawmill ...]` |
 | `Tuerbild.tscn` | Bilder jedes Gebäudes mit seinem Vorbau, drei Blickwinkel. Im **Fenstermodus** | `godot --path . res://_t/Tuerbild.tscn -- /ordner/ [SAWMILL ...]` |
 | `Raumbild.tscn` | schnelle Bilder eines Innenraums und seiner Minispiele, ohne die Kolonie zu laden. Im **Fenstermodus** | `godot --path . res://_t/Raumbild.tscn -- /ordner/ QUARRY [raum\|spiel]` |

@@ -12,19 +12,39 @@ const DRAUSSEN: float = 0.5                     # am Baum, Fels oder Ufer gibt e
 const BAU_ANTEIL: float = 0.5                   # höchstens die halbe Baustelle je Runde
 ## Welches Gebäude gibt draußen den Maßstab vor?
 const VORBILD: Dictionary = {"WOOD": "LUMBERJACK", "STONE": "QUARRY", "BERRIES": "BERRY_GATHERER", "WATER": "WELL", "IRON": "IRON_MINE"}
+const FEST: Dictionary = {"WHEAT": 40.0}         # hängt sonst an den Feldern
+## Aufgaben ohne eigene Ware: welche Ware, Name und Zeichen dazu gehören
+const AUFGABEN: Dictionary = {"PUMP": ["WATER", "Wasser", "💧"], "PACK": ["", "Waren", "📦"], "DANCE": ["LAUNE", "Laune", "🎵"], "BATH": ["LAUNE", "Laune", "🛁"],
+	"CANDLES": ["LAUNE", "Laune", "🕯️"], "SCOUT": ["", "", "🔭"]}
+const LAUNE_RUNDE: float = 15.0                 # so viel Laune bekommt jedes Frettchen der Kolonie höchstens
+const PACK_RUNDE: float = 60.0
+const PACK_FUND: float = 12.0                   # nichts abzuholen: Beim Aufräumen findet sich wenigstens das
+const KUNDSCHAFT_RADIUS: float = 5.0
+const KUNDSCHAFT_WISSEN: float = 20.0
 const SAMMLER_TAKT: float = 0.35                # wie BuildingEntity: Menge je Arbeiter und Sekunde
+const JAEGER_TAKT: float = 0.04                 # wie BuildingEntity._hunt()
 
 ## Höchster Ertrag einer Runde, noch ohne Blick auf Rohstoffe und Platz.
 static func hoechstens(b: BuildingEntity, ware: String) -> float:
 	if ware == "BUILD":
 		var s: BuildingEntity = baustelle(b)
 		return bau_menge(s) if s != null else minf(FERTIGTEILE_RUNDE, FERTIGTEILE_MAX - b.fertigteile)
+	if ist_laune(ware): return LAUNE_RUNDE
+	if ware == "SCOUT": return KUNDSCHAFT_WISSEN if _nebel_ziel(b).x < 0 else roundf(PI * KUNDSCHAFT_RADIUS * KUNDSCHAFT_RADIUS)
+	if ware == "PACK":
+		var da: float = abzuholen(b.colony_id)
+		return minf(PACK_RUNDE, da) if da >= 1.0 else PACK_FUND
+	if ware == "PUMP":                                                   # Reservoir, Wasserrad und Schleuse fördern selbst nichts: so viel wie ein Brunnen
+		var d: Dictionary = BuildingData.get_building(VORBILD["WATER"])
+		var brunnen: float = float(d["production_speed"]) * float(d["max_workers"]) * SAMMLER_TAKT * SEKUNDEN
+		return _begrenzt("WATER", maxf(brunnen, b.production_speed * b.max_workers * SAMMLER_TAKT * SEKUNDEN if b.collects_resource == "WATER" else 0.0), b.colony_id)
 	var m: float = 0.0
-	if BuildingData.PRODUCTION_CHAINS.has(ware):
+	if FEST.has(ware): m = float(FEST[ware])
+	elif BuildingData.PRODUCTION_CHAINS.has(ware):
 		var k: Dictionary = BuildingData.PRODUCTION_CHAINS[ware]
 		m = float(k["output"]) / float(k["time"]) * b.production_speed * SEKUNDEN
 	else:
-		m = b.production_speed * maxf(1.0, float(b.max_workers)) * SAMMLER_TAKT * SEKUNDEN
+		m = b.production_speed * maxf(1.0, float(b.max_workers)) * (JAEGER_TAKT if ware == "MEAT" else SAMMLER_TAKT) * SEKUNDEN
 	m = maxf(m, float(MINDESTENS.get(ware, 0.0)))
 	return _begrenzt(ware, m, b.colony_id)
 
@@ -33,9 +53,14 @@ static func _begrenzt(ware: String, m: float, kolonie: int) -> float:
 	return minf(m, float(ResourceSys.pool_info(kolonie).get("water_capacity" if ware == "WATER" else "capacity", 100.0)) * LAGER_ANTEIL)
 
 static func name_von(ware: String) -> String:
+	if ware == "SCOUT": return "Felder im Nebel" if ExploreSys.enabled and ExploreSys.fraction() < 1.0 else BuildingData.res_name("SCIENCE")
+	if AUFGABEN.has(ware): return str(AUFGABEN[ware][1])
 	return "Baufortschritt" if ware == "BUILD" else BuildingData.res_name(ware)
 
+static func ist_laune(ware: String) -> bool: return AUFGABEN.has(ware) and AUFGABEN[ware][0] == "LAUNE"
+
 static func zeichen(ware: String) -> String:
+	if AUFGABEN.has(ware): return str(AUFGABEN[ware][2])
 	return "🏗️" if ware == "BUILD" else str(BuildingData.RESOURCE_ICONS.get(ware, ""))
 
 ## Rohstoffe für diese Menge.
@@ -66,7 +91,8 @@ static func _bestand(kolonie: int, r: String) -> float:
 
 ## Freier Platz im Lager der Kolonie; Rohstoffe, die dabei verbraucht werden, zählen als frei.
 static func platz(b: BuildingEntity, ware: String) -> float:
-	if ware in ["SCIENCE", "BUILD"]: return INF
+	if ware in ["SCIENCE", "BUILD", "SCOUT"] or ist_laune(ware): return INF
+	if ware == "PUMP": ware = "WATER"
 	var i: Dictionary = ResourceSys.pool_info(b.colony_id)
 	if ware == "WATER": return maxf(0.0, float(i["water_capacity"]) - float(i["water"]))
 	var frei: float = maxf(0.0, float(i["capacity"]) - float(i["stored"]))
@@ -82,6 +108,11 @@ static func abrechnen(b: BuildingEntity, ware: String, guete: float, grenze: flo
 		var m: float = minf(_mit_bonus(_nach_koennen(guete, grenze)), FERTIGTEILE_MAX - b.fertigteile)
 		b.fertigteile += m
 		return {"menge": m, "voll": false}
+	if ist_laune(ware): return _laune(b, _mit_bonus(_nach_koennen(guete, grenze)))
+	if ware == "SCOUT" and _nebel_ziel(b).x >= 0: return _aufdecken(b, guete)
+	if ware == "PACK": return _abholen(b, _mit_bonus(_nach_koennen(guete, grenze)))
+	if ware == "SCOUT": ware = "SCIENCE"
+	if ware == "PUMP": ware = "WATER"
 	var alt: int = ResourceSys.current_colony
 	ResourceSys.use_colony(b.colony_id)
 	var menge: float = _nach_koennen(guete, grenze)
@@ -124,6 +155,65 @@ static func _einlagern(ware: String, menge: float) -> float:
 			var vor: float = ResourceSys.water
 			ResourceSys.add_water(menge); return ResourceSys.water - vor
 	return ResourceSys.add(ware, menge)
+
+# ── Aufgaben ohne eigene Ware ───────────────────────────────────────────────
+
+## Feiern, Baden, Festkerzen: hebt die Laune aller Frettchen der Kolonie. Gemeldet wird, wie viel im Schnitt ankam.
+static func _laune(b: BuildingEntity, m: float) -> Dictionary:
+	var summe: float = 0.0; var n: int = 0
+	for e in PopMgr.ferrets:
+		var f: FerretEntity = e as FerretEntity
+		if f.colony_id != b.colony_id: continue
+		var alt: float = float(f.needs.get("happiness", 50.0)); var neu: float = minf(100.0, alt + m)
+		f.needs["happiness"] = neu; summe += neu - alt; n += 1
+	return {"menge": roundf(summe / maxf(1.0, n)), "voll": false}
+
+## Fertige Ware, die in den Betrieben der Kolonie auf Abholung wartet
+static func abzuholen(kolonie: int) -> float:
+	var m: float = 0.0
+	for e in BuildingSys.buildings:
+		if (e as BuildingEntity).colony_id == kolonie and not (e as BuildingEntity).is_under_construction: m += (e as BuildingEntity).get_local_storage_total()
+	return m
+
+## Vollste Betriebe zuerst leeren. Gibt es nichts abzuholen, findet sich beim Aufräumen etwas von dem, was am meisten fehlt.
+static func _abholen(b: BuildingEntity, m: float) -> Dictionary:
+	var alt: int = ResourceSys.current_colony
+	ResourceSys.use_colony(b.colony_id)
+	var drin: float = 0.0; var voll: bool = false
+	var liste: Array = BuildingSys.buildings.filter(func(e): return e.colony_id == b.colony_id and not e.is_under_construction and e.get_local_storage_total() > 0.01)
+	if liste.is_empty():
+		var knapp: String = "WOOD"
+		for r in ["STONE", "BERRIES"]:
+			if float(ResourceSys.resources.get(r, 0.0)) < float(ResourceSys.resources.get(knapp, 0.0)): knapp = r
+		var fund: float = minf(m, PACK_FUND * 2.0)
+		drin = ResourceSys.add(knapp, fund); voll = drin < fund - 0.01
+	liste.sort_custom(func(x, y): return x.get_local_storage_total() > y.get_local_storage_total())
+	for e in liste:
+		for r in (e.local_storage as Dictionary).keys():
+			var nimm: float = minf(m - drin, float(e.local_storage[r]))
+			if nimm <= 0.0 or voll: break
+			var da: float = ResourceSys.add(str(r), nimm)
+			voll = da < nimm - 0.01; drin += da
+			e.local_storage[r] = float(e.local_storage[r]) - da
+			if float(e.local_storage[r]) <= 0.001: e.local_storage.erase(r)
+	ResourceSys.use_colony(alt)
+	return {"menge": drin, "voll": voll}
+
+## Nächste Stelle im Nebel, vom Gebäude aus gesehen. (-1, -1) = alles bekannt
+static func _nebel_ziel(b: BuildingEntity) -> Vector2i:
+	if not ExploreSys.enabled: return Vector2i(-1, -1)
+	var best := Vector2i(-1, -1); var best_d: float = INF
+	for x in ExploreSys.w:
+		for y in ExploreSys.h:
+			var d: float = Vector2(x - b.tile_x, y - b.tile_y).length_squared()
+			if d < best_d and not ExploreSys.is_revealed(x, y): best_d = d; best = Vector2i(x, y)
+	return best
+
+static func _aufdecken(b: BuildingEntity, guete: float) -> Dictionary:
+	var z: Vector2i = _nebel_ziel(b)
+	var r: float = KUNDSCHAFT_RADIUS * sqrt(MITMACHEN + (1.0 - MITMACHEN) * clampf(guete, 0.0, 1.0))
+	var hin: Vector2 = Vector2(z.x - b.tile_x, z.y - b.tile_y).normalized() * r * 0.6      # der Kreis soll möglichst weit in den Nebel reichen
+	return {"menge": float(ExploreSys.reveal_circle(roundi(z.x + hin.x), roundi(z.y + hin.y), r)), "voll": false}
 
 # ── Baustellen ──────────────────────────────────────────────────────────────
 

@@ -347,6 +347,8 @@ func hinweis() -> String:
 
 ## Beim Mitbauen: wohin geht die Arbeit?
 func _wofuer(w: String) -> String:
+	if WorkRewards.ist_laune(w): return " für alle Frettchen der Kolonie"
+	if w == "PACK": return " aus den Betrieben ins Lager" if WorkRewards.abzuholen(gebaeude.colony_id) >= 1.0 else ", die beim Aufräumen auftauchen"
 	if w != "BUILD": return ""
 	var s: BuildingEntity = WorkRewards.baustelle(gebaeude)
 	if s == null: return " als Fertigteile für die nächste Baustelle"
@@ -367,7 +369,7 @@ func arbeit_starten() -> bool:
 	return true
 
 static func _voll_text(w: String) -> String:
-	return "Der Wasserspeicher ist voll" if w == "WATER" else "Das Lager ist voll"
+	return "Der Wasserspeicher ist voll" if w in ["WATER", "PUMP"] else "Das Lager ist voll"
 
 func _beginnen(w: String, grenze: float, auge: Vector3) -> void:
 	ware = w; _grenze = grenze; spiel.name = "Minispiel"
@@ -388,12 +390,17 @@ func arbeit_am_haus(b: BuildingEntity) -> bool:
 	if spiel != null or drinnen or b == null or not InteriorData.AM_HAUS.has(b.id): return false
 	var w: String = str(InteriorData.AM_HAUS[b.id])
 	var haus: Node3D = _haus_modell(b)
-	var winde: Node3D = haus.find_child("*_Winde", true, false) as Node3D if haus != null else null
-	if winde == null: return false
+	var winde: Node3D = haus.find_child("*_Winde", true, false) as Node3D if haus != null and b.id == "WELL" else null
+	if winde == null and b.id == "WELL": return false
 	if WorkRewards.platz(b, w) < 1.0:
 		GameState.notify(_voll_text(w), Color(0.8, 0.6, 0.2)); return false
-	spiel = WorkGame.neu(w); spiel.im_freien = true; spiel.am_haus = true; _haus = b
+	spiel = WorkGame.neu(w); spiel.im_freien = true; spiel.am_haus = winde != null; _haus = b
 	_feld = Node3D.new(); _feld.name = "Feldarbeit"; add_child(_feld); _feld.add_child(spiel)
+	if winde == null:                                                    # Garten, Pumpe, Reservoir, Wasserrad, Schleuse: der Arbeitsplatz steht davor
+		_feld.global_transform = _feldplatz(Vector2i(b.tile_x, b.tile_y)); _feld.global_position.y += spiel.feld_hoehe
+		(gc.get("renderer") as WorldRenderer3D).platz_da = _feld.global_position
+		_beginnen(w, float(WorkRewards.moeglich(b, w)["menge"]), spiel.feld_kamera)
+		return true
 	var s: float = winde.global_basis.get_scale().x; var ort: Vector3 = winde.global_position
 	var vorn: Vector3 = haus.global_basis.z; vorn.y = 0.0                # von der Seite aus, auf der das Frettchen steht; die Pfosten stehen links und rechts
 	if vorn.dot(player.global_position - ort) < 0.0: vorn = -vorn

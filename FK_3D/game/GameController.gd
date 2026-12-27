@@ -870,7 +870,7 @@ func _update_fp_interaction() -> void:
 		if d < best_d:
 			best_d = d; best_kind = "BUILD"; best_res = "BUILD"
 			best_tile = Vector2i(site.tile_x, site.tile_y); best_site = site
-	# v16.26: am Brunnen wird direkt gekurbelt, er hat keinen Innenraum
+	# v16.26: Brunnen, Garten, Pumpe und Co. haben keinen Innenraum, gearbeitet wird direkt daran
 	for e in BuildingSys.buildings:
 		var h: BuildingEntity = e as BuildingEntity
 		if not InteriorData.AM_HAUS.has(h.id) or h.is_under_construction: continue
