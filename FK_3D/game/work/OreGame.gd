@@ -18,7 +18,8 @@ var _marke: MeshInstance3D = null
 var _splitter: CPUParticles3D = null
 var _wort: String = "Klopf die Steine ab"
 
-func _init() -> void: blickpunkt = Vector3(0.0, 0.20, 0.0)
+func _init() -> void:
+	blickpunkt = Vector3(0.0, 0.20, 0.0); feld_kamera = Vector3(0.0, 0.25, 1.95); feld_hoehe = 0.62
 
 func hilfe() -> String: return "Maus oder Pfeile: Stein wählen, [E]: klopfen. Heller Klang = nah am Erz"
 func meldung() -> String: return _wort

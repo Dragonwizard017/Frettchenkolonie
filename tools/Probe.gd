@@ -1,6 +1,6 @@
 extends Node
 ## Probierwelten (v16.26): öffnet jede Datei aus res://probe/ über ihren Knopf im Hauptmenü und prüft Changelog, Testliste, Orte und "Hin".
-## Dazu die Vorlage. Mit Bildern (Fenstermodus): godot ... res://_t/Probe.tscn -- <ordner/>
+## Dazu die Vorlage. Mit Bildern (Fenstermodus): godot ... res://_t/Probe.tscn -- <ordner/> [kurzname]
 var fehler: int = 0
 var gc: Node = null
 var main: Node = null
@@ -30,7 +30,10 @@ func _ready() -> void:
 	for d in DirAccess.get_files_at("res://probe"): if d.ends_with(".gd"): dateien += 1
 	var alle: Array = Probe.alle()
 	ok(alle.size() == dateien, "Alle %d Dateien in probe/ lassen sich laden" % dateien)
-	for p in alle: await _pruefen(p as Probe)
+	var nur: String = OS.get_cmdline_user_args()[1] if OS.get_cmdline_user_args().size() > 1 else ""      # beim Bildermachen nur eine Welt
+	for p in alle:
+		if nur == "" or (p as Probe).id == nur: await _pruefen(p as Probe)
+	if nur != "": get_tree().quit(1 if fehler > 0 else 0); return
 	var v: Probe = (load("res://_t/probe_vorlage.gd") as GDScript).new() as Probe; v.id = "vorlage"
 	main.call("_on_probe", v); await _warten(); _inhalt(v)
 	GameState.set_state(GameState.State.MAIN_MENU); await bilder(3)
@@ -71,7 +74,7 @@ func _pruefen(p0: Probe) -> void:
 	for x in p.liste():
 		var punkt: Dictionary = x as Dictionary; i += 1
 		if not punkt.has("wo"): continue
-		p.hin(punkt); await bilder(8)
+		p.hin(punkt); gc.set_process_unhandled_input(false); gc.set_process_input(false); await bilder(8)      # die echte Maus soll den Blick nicht verdrehen
 		var k: Vector2i = p.kachel_von(str(punkt["wo"]))
 		var ort: Vector3 = (gc.renderer as WorldRenderer3D).tile_to_world3d(k.x, k.y)
 		var da: Vector3 = player.global_position if punkt.get("frettchen", false) else gc._cam_target

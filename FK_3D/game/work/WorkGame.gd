@@ -13,9 +13,18 @@ const SPIELE: Dictionary = {
 	"COOKED_MEAT": "res://game/work/RoastGame.gd",
 	"FOOD": "res://game/work/BowlsGame.gd",
 	"IRON": "res://game/work/OreGame.gd",
+	"WOOD": "res://game/work/SplitGame.gd",
+	"STONE": "res://game/work/WedgeGame.gd",
+	"BERRIES": "res://game/work/BerryGame.gd",
+	"WATER": "res://game/work/WellGame.gd",
+	"TOOLS": "res://game/work/ForgeGame.gd",
+	"SCIENCE": "res://game/work/LabGame.gd",
+	"BUILD": "res://game/work/BeamGame.gd",
 }
 const TAETIGKEIT: Dictionary = {"PLANKS": "Bretter sägen", "STEW": "Eintopf rühren", "BREAD": "Brot backen",
-	"COOKED_MEAT": "Braten drehen", "FOOD": "Bunte Schalen füllen", "IRON": "Erzader erlauschen"}
+	"COOKED_MEAT": "Braten drehen", "FOOD": "Bunte Schalen füllen", "IRON": "Erzader erlauschen",
+	"WOOD": "Holz spalten", "STONE": "Keile setzen", "BERRIES": "Reife Beeren fangen", "WATER": "Eimer hochkurbeln",
+	"TOOLS": "Heiß schmieden", "SCIENCE": "Versuchsreihe mischen", "BUILD": "Balken einpassen"}
 
 var dauer: float = 25.0
 var zeit: float = 0.0
@@ -28,17 +37,25 @@ var kurz: float = 1.0                           # < 1 = weniger zu tun (Augenkla
 var zufall: RandomNumberGenerator = RandomNumberGenerator.new()
 var kamera: Transform3D = Transform3D()         # gewünschte Kamera im Raum dieses Knotens; Spiele dürfen sie verschieben
 var blickpunkt: Vector3 = Vector3.ZERO          # dorthin schaut die Kamera am Anfang
+var im_freien: bool = false                      # am Baum, Fels, Busch, Ufer oder auf der Baustelle statt im Gebäude
+var feld_kamera: Vector3 = Vector3(0.0, 1.0, 1.15)      # Blick auf die Arbeit, wenn sie draußen steht
+var feld_hoehe: float = 0.0                     # so hoch über dem Boden liegt der Ursprung draußen
 var _kit: Node = null
+
+static var _ebene_jetzt: int = InteriorRoom.EBENE         # Räume und Kolonie liegen auf verschiedenen Darstellungsebenen
 
 static func neu(ware: String) -> WorkGame:
 	return (load(str(SPIELE[ware])) as GDScript).new() as WorkGame
 
 func starten() -> void:
+	_ebene_jetzt = 1 if im_freien else InteriorRoom.EBENE
 	leicht = 1.0 / maxf(0.2, PlayerAccessories.get_boost_mult("minigame_ease_mult"))
 	kurz = clampf(PlayerAccessories.get_boost_mult("minigame_duration_mult"), 0.4, 1.0)
 	var licht := OmniLight3D.new(); licht.position = kamera.origin * 0.65 + Vector3(0.25, 0.55, 0.0)      # Lampe über dem Arbeitsplatz
-	licht.light_color = Color(1.0, 0.90, 0.74); licht.light_energy = 1.1; licht.omni_range = 3.2; licht.light_cull_mask = InteriorRoom.EBENE
+	licht.light_color = Color(1.0, 0.90, 0.74); licht.light_energy = 1.1; licht.omni_range = 3.2; licht.light_cull_mask = _ebene_jetzt
+	if im_freien: licht.light_energy = 0.35
 	add_child(licht)
+	if im_freien: unterbau()
 	aufbauen()
 
 func _exit_tree() -> void:
@@ -54,6 +71,7 @@ func spielen(dt: float, z: Vector2, druck: bool) -> void:
 
 # ── Das füllt jedes Spiel selbst ────────────────────────────────────────────
 func aufbauen() -> void: pass
+func unterbau() -> void: pass                    # was im Gebäude schon dasteht (Hackklotz, Brunnenring ...), draußen aber fehlt
 func schritt(_dt: float) -> void: pass
 func guete() -> float: return 0.0               # Können bisher, 0..1
 func verlauf() -> float: return clampf(zeit / dauer, 0.0, 1.0)      # 0 = Anfang, 1 = vorbei
@@ -70,7 +88,7 @@ func teil(name_: String, eltern: Node3D = null) -> Node3D:
 	return n
 
 static func ebene(n: Node) -> void:
-	DoorPortal._nur_ebene(n, InteriorRoom.EBENE)
+	DoorPortal._nur_ebene(n, _ebene_jetzt)
 
 static func stoff(c: Color, leuchten: float = 0.0, durchsichtig: bool = false) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new(); m.albedo_color = c; m.roughness = 0.9
@@ -79,7 +97,7 @@ static func stoff(c: Color, leuchten: float = 0.0, durchsichtig: bool = false) -
 	return m
 
 func form(m: Mesh, stoff_: Material, ort: Vector3, eltern: Node3D = null) -> MeshInstance3D:
-	var n := MeshInstance3D.new(); n.mesh = m; n.material_override = stoff_; n.position = ort; n.layers = InteriorRoom.EBENE
+	var n := MeshInstance3D.new(); n.mesh = m; n.material_override = stoff_; n.position = ort; n.layers = _ebene_jetzt
 	(eltern if eltern != null else self).add_child(n)
 	return n
 
@@ -89,7 +107,7 @@ func ring(r: float, dicke: float, c: Color, ort: Vector3) -> MeshInstance3D:
 
 func funken(c: Color, ort: Vector3, menge: int = 24, groesse: float = 0.02) -> CPUParticles3D:
 	var p := CPUParticles3D.new(); var b := BoxMesh.new(); b.size = Vector3.ONE * groesse; b.material = stoff(c, 0.25)
-	p.mesh = b; p.amount = menge; p.lifetime = 0.7; p.emitting = false; p.position = ort; p.layers = InteriorRoom.EBENE
+	p.mesh = b; p.amount = menge; p.lifetime = 0.7; p.emitting = false; p.position = ort; p.layers = _ebene_jetzt
 	p.direction = Vector3.UP; p.spread = 50.0; p.initial_velocity_min = 0.6; p.initial_velocity_max = 1.6; p.gravity = Vector3(0, -4.5, 0)
 	add_child(p)
 	return p

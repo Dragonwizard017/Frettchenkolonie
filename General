@@ -53,6 +53,12 @@ Hinweise weiter unten zu ZIP-Packen, Lock oder Push sind veraltet, wenn sie `AGE
   bekommt die Umgebung OHNE Tonemapping und Glow, sonst wird das Bild doppelt bearbeitet. Schalter "Türen ohne Durchblick" im Pausemenü.
 - **Ebenen:** 11 = Innenraum, 12 = Eingang und Gebäude vor der Nase, 13 = Durchblick-Flächen (nie für die Durchblick-Kamera sichtbar machen, sonst Streifen). Neue Lichter in der Kolonie dürfen Ebene 11 nicht beleuchten (`light_cull_mask`).
 - **Türseite:** `InteriorManager.freie_seite()`: ohne Gebäude und Wasser, gleich hoch oder eine Stufe tiefer (dann mit Treppe). Rundum zugebaut = keine Tür.
+- **Siedlerzeit-Räume** stehen in `tools/gen_innen_siedler.py` (benutzt Hülle und Einrichtung aus `gen_innen.py`). Teile unter `Weg_<WARE>` verschwinden,
+  solange das Minispiel läuft, z. B. der Klotz auf dem Hackklotz.
+- **Draußen arbeiten:** `InteriorManager.arbeit_draussen()` stellt dasselbe Minispiel neben Baum, Fels, Busch, Ufer oder Baustelle (`_feldplatz` sucht den
+  Platz, im Wasser zählt die Oberfläche). Kamera und Höhe dafür: `feld_kamera`, `feld_hoehe` im Spiel. Ertrag: `WorkRewards.DRAUSSEN` (halb so viel wie im
+  Gebäude), begrenzt durch das Vorkommen. `ui/MinigameOverlay.gd` wird nicht mehr gestartet.
+- **Mitbauen** (`BUILD`): höchstens die halbe Baustelle je Runde (`WorkRewards.BAU_ANTEIL`). Fertig wird das Haus im normalen Baubetrieb.
 - **Neues Minispiel:** Datei in `game/work/`, erbt von `WorkGame`, Eintrag in `WorkGame.SPIELE` und `TAETIGKEIT`. Eingaben kommen nur über `spielen()`.
 - **Ertrag:** nur in `systems/WorkRewards.gd` und immer aus `BuildingData` berechnet (1 Minute Produktion, halbe Rohstoffe, höchstens ein Drittel des Lagers).
 

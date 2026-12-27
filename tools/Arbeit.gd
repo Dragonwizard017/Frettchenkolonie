@@ -15,8 +15,11 @@ func ok(c: bool, was: String) -> void:
 	if not c: fehler += 1
 
 func bild(n: String) -> void:
+	get_viewport().disable_3d = false                                    # zwischen den Bildern nicht zeichnen: viel schneller
+	await RenderingServer.frame_post_draw
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_jpg(ordner + n + ".jpg", 0.93)
+	get_viewport().disable_3d = not film
 
 ## Ein geübter Spieler: [Zeiger, Druck]
 func gut(g: WorkGame, ware: String) -> Array:
@@ -48,6 +51,22 @@ func gut(g: WorkGame, ware: String) -> Array:
 					for y in 3: _kandidaten.append(Vector2i(x, y))
 			var z: Vector2i = _kandidaten[_kandidaten.size() / 2]
 			return [Vector2(z.x / 2.0 - 1.0, 1.0 - z.y), g.wahl == z and fmod(g.zeit, 0.7) < 0.05]
+		"WOOD": return [Vector2(clampf(wrapf(-g._riss, -PI * 0.5, PI * 0.5) / g.WEITE, -1, 1), 0), g._klotz != null and g._pause <= 0.0 and g.abweichung() < 0.05]
+		"STONE":
+			var hoch: int = 0
+			for i in g.KEILE:
+				if g.tiefe[i] < g.tiefe[hoch] - 0.01: hoch = i
+			return [Vector2(hoch / 1.5 - 1.0, 0), g.wahl == hoch and g.kraft() > 0.8]
+		"BERRIES":
+			var naechste: float = 9.0; var x: float = 0.0
+			for b in g.fallend:
+				if b["reif"] and float(b["y"]) + float(b["warten"]) < naechste: naechste = float(b["y"]) + float(b["warten"]); x = b["x"]
+			return [Vector2(x / g.WEIT, 0), false]
+		"WATER": return [Vector2(0, 0.33 if g.naechster() < 0.16 else 1.0), false]
+		"TOOLS": return [Vector2(g.heiss / 2.0 - 1.0 if g.heiss >= 0 else 0.0, 0), g.wahl == g.heiss and g.hitze < 0.8]
+		"SCIENCE": return [Vector2(g.folge[g.stelle] / 1.5 - 1.0, 0) if not g.zeigt and g.stelle < g.folge.size() else Vector2.ZERO,
+			not g.zeigt and g.stelle < g.folge.size() and g.wahl == g.folge[g.stelle] and fmod(g.zeit, 0.5) < 0.05]
+		"BUILD": return [Vector2(g.luecke / 0.62, 0), g._balken != null and g._faellt < 0.0 and absf(g.balken_x() - g.luecke) < 0.015 and absf(g._pv) < 0.25]
 	return [Vector2.ZERO, false]
 
 func planlos(g: WorkGame) -> Array: return [Vector2(sin(g.zeit * 1.7), cos(g.zeit * 2.3)), randf() < 0.05]
@@ -67,9 +86,12 @@ func _ready() -> void:
 	if ordner == "": await _regeln()
 	GameState.dev_unlimited_storage = true
 	for r in ResourceSys.resources: ResourceSys.resources[r] = maxf(200.0, ResourceSys.resources[r])
+	if WorkRewards.baustelle(BuildingSys.buildings[0]) == null: baugrube()
 	for id in InteriorData.WAREN:
 		for w in InteriorData.WAREN[id]:
 			if a.size() < 2 or a[1] == w: await _im_raum(str(id), str(w))
+	for w in ["WOOD", "STONE", "BERRIES", "WATER", "IRON", "BUILD"]:
+		if a.size() < 2 or a[1] == w + "_draussen": await _draussen(w)
 	print("[TEST] FERTIG - %d Fehler" % fehler); get_tree().quit(1 if fehler > 0 else 0)
 
 func haus(id: String) -> BuildingEntity:
@@ -109,13 +131,15 @@ func _regeln() -> void:
 	_ertrag()
 
 func _ertrag() -> void:
-	GameState.dev_unlimited_storage = false; ResourceSys.storage_capacity = 5000.0; ResourceSys._save_current()
-	for f in [["SAWMILL", "PLANKS", 30.0], ["COOKHOUSE", "STEW", 27.0], ["COOKHOUSE", "BREAD", 24.0], ["COOKHOUSE", "COOKED_MEAT", 43.0], ["COOKHOUSE", "FOOD", 36.0], ["IRON_MINE", "IRON", 63.0]]:
+	GameState.dev_unlimited_storage = false; ResourceSys.storage_capacity = 20000.0; ResourceSys.water_capacity = 900.0; ResourceSys._save_current()
+	for f in [["SAWMILL", "PLANKS", 30.0], ["COOKHOUSE", "STEW", 27.0], ["COOKHOUSE", "BREAD", 24.0], ["COOKHOUSE", "COOKED_MEAT", 43.0], ["COOKHOUSE", "FOOD", 36.0], ["IRON_MINE", "IRON", 63.0],
+			["LUMBERJACK", "WOOD", 42.0], ["QUARRY", "STONE", 33.6], ["WORKSHOP", "TOOLS", 12.0], ["RESEARCH_HUT", "SCIENCE", 42.0], ["WELL", "WATER", 50.4]]:
 		var b: BuildingEntity = haus(f[0])
 		var tempo: float = b.production_speed / float(BuildingData.get_building(f[0])["production_speed"])
 		var m: float = WorkRewards.hoechstens(b, f[1])
 		ok(absf(m / tempo - float(f[2])) < 1.5, "%s: höchstens %.0f (ohne Forschung %.0f)" % [f[1], m, m / tempo])
 		for r in WorkRewards.kosten(f[1], m): ResourceSys.resources[r] = 1000.0
+		if f[1] in ["SCIENCE", "WATER"]: _pool(b, str(f[1]), m); continue
 		ResourceSys.resources[f[1]] = 0.0
 		var vor: Dictionary = ResourceSys.resources.duplicate()
 		var e2: Dictionary = WorkRewards.abrechnen(b, f[1], 1.0, float(WorkRewards.moeglich(b, f[1])["menge"]))
@@ -125,6 +149,8 @@ func _ertrag() -> void:
 			for r in k["inputs"]:
 				var weg: float = float(vor[r]) - float(ResourceSys.resources[r])
 				ok(absf(weg - roundf(m) * float(k["inputs"][r]) / float(k["output"]) * 0.5) < 0.6, "%s: verbraucht %.1f %s (halbe Menge)" % [f[1], weg, r])
+	_baustelle()
+	_draussen_regeln()
 	# Fehlender Rohstoff, volles Lager, fremde Kolonie
 	var s: BuildingEntity = haus("SAWMILL")
 	ResourceSys.resources["WOOD"] = 0.0
@@ -137,6 +163,10 @@ func _ertrag() -> void:
 	var e3: Dictionary = WorkRewards.abrechnen(s, "PLANKS", 1.0, 30.0)
 	ok(absf(float(e3["menge"]) - (float(ResourceSys.resources["PLANKS"]) - vor2)) < 0.01, "Fast volles Lager: meldet die echte Menge (%.1f)" % e3["menge"])
 	ok(ResourceSys.get_total_stored() <= ResourceSys.storage_capacity + 0.01, "Lager läuft nicht über")
+	ResourceSys.storage_capacity = ResourceSys.get_total_stored() - 300.0
+	var vor5: Dictionary = ResourceSys.resources.duplicate()
+	var e5: Dictionary = WorkRewards.abrechnen(s, "PLANKS", 1.0, 30.0)
+	ok(is_zero_approx(float(e5["menge"])) and bool(e5["voll"]) and ResourceSys.resources == vor5, "Überfülltes Lager: verbraucht auch kein Material")
 	var mine: BuildingEntity = haus("IRON_MINE")
 	ResourceSys.storage_capacity = ResourceSys.get_total_stored()
 	var e4: Dictionary = WorkRewards.abrechnen(mine, "IRON", 1.0, 30.0)
@@ -150,6 +180,108 @@ func _ertrag() -> void:
 	ok(float(((ResourceSys.pools[77] as Dictionary)["resources"] as Dictionary)["IRON"]) >= 9.0, "Ertrag landet bei der Kolonie des Gebäudes")
 	ResourceSys.pools.erase(77)
 	for r in ResourceSys.resources: ResourceSys.resources[r] = 100.0
+
+func _pool(b: BuildingEntity, w: String, m: float) -> void:
+	ResourceSys.water = 0.0; ResourceSys.science = 0.0
+	var e: Dictionary = WorkRewards.abrechnen(b, w, 1.0, m)
+	var da: float = ResourceSys.water if w == "WATER" else ResourceSys.science
+	ok(absf(da - roundf(m)) < 1.6 and is_equal_approx(da, float(e["menge"])), "%s: %.0f gutgeschrieben, gemeldet %.0f" % [w, da, e["menge"]])
+	if w != "WATER": return
+	ResourceSys.water = ResourceSys.water_capacity - 5.0
+	ok(is_equal_approx(float(WorkRewards.abrechnen(b, w, 1.0, m)["menge"]), 5.0), "WATER: voller Speicher, nur 5 passen hinein und so gemeldet")
+	ResourceSys.water = 0.0
+
+func baugrube() -> BuildingEntity:
+	for x in range(5, gc.world_gen.w - 5):
+		for y in range(5, gc.world_gen.h - 5):
+			var frei: bool = true
+			for d in [Vector2i.ZERO, Vector2i(0, 1), Vector2i(0, 2), Vector2i(1, 0), Vector2i(1, 1)]:
+				var k: Dictionary = gc.world[x + d.x][y + d.y]
+				if k.get("building") != null or k.get("resource_node") != null or str(k.get("biome", "")) == "WATER": frei = false
+			if not frei: continue
+			var s: BuildingEntity = BuildingSys.build_free("HOUSE", x, y, gc.world)
+			if s == null: continue
+			s.is_under_construction = true; s.construction_progress = 0.0
+			for r in s.costs: s.delivered_resources[r] = 9999.0
+			return s
+	return null
+
+func _baustelle() -> void:
+	var hof: BuildingEntity = haus("CONSTRUCTION_YARD_1")
+	for alt: BuildingEntity in BuildingSys.get_construction_sites(): alt.colony_id = 88                 # vorhandene Baustellen zählen hier nicht
+	ok(not (WorkRewards.moeglich(hof, "BUILD")["fehlt"] as Array).is_empty(), "BUILD: ohne Baustelle sagt das Spiel vorher Bescheid")
+	var s: BuildingEntity = baugrube(); s.colony_id = hof.colony_id
+	ok(s.is_fully_supplied() and WorkRewards.baustelle(hof) == s, "BUILD: findet die belieferte Baustelle")
+	var m: float = float(WorkRewards.moeglich(hof, "BUILD")["menge"])
+	ok(is_equal_approx(m, s.construction_work_needed * 0.5), "BUILD: höchstens die halbe Baustelle (%.0f von %.0f)" % [m, s.construction_work_needed])
+	WorkRewards.abrechnen(hof, "BUILD", 1.0, m)
+	ok(absf(s.construction_progress - m) < 1.1 and s.is_under_construction, "BUILD: Fortschritt %.0f" % s.construction_progress)
+	WorkRewards.abrechnen(hof, "BUILD", 1.0, 999.0)
+	ok(s.construction_progress <= s.construction_work_needed + 0.01, "BUILD: nie mehr als fertig")
+	gc.call("_process_construction", 0.1)
+	ok(not s.is_under_construction, "BUILD: das Haus wird fertig")
+	for alt: BuildingEntity in BuildingSys.get_construction_sites(): alt.colony_id = hof.colony_id
+
+func _draussen_regeln() -> void:
+	ResourceSys.storage_capacity = 5000.0; ResourceSys.water = 0.0
+	for w in WorkRewards.VORBILD:
+		var voll: float = WorkRewards.draussen(w, {} if w == "WATER" else {"amount": 900.0})
+		var b: BuildingEntity = haus(str(WorkRewards.VORBILD[w])); var tempo: float = b.production_speed / float(BuildingData.get_building(b.id)["production_speed"])
+		ok(absf(voll - WorkRewards.hoechstens(b, w) / tempo * 0.5) < 1.0, "%s draußen: höchstens %.0f, halb so viel wie im Gebäude" % [w, voll])
+	var knoten: Dictionary = {"type": "WOOD", "amount": 9.0, "max_amount": 50.0, "depleted": false}
+	ResourceSys.resources["WOOD"] = 0.0
+	var e: Dictionary = WorkRewards.abrechnen_draussen("WOOD", 1.0, WorkRewards.draussen("WOOD", knoten), knoten)
+	ok(absf(float(ResourceSys.resources["WOOD"]) - float(e["menge"])) < 0.01 and float(e["menge"]) >= 9.0 and bool(e["leer"]) and bool(knoten["depleted"]), "Kleiner Baum: gibt nur her, was da ist, und ist dann leer")
+	knoten = {"type": "WOOD", "amount": 50.0, "max_amount": 50.0, "depleted": false}
+	ResourceSys.storage_capacity = ResourceSys.get_total_stored() + 4.0
+	e = WorkRewards.abrechnen_draussen("WOOD", 1.0, 20.0, knoten)
+	ok(absf(float(e["menge"]) - 4.0) < 0.1 and bool(e["voll"]) and float(knoten["amount"]) > 45.0, "Fast volles Lager: der Baum behält den Rest (%.0f)" % knoten["amount"])
+	ResourceSys.storage_capacity = 5000.0
+
+# ── Draußen, mit echter Steuerung ───────────────────────────────────────────
+func _draussen(w: String) -> void:
+	var im: InteriorManager = gc.innen; var p: PlayerController = gc.player
+	if im.drinnen: im._wechseln(false)
+	var ziel: Vector2i = Vector2i(-1, -1); var platz: Vector2i = Vector2i.ZERO; var grube: BuildingEntity = null
+	if w == "BUILD": grube = baugrube(); ziel = Vector2i(grube.tile_x, grube.tile_y)
+	for x in range(4, gc.world_gen.w - 4):
+		for y in range(4, gc.world_gen.h - 4):
+			if w == "BUILD" and Vector2i(x, y) != ziel: continue
+			if platz != Vector2i.ZERO: break
+			var k: Dictionary = gc.world[x][y]
+			var nd: Variant = k.get("resource_node")
+			if w == "WATER" and str(k.get("biome", "")) != "WATER": continue
+			if w not in ["WATER", "BUILD"] and (nd == null or str(nd["type"]) != w or float(nd["amount"]) < 5.0): continue
+			for s in InteriorManager.SEITEN:
+				var n: Dictionary = gc.world[x + s.x][y + s.y]
+				if n.get("building") != null or n.get("resource_node") != null or str(n.get("biome", "")) == "WATER": continue
+				if absf(gc.renderer.tile_to_world3d(x + s.x, y + s.y).y - gc.renderer.tile_to_world3d(x, y).y) > (2.0 if w == "WATER" else 0.7): continue
+				ziel = Vector2i(x, y); platz = Vector2i(x, y) + s; break
+	if platz == Vector2i.ZERO: print("[ok]   %s: auf dieser Karte kein Platz dafür" % w); return
+	if not bool(gc._fp_mode): gc.call("_toggle_fp_mode")
+	PopMgr.ferrets.clear()
+	p.teleport_to(gc.renderer.tile_to_world3d(platz.x, platz.y), 0.0); p.global_position.y -= 1.0
+	for i in 10: await get_tree().process_frame
+	gc.call("_update_fp_interaction")
+	gc._fp_target_kind = "WATER" if w == "WATER" else ("BUILD" if w == "BUILD" else "NODE")
+	gc._fp_target_res = w; gc._fp_target_tile = ziel; gc._fp_target_site = grube
+	taste(KEY_E)
+	ok(im.arbeitet() and im._feld != null, "%s draußen: startet mit E" % w)
+	if not im.arbeitet(): return
+	var sicht: int = 0
+	for m in im.spiel.find_children("*", "VisualInstance3D", true, false):
+		if not (m is Light3D) and (m as VisualInstance3D).layers & p.camera.cull_mask == 0: sicht += 1
+	ok(sicht == 0, "%s draußen: alles ist für das Frettchen sichtbar" % w)
+	if w == "WATER":                                                       # Hochwasser während des Spiels
+		var fk: Vector2i = gc.renderer.world3d_to_tile(im._feld.global_position); var kd: Dictionary = gc.world[fk.x][fk.y]
+		var alt_w: float = float(kd.get("water_level", 0.0)); kd["water_level"] = 0.8
+		for i in 3: await get_tree().process_frame
+		var rand: float = im._feld.global_position.y + 0.42; var spiegel: float = gc.renderer.tile_to_world3d(fk.x, fk.y).y + float(kd["water_level"]) * WorldRenderer3D.HEIGHT_SCALE
+		ok(rand > spiegel + 0.1, "WATER draußen: der Brunnenrand bleibt über Wasser (%.2f m)" % (rand - spiegel))
+		if ordner == "": kd["water_level"] = alt_w
+	if ordner == "": await _abbruch(im, p, w, false)
+	else: await _vorspielen(im, w, w + "_draussen")
+	ok(im._feld == null, "%s draußen: Arbeitsplatz abgeräumt" % w)
 
 # ── Im Raum, mit echter Steuerung ───────────────────────────────────────────
 func taste(k: int) -> void:
@@ -187,32 +319,37 @@ func _im_raum(id: String, w: String) -> void:
 	if ordner == "": await _abbruch(im, p, w)
 	else: await _vorspielen(im, w)
 
-func _abbruch(im: InteriorManager, p: PlayerController, w: String) -> void:
+func bestand(w: String) -> float:
+	return ResourceSys.water if w == "WATER" else (ResourceSys.science if w == "SCIENCE" else float(ResourceSys.resources.get(w, 0.0)))
+
+func _abbruch(im: InteriorManager, p: PlayerController, w: String, innen: bool = true) -> void:
 	for i in 60: await get_tree().process_frame
-	var lager: float = ResourceSys.resources[w]
+	var lager: float = bestand(w)
 	taste(KEY_ESCAPE)
 	for i in 900:
 		await get_tree().process_frame
 		if not im.arbeitet(): break
-	ok(not im.arbeitet() and bool(gc._fp_mode) and p.movement_enabled and im.drinnen, "%s: ESC bricht nur das Spiel ab" % w)
-	ok(float(ResourceSys.resources[w]) - lager < 3.0, "%s: Abbruch bringt nichts" % w)
-	ok(absf(p.camera.position.y - PlayerController.EYE_HEIGHT) < 0.01 and absf(p.camera.position.x) < 0.01, "%s: Kamera wieder am Frettchen" % w)
+	ok(not im.arbeitet() and bool(gc._fp_mode) and p.movement_enabled and im.drinnen == innen, "%s: ESC bricht nur das Spiel ab" % w)
+	ok(bestand(w) - lager < 3.0, "%s: Abbruch bringt nichts" % w)
+	ok(absf(p.camera.position.y - PlayerController.EYE_HEIGHT * p.duck) < 0.01 and absf(p.camera.position.x) < 0.01, "%s: Kamera wieder am Frettchen" % w)
 
-func _vorspielen(im: InteriorManager, w: String) -> void:
-	var vor: float = ResourceSys.resources[w]; var fertig_: bool = false; var bilder: int = 0
+func _vorspielen(im: InteriorManager, w: String, datei: String = "") -> void:
+	if datei == "": datei = w
+	var vor: float = bestand(w); var fertig_: bool = false; var bilder: int = 0
+	get_viewport().disable_3d = not film
 	for i in 1400:
 		if im.spiel != null and im._gleiten >= 1.0 and im._nachlauf == 0.0:
 			var g: Array = gut(im.spiel, w)
-			im._zeiger = im._zeiger.lerp(g[0], 0.35) if w != "COOKED_MEAT" else g[0]; im._druck = bool(g[1])
+			im._zeiger = im._zeiger.lerp(g[0], 0.35) if w not in ["COOKED_MEAT", "WATER"] else g[0]; im._druck = bool(g[1])
 		await get_tree().process_frame
 		if film:
 			nr += 1; await bild("%04d" % nr)
 		elif i in [60, 200, 380]:
-			bilder += 1; await bild("%s_%d" % [w, bilder])
+			bilder += 1; await bild("%s_%d" % [datei, bilder])
 		if im._nachlauf > 0.0 and not fertig_:
-			fertig_ = true; print("  Können %.2f, dazu %.0f %s" % [im.spiel.guete(), float(ResourceSys.resources[w]) - vor, w])
+			fertig_ = true; print("  Können %.2f, dazu %.0f %s" % [im.spiel.guete(), bestand(w) - vor, w])
 			if not film:
 				for q in 6: await get_tree().process_frame
-				await bild("%s_9" % w)
+				await bild("%s_9" % datei)
 		if not im.arbeitet(): break
 	ok(fertig_ and not im.arbeitet(), "%s: gespielt und beendet" % w)

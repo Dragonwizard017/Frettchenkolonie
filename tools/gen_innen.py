@@ -1,5 +1,6 @@
 # Baut die Innenraeume der Gebaeude und den Eingang, durch den man sie betritt (v16.26).
 #   blender --background --python tools/gen_innen.py -- [name ...]      ohne Namen: alle
+# Raeume der Siedlerzeit: tools/gen_innen_siedler.py
 # Schreibt nach FK_3D/assets/innen/. x = rechts, y = oben, z = vorne. Die Tuer liegt immer vorn: Mitte (0, 0, Tiefe / 2).
 #
 # Massstab: Drinnen ist alles MASS-mal so gross wie draussen. Das Frettchen schaut aus 0.55 m Hoehe, Tische sind darum nur 0.5 m hoch.
@@ -726,6 +727,23 @@ def iron_mine():
     anker("Platz_3", (-3.20, 0, 1.45), -90)
 
 
+# ── Teile, die im Raum stehen und draussen beim Minispiel gebraucht werden ─
+
+def hackklotz(x, y, z):
+    lathe([(0.34, 0), (0.29, 0.10), (0.28, 0.265)], (x, y, z), "M_Balken", 16, 0.015, wobble=0.03)
+    lathe([(0.255, 0.262), (0.255, 0.28), (0, 0.28)], (x, y, z), "M_Hellholz", 18)
+
+
+def brunnenring(x, y, z, h):
+    """Gemauerter Ring, innen dunkel. y = Boden, h = Hoehe."""
+    for k in range(3):
+        for i in range(12):
+            a = 2 * math.pi * (i + 0.5 * (k % 2)) / 12
+            box((0.225, h / 3 - 0.012, 0.13), (x + 0.44 * math.sin(a), y + h * (k + 0.5) / 3, z + 0.44 * math.cos(a)), "M_Stein", 0.025, 1, rot=(0, math.degrees(a), 0))
+    lathe([(0.52, h - 0.015), (0.53, h + 0.035), (0.35, h + 0.035), (0.35, 0.02), (0, 0.02)], (x, y, z), "M_Platte", 24, 0.01)
+    lathe([(0.348, 0.03), (0, 0.035)], (x, y, z), "M_Dunkel", 20)
+
+
 # ── Gegenstaende fuer die Minispiele ────────────────────────────────────────
 
 def requisiten():
@@ -759,6 +777,64 @@ def requisiten():
     for i in range(3):
         t("Fels_%d" % (i + 1), lambda: fels(0, -0.10, 0, 0.24, "M_Fels", 0.9, 13))
     t("Erz", lambda: [fels(a, y, z, r, "M_Erz", n=10) for a, y, z, r in ((0, -0.05, 0, 0.13), (0.10, 0.0, 0.04, 0.08), (-0.08, 0.05, 0.03, 0.07))])
+    # Siedlerzeit (Holz, Stein, Beeren, Wasser, Werkzeuge, Wissen, Bauen)
+    t("Hackklotz", lambda: hackklotz(0, -0.28, 0))
+    def scheibe(m, kern):                                               # Schnittflaeche mit Jahresringen
+        for r, q, c in ((0.185, 0.34, m), (0.150, 0.3415, kern), (0.115, 0.343, m), (0.080, 0.3445, kern), (0.045, 0.346, m)):
+            lathe([(r, q - 0.01), (r, q), (0, q)], (0, 0, 0), c, 20)
+    t("Klotz", lambda: (lathe([(0.205, 0), (0.20, 0.17), (0.205, 0.33)], (0, 0, 0), "M_Balken", 18, 0.01, wobble=0.012), scheibe("M_Hellholz", "M_Diele")))
+    def scheit():
+        p = [(0.20 * math.cos(math.pi * i / 8 - math.pi / 2), 0.20 * math.sin(math.pi * i / 8 - math.pi / 2)) for i in range(9)]
+        n = len(p)
+        vs = [(x, y, z) for y in (0, 0.34) for x, z in p]
+        finish(mesh("Rinde", vs, [(i, i + 1, n + i + 1, n + i) for i in range(n - 1)]), 0, 1, "M_Balken")
+        finish(mesh("Kern", [(x * 0.99, y, z * 0.99) for x, y, z in vs], [tuple(range(n)), tuple(range(n, 2 * n)), (0, n - 1, 2 * n - 1, n)]), 0, 1, "M_Hellholz")
+    t("Scheit", scheit)
+    t("Axt", lambda: (stange(0.020, 0.62, (0, 0.10, 0.27), "M_Hellholz", "y", 8, 0, rot=(68, 0, 0)), box((0.045, 0.10, 0.20), (0, 0.0, 0.0), "M_Metall", 0.012, 1, top=0.6),
+                      box((0.012, 0.035, 0.22), (0, -0.06, 0.0), "M_Creme", 0.004, 1)))
+    t("Faeustel", lambda: (rod(0.020, 0.36, (0, -0.02, 0.19), "M_Hellholz", "z", 8, 0), box((0.10, 0.16, 0.10), (0, 0, 0), "M_Metall", 0.018, 1), box((0.112, 0.03, 0.112), (0, -0.075, 0), "M_Dunkel", 0.008, 1)))
+    t("Schaufel", lambda: (rod(0.018, 0.40, (0, 0.10, 0), "M_Hellholz", "y", 8, 0), box((0.15, 0.20, 0.02), (0, -0.18, 0), "M_Metall", 0.02, 1, top=1.25), rod(0.016, 0.12, (0, 0.31, 0), "M_Balken", "x", 7, 0)))
+    t("Blockhaelfte", lambda: (box((1.02, 0.42, 0.26), (0, 0.21, 0.133), "M_Stein", 0.045, 2, teilen=2), fels(0.40, -0.08, 0.27, 0.13, "M_Stein", n=10), fels(-0.44, -0.08, 0.25, 0.11, "M_Stein", n=10)))
+    t("Keil", lambda: (box((0.075, 0.13, 0.045), (0, 0.045, 0), "M_Metall", 0.006, 1, top=1.5), box((0.125, 0.02, 0.08), (0, 0.115, 0), "M_Dunkel", 0.006, 1)))
+    def zweig():
+        stange(0.026, 1.66, (0, 0.05, 0), "M_Balken", "y", 8, 0.006, rot=(0, 0, 88))
+        for i in range(9):
+            x = -0.72 + 0.18 * i
+            stange(0.012, 0.20, (x, 0.11 - 0.12 * (i % 2), 0.02), "M_Balken", "y", 6, 0, rot=(12, 0, 25 * (-1) ** i))
+            busch(x, 0.10 + 0.05 * (i % 2), -0.02, 0.125 + 0.02 * (i % 3), "M_Busch")
+    t("Zweig", zweig)
+    t("Korb", lambda: (lathe([(0.115, 0), (0.15, 0.16), (0.165, 0.165), (0.165, 0.195), (0.135, 0.195), (0.11, 0.05), (0, 0.05)], (0, 0, 0), "M_Hellholz", 16, 0.006),
+                       [lathe([(r, y), (r + 0.006, y + 0.015), (r, y + 0.03)], (0, 0, 0), "M_Holz", 16) for r, y in ((0.128, 0.035), (0.140, 0.095))]))
+    t("Brunnenring", lambda: brunnenring(0, 0, 0, 0.42))
+    t("Gestell", lambda: ([box((0.10, 1.32, 0.11), (s * 0.50, 0.66, 0), "M_Balken", 0.03) for s in (-1, 1)],
+                          [box((0.08, 0.34, 0.08), (s * 0.50, 0.17, q * 0.13), "M_Holz", 0.02, 1, rot=(-q * 24, 0, 0)) for s in (-1, 1) for q in (-1, 1)]))
+    t("Trommel", lambda: (rod(0.030, 1.18, (0, 0, 0), "M_Dunkel", "x", 9, 0), rod(0.075, 0.44, (0, 0, 0), "M_Holz", "x", 14, 0.012),
+                          [rod(0.095, 0.035, (s * 0.22, 0, 0), "M_Balken", "x", 14, 0.008) for s in (-1, 1)], rod(0.081, 0.13, (0, 0, 0), "M_Sack", "x", 14, 0.01),
+                          box((0.035, 0.27, 0.045), (0.60, 0.115, 0), "M_Balken", 0.01, 1), rod(0.024, 0.16, (0.68, 0.23, 0), "M_Hellholz", "x", 8, 0)))
+    t("Eimer", lambda: (lathe([(0.088, -0.21), (0.118, 0.0), (0.105, 0.0), (0.082, -0.19), (0, -0.19)], (0, 0, 0), "M_Holz", 14, 0.004),
+                        [lathe([(r, y), (r + 0.007, y + 0.012), (r, y + 0.025)], (0, 0, 0), "M_Metall", 14) for r, y in ((0.093, -0.18), (0.113, -0.055))],
+                        [stange(0.007, 0.17, (s * 0.055, 0.065, 0), "M_Dunkel", "y", 5, 0, rot=(0, 0, s * 42)) for s in (-1, 1)]))
+    t("Kesselchen", lambda: (lathe([(0, 0.05), (0.12, 0.06), (0.19, 0.13), (0.20, 0.20), (0.175, 0.235), (0.20, 0.25), (0.20, 0.265), (0.165, 0.265), (0.16, 0.20), (0, 0.20)], (0, 0, 0), "M_Dunkel", 20, 0.006),
+                             [rod(0.016, 0.10, (0.12 * math.cos(a), 0.04, 0.12 * math.sin(a)), "M_Dunkel", "y", 6, 0) for a in (0.5, 2.6, 4.7)]))
+    t("Kolben", lambda: (lathe([(0.03, 0), (0.088, 0.025), (0.100, 0.075), (0.075, 0.13), (0.032, 0.165), (0.030, 0.235), (0.040, 0.245)], (0, 0, 0), "M_Glas", 16),
+                         lathe([(0.026, 0.225), (0.032, 0.275), (0, 0.28)], (0, 0, 0), "M_Diele", 10)))
+    def zeichen(i):
+        rod(0.040, 0.010, (0, 0, 0), "M_Creme", "z", 14, 0)
+        z = 0.007
+        if i == 0:                                                      # Flamme, Sonne, Blatt, Tropfen
+            lathe([(0, -0.026), (0.018, -0.012), (0.010, 0.012), (0, 0.030)], (0, 0, z), "M_Rot", 7)
+        elif i == 1:
+            [box((0.010, 0.056, 0.006), (0, 0, z), "M_Glut", 0, 1, rot=(0, 0, a)) for a in (0, 45, 90, 135)]
+        elif i == 2:
+            [box((0.026, 0.026, 0.006), (s * 0.012, 0.004 * s, z), "M_Busch", 0.004, 1, rot=(0, 0, 45)) for s in (-1, 1)]
+        else:
+            lathe([(0, -0.024), (0.018, -0.012), (0.008, 0.010), (0, 0.028)], (0, 0, z), "M_Blau", 9)
+    for i in range(4):
+        t("Zeichen_%d" % i, lambda: zeichen(i))
+    t("Balken", lambda: box((0.46, 0.105, 0.11), (0, 0, 0), "M_Hellholz", 0.014, 1, teilen=1))
+    t("Haken", lambda: (box((0.10, 0.05, 0.05), (0, 0.03, 0), "M_Dunkel", 0.01, 1), [box((0.020, 0.10, 0.13), (s * 0.13, -0.05, 0), "M_Dunkel", 0.006, 1) for s in (-1, 1)], box((0.30, 0.022, 0.05), (0, 0.0, 0), "M_Dunkel", 0.006, 1)))
+    t("Rahmen", lambda: ([box((0.12, 1.02, 0.16), (s * 0.79, 0.51, 0), "M_Balken", 0.03) for s in (-1, 1)], box((1.86, 0.05, 0.30), (0, -0.02, 0), "M_Stein", 0.015, 1),
+                         [box((0.09, 0.75, 0.08), (s * 0.92, 0.33, 0), "M_Holz", 0.02, 1, rot=(0, 0, s * 18)) for s in (-1, 1)]))
     t("Hacke", lambda: (stange(0.022, 0.62, (0, -0.28, 0), "M_Hellholz", "y", 8, 0), box((0.44, 0.06, 0.06), (0, 0.04, 0), "M_Metall", 0.02, 1, rot=(0, 0, 0)), box((0.09, 0.10, 0.09), (0, 0.03, 0), "M_Dunkel", 0.015, 1)))
 
 
@@ -781,14 +857,19 @@ def schreiben(name, weite):
     print("[M] innen/%s: dreiecke=%d anker=%d kB=%d" % (name, dreiecke, sum(o.type == "EMPTY" for o in bpy.data.objects), os.path.getsize(pfad) // 1024))
 
 
-if __name__ == "__main__":
+def bauen(namen, herkunft):
+    global _kol
     os.makedirs(os.path.join(gb.sys.modules["gen_modelle"].ASSETS, "innen"), exist_ok=True)
-    for name in (sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []) or list(KLEIN) + RAEUME:
+    for name in namen:
         bpy.ops.wm.read_factory_settings(use_empty=True)
         bpy.context.preferences.edit.keyframe_new_interpolation_type = "LINEAR"
         bpy.context.scene.render.fps = 24
         random.seed(name)
         _kol = 0
         gb.AN = name.upper()
-        globals()[name]()
+        herkunft[name]()
         schreiben(name, 0.35 if name in KLEIN else 1.1)
+
+
+if __name__ == "__main__":
+    bauen((sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []) or list(KLEIN) + RAEUME, globals())

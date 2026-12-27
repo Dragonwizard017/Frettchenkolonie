@@ -62,6 +62,19 @@ func vorrat(mengen: Dictionary) -> void:
 func vorkommen(art: String, dx: int, dy: int, menge: float = 200.0) -> void:
 	kachel(mitte.x + dx, mitte.y + dy)["resource_node"] = {"type": art, "amount": menge, "max_amount": menge, "regen_timer": 0.0, "depleted": false}
 
+## Baustelle, auf der schon alles Material liegt. Ein großer Aufwand, damit sie beim Testen nicht von allein fertig wird
+func baustelle(gebaeude: String, dx: int, dy: int, ort: String = "", aufwand: float = 400.0) -> BuildingEntity:
+	var b: BuildingEntity = baue(gebaeude, dx, dy, ort)
+	if b == null: return null
+	b.is_under_construction = true; b.construction_progress = 0.0; b.construction_work_needed = aufwand
+	for r in b.costs: b.delivered_resources[r] = float(b.costs[r])
+	return b
+
+## Eine Kachel stilles Wasser, etwas unter dem Boden (keine Quelle, sonst läuft der Teich über)
+func wasser(dx: int, dy: int) -> void:
+	var k: Dictionary = kachel(mitte.x + dx, mitte.y + dy)
+	k["biome"] = "WATER"; k["height"] = float(k["height"]) - 1.0; k["water_level"] = 0.8; k["is_water_source"] = false; k["resource_node"] = null
+
 ## Boden um Stufen heben oder senken (1 Stufe = 1,2 m)
 func hoehe(dx: int, dy: int, stufen: int) -> void:
 	var k: Dictionary = kachel(mitte.x + dx, mitte.y + dy); k["height"] = float(k["height"]) + float(stufen)
@@ -128,7 +141,8 @@ func hin(punkt: Dictionary) -> void:
 	gc.set("_cam_target", Vector3(ort.x, 0.0, ort.z)); gc.call("_apply_camera")
 	if not bool(punkt.get("frettchen", false)): return
 	var innen: InteriorManager = gc.get("innen") as InteriorManager
-	var b: BuildingEntity = orte.get(str(punkt["wo"])) as BuildingEntity
+	var ziel: Variant = orte.get(str(punkt["wo"]))
+	var b: BuildingEntity = ziel if ziel is BuildingEntity else null
 	if b != null and innen != null and InteriorData.betretbar(b) and innen.hat_tuer(b):
 		innen.hinlaufen(b); return
 	var frei: Vector2i = gc.call("_find_free_tile_ring", k.x, k.y, gc.get("world"), 1, 6)

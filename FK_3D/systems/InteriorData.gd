@@ -8,12 +8,18 @@ const RAUM: Dictionary = {
 	"SAWMILL": "sawmill",
 	"COOKHOUSE": "cookhouse",
 	"IRON_MINE": "iron_mine",
+	"LUMBERJACK": "lumberjack", "BERRY_GATHERER": "berry_gatherer", "WELL": "well", "RESEARCH_HUT": "research_hut",
+	"QUARRY": "quarry", "QUARRY_ADV": "quarry_adv", "WORKSHOP": "workshop", "WORKSHOP_ADV": "workshop_adv",
+	"CONSTRUCTION_YARD_1": "construction_yard", "CONSTRUCTION_YARD_1_ADV": "construction_yard_adv",
 }
-## Gebäude-ID -> Waren, die man dort im Minispiel herstellt. Jede Ware hat im Raum die Anker Arbeit_<WARE> und Kamera_<WARE>.
+## Gebäude-ID -> Waren, die man dort im Minispiel herstellt. BUILD = Fortschritt auf einer Baustelle. Jede Ware hat im Raum die Anker Arbeit_<WARE> und Kamera_<WARE>.
 const WAREN: Dictionary = {
 	"SAWMILL": ["PLANKS"],
 	"COOKHOUSE": ["STEW", "BREAD", "COOKED_MEAT", "FOOD"],
 	"IRON_MINE": ["IRON"],
+	"LUMBERJACK": ["WOOD"], "BERRY_GATHERER": ["BERRIES"], "WELL": ["WATER"], "RESEARCH_HUT": ["SCIENCE"],
+	"QUARRY": ["STONE"], "QUARRY_ADV": ["STONE"], "WORKSHOP": ["TOOLS"], "WORKSHOP_ADV": ["TOOLS"],
+	"CONSTRUCTION_YARD_1": ["BUILD"], "CONSTRUCTION_YARD_1_ADV": ["BUILD"],
 }
 
 static func pfad(id: String) -> String:
