@@ -21,6 +21,7 @@ var _wort: String = "Triff die hellste Stelle"
 
 func _init() -> void: blickpunkt = Vector3(0.0, 0.10, 0.0)
 
+func felder() -> Vector2i: return Vector2i(STELLEN, 0)
 func hilfe() -> String: return "Maus oder ◀ ▶: Stelle wählen. [E]: zuschlagen, solange sie hell glüht"
 func meldung() -> String: return _wort
 func verlauf() -> float: return float(_nr) / anzahl

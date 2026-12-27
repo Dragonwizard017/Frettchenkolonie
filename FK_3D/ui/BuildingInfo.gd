@@ -80,10 +80,11 @@ func _refresh() -> void:
 		_more_btn.set_pressed_no_signal(_mehr)
 		_more_btn.text = "Weniger" if _mehr else "Mehr …"
 	if _geh_btn:
-		_geh_btn.visible = InteriorData.betretbar(_building)
+		var am_haus: bool = InteriorData.AM_HAUS.has(_building.id) and not _building.is_under_construction
+		_geh_btn.visible = InteriorData.betretbar(_building) or am_haus
 		if _geh_btn.visible and _innen() != null:
-			_geh_btn.disabled = not _innen().hat_tuer(_building)
-			_geh_btn.text = "Kein Platz für eine Tür" if _geh_btn.disabled else "🚪 Hinlaufen und reingehen"
+			_geh_btn.disabled = not am_haus and not _innen().hat_tuer(_building)
+			_geh_btn.text = "Kein Platz für eine Tür" if _geh_btn.disabled else ("🐾 Hinlaufen und mitarbeiten" if am_haus else "🚪 Hinlaufen und reingehen")
 			_geh_btn.tooltip_text = "Mindestens eine Seite muss frei sein: kein Gebäude, kein Wasser, kein höherer Boden." if _geh_btn.disabled else ""
 	if _title_lbl: _title_lbl.text = "%s %s (Stufe %d)" % [_building.icon, _building.name, _building.level]
 	if _status_lbl:

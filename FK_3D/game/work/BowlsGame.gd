@@ -22,6 +22,7 @@ var _wort: String = "Was gehört in welche Schale?"
 
 func _init() -> void: blickpunkt = Vector3(0.0, 0.12, 0.0)
 
+func felder() -> Vector2i: return Vector2i(3, 0)
 func hilfe() -> String: return "◀ ▶: Schale wählen, [E]: Frucht hineinschneiden"
 func meldung() -> String: return _wort
 func verlauf() -> float: return float(gezeigt) / anzahl

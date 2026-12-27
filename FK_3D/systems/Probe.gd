@@ -70,6 +70,14 @@ func baustelle(gebaeude: String, dx: int, dy: int, ort: String = "", aufwand: fl
 	for r in b.costs: b.delivered_resources[r] = float(b.costs[r])
 	return b
 
+var baustellen_voll: bool = false               # ist alles fertig gebaut, kommt eine neue belieferte Baustelle dazu
+func nachschub() -> void:
+	if not baustellen_voll: return
+	for s in BuildingSys.get_construction_sites():
+		if WorkRewards.zu_tun(s as BuildingEntity): return
+	var b: BuildingEntity = baustelle("HOUSE", 9, 1)
+	if b != null: (gc.get("renderer") as WorldRenderer3D).add_building(b)
+
 ## Eine Kachel stilles Wasser, etwas unter dem Boden (keine Quelle, sonst läuft der Teich über)
 func wasser(dx: int, dy: int) -> void:
 	var k: Dictionary = kachel(mitte.x + dx, mitte.y + dy)
@@ -143,7 +151,7 @@ func hin(punkt: Dictionary) -> void:
 	var innen: InteriorManager = gc.get("innen") as InteriorManager
 	var ziel: Variant = orte.get(str(punkt["wo"]))
 	var b: BuildingEntity = ziel if ziel is BuildingEntity else null
-	if b != null and innen != null and InteriorData.betretbar(b) and innen.hat_tuer(b):
+	if b != null and innen != null and (InteriorData.AM_HAUS.has(b.id) or (InteriorData.betretbar(b) and innen.hat_tuer(b))):
 		innen.hinlaufen(b); return
 	var frei: Vector2i = gc.call("_find_free_tile_ring", k.x, k.y, gc.get("world"), 1, 6)
 	var p: PlayerController = gc.get("player") as PlayerController

@@ -644,6 +644,7 @@ func _process_construction(dt: float) -> void:
 		if fe.work_state == "BUILDING" and fe.construction_site != null:
 			var sid: int = (fe.construction_site as BuildingEntity).get_instance_id()
 			presence[sid] = int(presence.get(sid, 0)) + 1
+	WorkRewards.fertigteile_liefern()
 	for site in BuildingSys.get_construction_sites():
 		var s: BuildingEntity = site as BuildingEntity
 		# Feature (v11.0, Lagersystem): kein Baufortschritt mehr, solange das
@@ -862,20 +863,30 @@ func _update_fp_interaction() -> void:
 	for site_any in BuildingSys.get_construction_sites():
 		var site: BuildingEntity = site_any as BuildingEntity
 		if site == null or not site.is_under_construction or site.is_rebuild: continue
-		if not site.is_fully_supplied(): continue
+		if not WorkRewards.zu_tun(site): continue                            # ohne Material kann man schon vorarbeiten
 		var site_pos: Vector3 = renderer.tile_to_world3d(site.tile_x, site.tile_y)
 		var d: float = player.global_position.distance_to(site_pos)
 		if d > interact_range: continue
 		if d < best_d:
 			best_d = d; best_kind = "BUILD"; best_res = "BUILD"
 			best_tile = Vector2i(site.tile_x, site.tile_y); best_site = site
+	# v16.26: am Brunnen wird direkt gekurbelt, er hat keinen Innenraum
+	for e in BuildingSys.buildings:
+		var h: BuildingEntity = e as BuildingEntity
+		if not InteriorData.AM_HAUS.has(h.id) or h.is_under_construction: continue
+		var hd: float = player.global_position.distance_to(renderer.tile_to_world3d(h.tile_x, h.tile_y))
+		if hd > maxf(2.4, interact_range): continue
+		var hin: Vector3 = renderer.tile_to_world3d(h.tile_x, h.tile_y) - player.global_position; hin.y = 0.0
+		if hin.normalized().dot(-player.global_basis.z) > 0.7: hd -= 3.0      # wer den Brunnen ansieht, meint ihn, auch wenn Ufer oder Baum näher sind
+		if hd < 2.4 and hd < best_d:
+			best_d = hd; best_kind = "HAUS"; best_res = str(InteriorData.AM_HAUS[h.id]); best_site = h
 	# Feature (v14.4, Cosy-Interaktion): ein nahes Kolonie-Frettchen darf
 	# gestreichelt werden - kurze, persönliche Reichweite (PET_RANGE), bekommt
 	# aber Vorrang vor einem weiter entfernten Sammel-/Bau-Ziel, da es sich
 	# unnatürlich anfühlen würde, direkt neben einem Frettchen zu stehen und
 	# stattdessen einen Ressourcen-Prompt angezeigt zu bekommen.
 	_fp_target_ferret = renderer.find_nearest_ferret_3d(player.global_position, PopMgr.ferrets, PET_RANGE)
-	if _fp_target_ferret != null:
+	if _fp_target_ferret != null and not (best_kind == "HAUS" and best_d < 0.0):   # wer den Brunnen ansieht, will kurbeln, nicht den Arbeiter daneben streicheln
 		best_kind = "FERRET"
 	# Feature (v16.4): ein am Bahnsteig haltender Zug in Reichweite zum Einsteigen
 	# (schlägt Ressourcen, Baustellen UND das Streicheln: Bahnhöfe liegen oft mitten in der Kolonie,
@@ -891,6 +902,8 @@ func _update_fp_interaction() -> void:
 		_fp_hud.set_prompt("[E] 🚂 Einsteigen · %s" % str((RailSys.lines.get(_fp_target_train.line_id, {}) as Dictionary).get("name", "Zug")))
 	elif best_kind == "FERRET":
 		_fp_hud.set_prompt("[E] 🐾 %s streicheln" % _fp_target_ferret.ferret_name)
+	elif best_kind == "HAUS":
+		_fp_hud.set_prompt("[E] %s %s: bis zu %d %s" % [WorkRewards.zeichen(best_res), WorkGame.TAETIGKEIT[best_res], roundi(float(WorkRewards.moeglich(best_site, best_res)["menge"])), WorkRewards.name_von(best_res)])
 	elif best_kind == "BUILD":
 		_fp_hud.set_prompt("[E] 🔨 Mitbauen")
 	else:
@@ -1014,9 +1027,12 @@ func _try_start_fp_interaction() -> void:
 	if _fp_target_kind == "FERRET":
 		_pet_ferret()
 		return
+	if _fp_target_kind == "HAUS":
+		if is_instance_valid(_fp_target_site) and innen.arbeit_am_haus(_fp_target_site) and _fp_hud: _fp_hud.set_prompt("")
+		return
 	# v16.26: dieselben 3D-Spiele wie in den Gebäuden, direkt vor dem Frettchen. Die Baustelle kann seit dem letzten Blick fertig geworden sein.
 	if _fp_target_kind == "BUILD" and (_fp_target_site == null or not is_instance_valid(_fp_target_site) \
-			or not _fp_target_site.is_under_construction or not _fp_target_site.is_fully_supplied()):
+			or not WorkRewards.zu_tun(_fp_target_site)):
 		_fp_target_kind = ""; _fp_target_res = ""; _fp_target_site = null; _fp_target_ferret = null
 		return
 	if innen.arbeit_draussen(_fp_target_res, _fp_target_tile, _fp_target_site) and _fp_hud: _fp_hud.set_prompt("")

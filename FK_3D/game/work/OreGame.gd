@@ -21,6 +21,7 @@ var _wort: String = "Klopf die Steine ab"
 func _init() -> void:
 	blickpunkt = Vector3(0.0, 0.20, 0.0); feld_kamera = Vector3(0.0, 0.25, 1.95); feld_hoehe = 0.62
 
+func felder() -> Vector2i: return Vector2i(SPALTEN, REIHEN)
 func hilfe() -> String: return "Maus oder Pfeile: Stein wählen, [E]: klopfen. Heller Klang = nah am Erz"
 func meldung() -> String: return _wort
 func guete() -> float:

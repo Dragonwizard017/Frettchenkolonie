@@ -42,7 +42,8 @@ func unterbau() -> void: teil("Brunnenring")
 
 func aufbauen() -> void:
 	dauer = 30.0; anzahl = maxi(2, roundi(5.0 * kurz))
-	teil("Gestell"); _trommel = teil("Trommel"); _trommel.position.y = WINDE
+	if not am_haus: teil("Gestell")
+	_trommel = teil("Trommel"); _trommel.position.y = WINDE
 	_eimer = teil("Eimer")
 	var d := CylinderMesh.new(); d.top_radius = 0.098; d.bottom_radius = 0.085; d.height = 0.012
 	_wasser = form(d, stoff(Color("4faedc"), 0.15), Vector3.ZERO, _eimer)

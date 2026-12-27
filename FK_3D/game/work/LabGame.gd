@@ -25,6 +25,7 @@ var _wort: String = "Gut aufpassen ..."
 
 func _init() -> void: blickpunkt = Vector3(0.0, 0.16, 0.0)
 
+func felder() -> Vector2i: return Vector2i(4, 0)
 func hilfe() -> String: return "Reihenfolge merken. Dann mit Maus oder ◀ ▶ den Kolben wählen, [E]: hineingießen"
 func meldung() -> String: return _wort
 func verlauf() -> float: return maxf(zeit / dauer, float(_runde) / runden.size())

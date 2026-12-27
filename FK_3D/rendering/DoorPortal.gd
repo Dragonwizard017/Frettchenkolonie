@@ -11,8 +11,11 @@ const H: float = 0.37                           # Höhe bis zum Bogenansatz drau
 const TIEFE: float = 0.06                       # so flach, dass kein Sockel davor liegt; tiefer als der Nahbereich der Kamera
 const EBENE_TUER: int = 1 << 11                 # Eingang und Gebäude: für den Blick von drinnen nach draußen unsichtbar
 const EBENE_FLAECHE: int = 1 << 12             # Durchblick-Flächen: nur für die Spielerkamera. Sähe die Durchblick-Kamera sie, enthielte ihr Bild sich selbst (versetzte Streifen)
-const EINGANG: PackedScene = preload("res://assets/innen/eingang.glb")
-const BLATT: PackedScene = preload("res://assets/innen/blatt.glb")
+const ORDNER: String = "res://assets/innen/"
+## Vorbau im Stil des Gebäudes: eingang_<id>.glb aus tools/gen_innen_eingang.py. Fehlt er noch, steht dort der einfache Türstock.
+## Türblatt, wenn es nicht das grüne sein soll
+const BLATT: Dictionary = {"RESEARCH_HUT": "blatt_blau", "SAWMILL": "blatt_holz", "BERRY_GATHERER": "blatt_holz", "CONSTRUCTION_YARD_1": "blatt_holz",
+	"CONSTRUCTION_YARD_1_ADV": "blatt_holz", "QUARRY": "blatt_eisen", "QUARRY_ADV": "blatt_eisen", "IRON_MINE": "blatt_eisen"}
 const SHADER: String = """shader_type spatial;
 render_mode unshaded, cull_disabled, fog_disabled, shadows_disabled;
 uniform sampler2D bild : filter_linear, repeat_disable;
@@ -22,6 +25,7 @@ void fragment() { ALBEDO = mix(schein * 0.55, textureLod(bild, SCREEN_UV, 0.0).r
 
 const TREPPE: PackedScene = preload("res://assets/innen/treppe.glb")
 
+var art: String = ""                           # Gebäude-ID, vor add_child setzen
 var raum: InteriorRoom = null
 var offen: float = 0.0                          # 0 = zu, 1 = ganz offen
 var _eingang: Node3D = null
@@ -34,7 +38,8 @@ var _kamera: Camera3D = null
 var _mat: ShaderMaterial = null
 
 func _ready() -> void:
-	_eingang = EINGANG.instantiate() as Node3D; add_child(_eingang)
+	var datei: String = ORDNER + "eingang_%s.glb" % art.to_lower()
+	_eingang = (load(datei if ResourceLoader.exists(datei) else ORDNER + "eingang.glb") as PackedScene).instantiate() as Node3D; add_child(_eingang)
 	_nur_ebene(_eingang, EBENE_TUER)
 	_angel_aussen = _angel(self, 1.0, 1)
 	var sh := Shader.new(); sh.code = SHADER
@@ -67,7 +72,7 @@ static func _nur_ebene(n: Node, ebene: int) -> void:
 
 func _angel(eltern: Node3D, s: float, ebene: int) -> Node3D:
 	var a := Node3D.new(); a.position = Vector3(-R * s, 0.0, 0.0); a.scale = Vector3.ONE * s
-	var b: Node3D = BLATT.instantiate() as Node3D; a.add_child(b); _nur_ebene(b, ebene)
+	var b: Node3D = (load(ORDNER + str(BLATT.get(art, "blatt")) + ".glb") as PackedScene).instantiate() as Node3D; a.add_child(b); _nur_ebene(b, ebene)
 	eltern.add_child(a)
 	return a
 

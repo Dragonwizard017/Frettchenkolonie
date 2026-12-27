@@ -119,6 +119,7 @@ func _zeigen() -> void:
 func _process(_dt: float) -> void:
 	if _box == null: return
 	if _probe.wasser_voll and GameState.is_playing(): ResourceSys.water = maxf(ResourceSys.water, ResourceSys.water_capacity * 0.6)
+	if GameState.is_playing(): _probe.nachschub()
 	var innen: InteriorManager = _probe.gc.get("innen") as InteriorManager
 	_box.visible = GameState.current_state == GameState.State.PLAYING and not MenuManager.is_any_open() and not (innen != null and innen.arbeitet())
 	if not _box.visible: return

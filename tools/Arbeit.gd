@@ -90,6 +90,7 @@ func _ready() -> void:
 	for id in InteriorData.WAREN:
 		for w in InteriorData.WAREN[id]:
 			if a.size() < 2 or a[1] == w: await _im_raum(str(id), str(w))
+	if a.size() < 2 or a[1] == "WATER_brunnen": await _am_brunnen()
 	for w in ["WOOD", "STONE", "BERRIES", "WATER", "IRON", "BUILD"]:
 		if a.size() < 2 or a[1] == w + "_draussen": await _draussen(w)
 	print("[TEST] FERTIG - %d Fehler" % fehler); get_tree().quit(1 if fehler > 0 else 0)
@@ -209,8 +210,21 @@ func baugrube() -> BuildingEntity:
 func _baustelle() -> void:
 	var hof: BuildingEntity = haus("CONSTRUCTION_YARD_1")
 	for alt: BuildingEntity in BuildingSys.get_construction_sites(): alt.colony_id = 88                 # vorhandene Baustellen zählen hier nicht
-	ok(not (WorkRewards.moeglich(hof, "BUILD")["fehlt"] as Array).is_empty(), "BUILD: ohne Baustelle sagt das Spiel vorher Bescheid")
-	var s: BuildingEntity = baugrube(); s.colony_id = hof.colony_id
+	ok(is_equal_approx(float(WorkRewards.moeglich(hof, "BUILD")["menge"]), WorkRewards.FERTIGTEILE_RUNDE), "BUILD: ohne Baustelle baut man Fertigteile")
+	WorkRewards.abrechnen(hof, "BUILD", 1.0, 20.0)
+	var teile: float = hof.fertigteile
+	ok(teile >= 19.0 and is_equal_approx(BuildingEntity.deserialize(hof.serialize()).fertigteile, teile), "BUILD: %.0f Fertigteile, auch nach dem Laden" % teile)
+	hof.fertigteile = WorkRewards.FERTIGTEILE_MAX
+	ok(not (WorkRewards.moeglich(hof, "BUILD")["fehlt"] as Array).is_empty(), "BUILD: volles Fertigteillager sagt vorher Bescheid")
+	hof.fertigteile = 5.0
+	var s: BuildingEntity = baugrube(); s.colony_id = hof.colony_id; s.delivered_resources = {}
+	ok(not s.is_fully_supplied() and WorkRewards.baustelle(hof) == s, "BUILD: auch ohne Material kann man vorarbeiten")
+	gc.call("_process_construction", 0.0001)
+	ok(is_zero_approx(hof.fertigteile) and absf(s.construction_progress - 5.0) < 0.01, "BUILD: Fertigteile gehen an die neue Baustelle")
+	WorkRewards.bauen(s, 1.0, 999.0); gc.call("_process_construction", 0.1)
+	ok(s.is_under_construction and not WorkRewards.zu_tun(s), "BUILD: ohne Material wird das Haus nicht fertig")
+	s.construction_progress = 0.0
+	for r in s.costs: s.delivered_resources[r] = 9999.0
 	ok(s.is_fully_supplied() and WorkRewards.baustelle(hof) == s, "BUILD: findet die belieferte Baustelle")
 	var m: float = float(WorkRewards.moeglich(hof, "BUILD")["menge"])
 	ok(is_equal_approx(m, s.construction_work_needed * 0.5), "BUILD: höchstens die halbe Baustelle (%.0f von %.0f)" % [m, s.construction_work_needed])
@@ -283,6 +297,63 @@ func _draussen(w: String) -> void:
 	else: await _vorspielen(im, w, w + "_draussen")
 	ok(im._feld == null, "%s draußen: Arbeitsplatz abgeräumt" % w)
 
+# ── Am Brunnen: direkt am Gebäude, ohne Raum ────────────────────────────────
+func _am_brunnen() -> void:
+	var im: InteriorManager = gc.innen; var p: PlayerController = gc.player; var b: BuildingEntity = haus("WELL")
+	if im.drinnen: im._wechseln(false)
+	im.tueren_pruefen()
+	ok(not InteriorData.betretbar(b) and not im._tueren.has(b), "Brunnen: hat keine Tür und keinen Raum")
+	ResourceSys.water = 0.0
+	while PopMgr.ferrets.size() > 1: PopMgr.ferrets.pop_back()
+	im.hinlaufen(b)
+	var knoten: Node3D = null                                            # ein Arbeiter steht genau neben dem Spieler
+	for i in 3: await get_tree().process_frame
+	if not PopMgr.ferrets.is_empty() and not gc.renderer._ferret_nodes.is_empty():
+		knoten = gc.renderer._ferret_nodes[0]; b.assign_worker(PopMgr.ferrets[0]); _daneben(b)
+	for i in 20: await get_tree().process_frame
+	gc.call("_update_fp_interaction")
+	ok(gc._fp_target_kind == "HAUS" and gc._fp_target_site == b, "Brunnen: vom Knopf aus steht man in Reichweite")
+	taste(KEY_E)
+	ok(im.arbeitet() and im._haus == b and im._versteckt != null and not im._versteckt.visible, "Brunnen: E startet das Kurbeln am echten Brunnen")
+	if not im.arbeitet(): return
+	ok(absf(im._grenze - float(WorkRewards.moeglich(b, "WATER")["menge"])) < 0.1, "Brunnen: voller Ertrag (%.0f)" % im._grenze)
+	if knoten != null:
+		_daneben(b)
+		knoten.remove_meta("versatz")                                    # sonst gleitet er erst vom alten Arbeitsplatz herüber
+		for i in 2: await get_tree().process_frame
+		ok(not knoten.visible, "Brunnen: der Arbeiter daneben steht nicht im Bild")
+	var winde: Node3D = im._versteckt
+	if ordner == "": await _abbruch(im, p, "WATER", false)
+	else: await _vorspielen(im, "WATER", "WATER_brunnen")
+	ok(im._feld == null and winde.visible and im._haus == null, "Brunnen: Winde ist wieder da")
+
+func _daneben(b: BuildingEntity) -> void: (PopMgr.ferrets[0] as FerretEntity).pos = Vector2(b.tile_x + 0.2, b.tile_y + 0.6)
+
+## Kurz angetippte Tasten: jeder Druck genau ein Feld, die zuletzt gedrückte Richtung gewinnt
+func _tasten(im: InteriorManager, w: String) -> void:
+	for i in 300:
+		if im._gleiten >= 1.0: break
+		await get_tree().process_frame
+	var f: Vector2i = im.spiel.felder(); im._zeiger = Vector2.ZERO
+	if f.x < 2:
+		await _tipp("move_right"); ok(im._zeiger.x >= 0.05 and im._zeiger.x < 0.3, "%s: Antippen bewegt den Zeiger sofort (%.2f)" % [w, im._zeiger.x]); return
+	im._zeiger.x = -1.0
+	var gut_: bool = true
+	for i in range(1, f.x):
+		await _tipp("move_right"); gut_ = gut_ and is_equal_approx(im._zeiger.x, 2.0 * i / (f.x - 1.0) - 1.0)
+	for i in range(f.x - 2, -1, -1):
+		await _tipp("move_left"); gut_ = gut_ and is_equal_approx(im._zeiger.x, 2.0 * i / (f.x - 1.0) - 1.0)
+	ok(gut_, "%s: jeder Tastendruck springt genau ein Feld (%d)" % [w, f.x])
+	Input.action_press("move_right"); await get_tree().process_frame; await get_tree().process_frame
+	var x: float = im._zeiger.x
+	Input.action_press("move_left"); await get_tree().process_frame; await get_tree().process_frame
+	ok(im._zeiger.x < x, "%s: zweite Taste gilt, auch wenn die erste noch unten ist" % w)
+	Input.action_release("move_left"); Input.action_release("move_right"); await get_tree().process_frame
+
+func _tipp(aktion: String) -> void:
+	Input.action_press(aktion); await get_tree().process_frame
+	Input.action_release(aktion); await get_tree().process_frame; await get_tree().process_frame
+
 # ── Im Raum, mit echter Steuerung ───────────────────────────────────────────
 func taste(k: int) -> void:
 	var e := InputEventKey.new(); e.keycode = k as Key; e.pressed = true
@@ -316,7 +387,8 @@ func _im_raum(id: String, w: String) -> void:
 	ok(im.arbeitet() and gc.call("_is_minigame_active"), "%s: startet mit E" % w)
 	if not im.arbeitet(): return
 	_kandidaten = []; _kl = 0
-	if ordner == "": await _abbruch(im, p, w)
+	if ordner == "":
+		await _tasten(im, w); await _abbruch(im, p, w)
 	else: await _vorspielen(im, w)
 
 func bestand(w: String) -> float:

@@ -22,6 +22,7 @@ var _laut: float = 0.0
 
 func _init() -> void: blickpunkt = Vector3(0.0, 0.12, 0.24)
 
+func felder() -> Vector2i: return Vector2i(5, 0) if zeiger.y <= -0.25 else Vector2i.ZERO
 func hilfe() -> String: return "Unten: Zutat wählen und mit [E] hineinwerfen. Oben: Löffel bewegen und rühren"
 func meldung() -> String:
 	if hitze > 0.75: return "Rühren, es brennt an!"

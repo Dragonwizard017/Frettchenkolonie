@@ -16,7 +16,9 @@ const SAMMLER_TAKT: float = 0.35                # wie BuildingEntity: Menge je A
 
 ## Höchster Ertrag einer Runde, noch ohne Blick auf Rohstoffe und Platz.
 static func hoechstens(b: BuildingEntity, ware: String) -> float:
-	if ware == "BUILD": return bau_menge(baustelle(b))
+	if ware == "BUILD":
+		var s: BuildingEntity = baustelle(b)
+		return bau_menge(s) if s != null else minf(FERTIGTEILE_RUNDE, FERTIGTEILE_MAX - b.fertigteile)
 	var m: float = 0.0
 	if BuildingData.PRODUCTION_CHAINS.has(ware):
 		var k: Dictionary = BuildingData.PRODUCTION_CHAINS[ware]
@@ -47,7 +49,7 @@ static func kosten(ware: String, menge: float) -> Dictionary:
 ## Wie viel geht mit den Rohstoffen im Lager? {"menge": x, "fehlt": [Namen]}
 static func moeglich(b: BuildingEntity, ware: String) -> Dictionary:
 	var menge: float = hoechstens(b, ware); var fehlt: Array = []
-	if ware == "BUILD" and menge <= 0.0: return {"menge": 0.0, "fehlt": ["eine Baustelle mit genug Material"]}
+	if ware == "BUILD" and menge <= 0.0: return {"menge": 0.0, "fehlt": ["eine Baustelle, alle Fertigteile sind schon gebaut"]}
 	var je: Dictionary = kosten(ware, 1.0)
 	for r in je:
 		var da: float = _bestand(b.colony_id, str(r))
@@ -74,7 +76,12 @@ static func platz(b: BuildingEntity, ware: String) -> float:
 
 ## Runde abrechnen. guete = Können 0..1, grenze = moeglich()["menge"] beim Start. Gibt {"menge": wirklich eingelagert, "voll": Lager war voll} zurück.
 static func abrechnen(b: BuildingEntity, ware: String, guete: float, grenze: float) -> Dictionary:
-	if ware == "BUILD": return bauen(baustelle(b), guete, grenze)
+	if ware == "BUILD":
+		var s: BuildingEntity = baustelle(b)
+		if s != null: return bauen(s, guete, grenze)
+		var m: float = minf(_mit_bonus(_nach_koennen(guete, grenze)), FERTIGTEILE_MAX - b.fertigteile)
+		b.fertigteile += m
+		return {"menge": m, "voll": false}
 	var alt: int = ResourceSys.current_colony
 	ResourceSys.use_colony(b.colony_id)
 	var menge: float = _nach_koennen(guete, grenze)
@@ -120,19 +127,37 @@ static func _einlagern(ware: String, menge: float) -> float:
 
 # ── Baustellen ──────────────────────────────────────────────────────────────
 
-## Nächste Baustelle derselben Kolonie, auf der alles Material liegt.
+const FERTIGTEILE_RUNDE: float = 25.0           # ohne Baustelle baut man im Bauhof Fertigteile vor
+const FERTIGTEILE_MAX: float = 100.0
+
+## Nächste Baustelle derselben Kolonie, an der noch etwas zu tun ist. Solche mit allem Material zuerst, sonst wird schon vorgearbeitet
+## (fertig wird das Haus erst, wenn auch das Material da ist).
 static func baustelle(b: BuildingEntity) -> BuildingEntity:
 	var best: BuildingEntity = null; var best_d: float = INF
 	for e in BuildingSys.get_construction_sites():
 		var s: BuildingEntity = e as BuildingEntity
-		if s == null or s.colony_id != b.colony_id or not s.is_fully_supplied(): continue
-		var d: float = Vector2(s.tile_x - b.tile_x, s.tile_y - b.tile_y).length()
+		if s == null or s.colony_id != b.colony_id or not zu_tun(s): continue
+		var d: float = Vector2(s.tile_x - b.tile_x, s.tile_y - b.tile_y).length() + (0.0 if s.is_fully_supplied() else 1000.0)
 		if d < best_d: best_d = d; best = s
 	return best
+
+static func zu_tun(s: BuildingEntity) -> bool:
+	return s != null and s.is_under_construction and s.construction_work_needed - s.construction_progress > 0.5
 
 static func bau_menge(s: BuildingEntity) -> float:
 	if s == null: return 0.0
 	return maxf(1.0, minf(s.construction_work_needed - s.construction_progress, s.construction_work_needed * BAU_ANTEIL))
+
+## Vorgebaute Fertigteile gehen an die nächste Baustelle der Kolonie (GameController._process_construction).
+static func fertigteile_liefern() -> void:
+	for e in BuildingSys.buildings:
+		var b: BuildingEntity = e as BuildingEntity
+		if b.fertigteile <= 0.0: continue
+		var s: BuildingEntity = baustelle(b)
+		if s == null: continue
+		var m: float = minf(b.fertigteile, s.construction_work_needed - s.construction_progress)
+		s.construction_progress += m; b.fertigteile -= m
+		GameState.notify("%d Fertigteile an die Baustelle %s geliefert" % [roundi(m), s.name], Color(0.45, 0.8, 0.5))
 
 ## Fortschritt gutschreiben. Fertig wird das Haus im normalen Baubetrieb (GameController._process_construction).
 static func bauen(s: BuildingEntity, guete: float, grenze: float) -> Dictionary:
