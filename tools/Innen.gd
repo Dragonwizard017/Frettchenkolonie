@@ -148,14 +148,21 @@ func _pruefen(id: String, eben: bool) -> void:
 	taste("move_up", false); Engine.time_scale = 1.0
 	ok(not im.drinnen, "%s: wieder draußen" % id)
 	ok(absf(p.global_position.y - t.global_position.y) < 1.3, "%s: steht draußen auf dem Boden" % id)
-	ok(is_equal_approx(p.duck, 1.0) or t.global_position.distance_to(p.global_position) < 2.0, "%s: wieder aufgerichtet" % id)
-	for i in 10: await schritt()
+	for i in 10: await schritt()                                             # erst nach einigen Bildern messen, sonst zählt ein Ruckler als Fehler
+	ok(is_equal_approx(p.duck, 1.0), "%s: wieder aufgerichtet" % id)
 
 ## Kolonie-Ansicht, Speichern, Verkaufen und Laden, während man drinnen ist
 func _sonderfaelle() -> void:
 	var im: InteriorManager = gc.innen; var p: PlayerController = gc.player
 	var b: BuildingEntity = haus("SAWMILL", true)
 	im.hinlaufen(b)
+	var kachel := Vector2i(b.tile_x, b.tile_y); var vor_tuer: int = 0
+	for i in 3:
+		var fe: FerretEntity = FerretEntity.create_random(); fe.assigned_building = b; fe.work_state = "WORKING"; b.assigned_workers.append(fe)
+	for fe2 in b.assigned_workers:
+		var o: Vector3 = (gc.renderer._arbeitsort(fe2) as Dictionary).get("ort", Vector3.ZERO) - gc.renderer.tile_to_world3d(kachel.x, kachel.y)
+		if Vector2(o.x, o.z).dot(Vector2(gc.renderer.tuer_seiten.get(kachel, Vector2i.ZERO))) > 0.8: vor_tuer += 1
+	ok(gc.renderer.tuer_seiten.has(kachel) and vor_tuer == 0, "Kein Arbeiter steht vor der Tür")
 	var t: DoorPortal = im._tueren[b]
 	ok(bool(gc._fp_mode) and t.global_position.distance_to(p.global_position) < 3.0, "Hinlaufen: steht vor der Tür")
 	for i in 600:

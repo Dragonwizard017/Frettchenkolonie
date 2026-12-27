@@ -113,7 +113,7 @@ func _place() -> void:
 	_box.visible = hud == null or not (hud.call("popup_rect") as Rect2).intersects(_box.get_global_rect())
 
 func _process(dt: float) -> void:
-	var show_it: bool = GameState.current_state == GameState.State.PLAYING and not GoalSys.finished \
+	var show_it: bool = GameState.current_state == GameState.State.PLAYING and Probe.aktiv == null and not GoalSys.finished \
 		and not GameState.tutorial_active and not _fp and not MenuManager.is_any_open() and not TouchControlsSettings.enabled
 	if visible != show_it: visible = show_it
 	if not show_it: return

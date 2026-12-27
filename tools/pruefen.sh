@@ -19,6 +19,9 @@ while IFS= read -r f; do
   melde "Syntax in $rel"; tail -8 "$TMP/parse.log"
 done < <(find "$ROOT/FK_3D" -name '*.gd' -not -path '*/_t/*' -not -path '*/.godot/*' | sort)
 
+echo "== Probierwelt vorhanden?"
+bash "$ROOT/tools/probe_pflicht.sh" || FEHLER=1
+
 if [[ -z "${GODOT:-}" ]]; then
   echo "== GODOT nicht gesetzt: Engine-Tests uebersprungen"; exit $FEHLER
 fi
@@ -30,7 +33,7 @@ cd "$TMP/proj"
 timeout 600 "$GODOT" --headless --import >"$TMP/import.log" 2>&1 || melde "Import abgebrochen"
 
 echo "== 3. Tests"
-TESTS=("$@"); [[ ${#TESTS[@]} -eq 0 ]] && TESTS=(MainFlow Regeln DevTut Colony Rail Fog Neighbor Innen Arbeit)
+TESTS=("$@"); [[ ${#TESTS[@]} -eq 0 ]] && TESTS=(MainFlow Regeln DevTut Colony Rail Fog Neighbor Innen Arbeit Probe)
 for t in "${TESTS[@]}"; do
   log="$TMP/$t.log"; s=$(date +%s)
   timeout 600 "$GODOT" --headless --path . "res://_t/$t.tscn" >"$log" 2>&1; rc=$?

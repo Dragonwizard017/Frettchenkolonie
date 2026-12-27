@@ -88,6 +88,7 @@ func _process(_dt: float) -> void:
 	if _finale.visible: _dance()
 	if GameState.current_state != GameState.State.PLAYING or GameState.tutorial_active: return
 	if MenuManager.is_any_open(): return
+	if Probe.aktiv != null: _pending = -1; _pending_finale = false   # Probierwelt: Freddy stört nicht beim Testen
 	if _pending_finale:
 		_pending_finale = false; _open_finale()
 	elif _pending >= 0 and not _finale.visible:

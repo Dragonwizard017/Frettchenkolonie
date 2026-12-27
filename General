@@ -36,6 +36,13 @@ Hinweise weiter unten zu ZIP-Packen, Lock oder Push sind veraltet, wenn sie `AGE
 - **Gleise** zeichnet weiter `RailRenderer.gd`: Schotterbett, Schwellen, Schienen als Querschnitte (`BETT`, `SCHIENE`) entlang einer Linie. Kurven sind Bögen (`_bogen_punkt()`); Züge fahren über `_spur_punkt()` denselben Bogen. `TrainEntity.head` läuft unverändert von Kachelmitte zu Kachelmitte, für die sichtbare Position also immer den Lok-Knoten nehmen.
 - Noch im alten Stil: Intro-Videos und Hauptmenü-Hintergrund (zeigen altes Licht und alte Frettchen). `building.glb` ist nur noch Ersatz für Gebäude ohne eigenes Modell.
 
+## Probierwelten (seit v16.26)
+- `systems/Probe.gd` ist die Basis, jede Datei in `FK_3D/probe/` erbt davon. `Main._build_main_menu()` macht je Datei einen Knopf, `ui/ProbePanel.gd` zeigt
+  Changelog und Testliste. Häkchen liegen in `user://probe.cfg`, geänderte Texte gelten wieder als offen.
+- Die Welt entsteht aus `new_game_steps("SMALL", …)`: Nach dem Erzeugen wird der Boden im Umkreis von 13 Kacheln eben und leer, nach dem Gründen läuft `welt()`,
+  erst danach wird gezeichnet. In `welt()` deshalb nie den Renderer benutzen.
+- `Probe.aktiv` ist nur in einer Probierwelt gesetzt. Aufträge und Freddys Karten sind dann aus.
+
 ## Innenräume und Arbeit im Frettchen-Modus (seit v16.26)
 - **Neues Gebäude betretbar machen:** Raum in `tools/gen_innen.py` bauen, dann `InteriorData.RAUM` und `InteriorData.WAREN` ergänzen. Den Rest
   (Tür, Treppe, Lampen, Kollision, Arbeiter) erledigen die Anker im Modell: `Tuer`, `Arbeit_<WARE>`, `Kamera_<WARE>`, `Platz_n`, `Licht_*`, `Feuer_*`,

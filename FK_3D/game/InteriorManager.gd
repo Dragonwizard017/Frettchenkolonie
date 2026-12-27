@@ -79,10 +79,12 @@ func tueren_pruefen() -> void:
 		if s == Vector2i.ZERO: continue
 		var o: Vector3 = (gc.get("renderer") as WorldRenderer3D).tile_to_world3d(b.tile_x, b.tile_y)
 		p.treppe((gc.get("renderer") as WorldRenderer3D).tile_to_world3d(b.tile_x + s.x, b.tile_y + s.y).y < o.y - 0.1)
+		(gc.get("renderer") as WorldRenderer3D).tuer_seiten[Vector2i(b.tile_x, b.tile_y)] = s
 		p.transform = Transform3D(Basis(Vector3.UP, atan2(float(s.x), float(s.y))), o + Vector3(s.x, 0.0, s.y) * _vorstand(b, s))
 	for b2 in _tueren.keys():
 		if da.has(b2): continue
 		if b2 == gebaeude: _raum_schliessen()
+		(gc.get("renderer") as WorldRenderer3D).tuer_seiten.erase(Vector2i((b2 as BuildingEntity).tile_x, (b2 as BuildingEntity).tile_y))
 		(_tueren[b2] as Node).queue_free(); _tueren.erase(b2)
 
 ## Abstand der Schwelle von der Kachelmitte: so weit vorn, dass kein Sockel oder Stapel des Gebäudes in die Öffnung ragt.
@@ -109,6 +111,8 @@ func leeren() -> void:
 	_raum_schliessen()
 	for b in _tueren: (_tueren[b] as Node).queue_free()
 	_tueren.clear()
+	var r: WorldRenderer3D = gc.get("renderer") as WorldRenderer3D
+	if r != null: r.tuer_seiten.clear()
 
 # ── Ablauf ──────────────────────────────────────────────────────────────────
 
