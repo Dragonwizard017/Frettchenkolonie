@@ -168,6 +168,12 @@ func _sonderfaelle() -> void:
 	for i in 600:
 		await get_tree().process_frame
 		if im.gebaeude == b and im.raum != null: break
+	var offen: float = im.portal.offen
+	for seite in [false, true]:                                              # sähe sie ihre eigene Fläche, zerfiele das Bild bei schrägem Blick in Streifen
+		im.portal.offen = 1.0; im.portal.zeichnen(p.camera, seite, im._welt_env(), im._env_innen)
+		ok(im.portal._kamera.cull_mask & (im.portal._flaeche_aussen.layers | im.portal._flaeche_innen.layers) == 0, "Durchblick-Kamera sieht die Türflächen nicht (%s)" % ("hinaus" if seite else "hinein"))
+	ok(p.camera.cull_mask & im.portal._flaeche_aussen.layers != 0, "Spieler sieht die Türfläche")
+	im.portal.offen = offen
 	im._wechseln(true)
 	for i in 80: await get_tree().process_frame
 	ok(im.drinnen and not (gc._sun_light as Light3D).visible, "Tür zu: draußen wird nicht mehr beleuchtet")
@@ -178,7 +184,7 @@ func _sonderfaelle() -> void:
 	ok((gc._sun_light as Light3D).visible and im.drinnen, "Kolonie-Ansicht: Sonne scheint, Frettchen bleibt drin")
 	gc.call("_toggle_fp_mode")
 	for i in 5: await get_tree().process_frame
-	ok(im.drinnen and p.camera.cull_mask == InteriorRoom.EBENE, "Zurück im Frettchen-Modus: wieder im Raum")
+	ok(im.drinnen and p.camera.cull_mask == InteriorRoom.EBENE | DoorPortal.EBENE_FLAECHE, "Zurück im Frettchen-Modus: wieder im Raum")
 	(gc.world[b.tile_x] as Array)[b.tile_y]["building"] = null; BuildingSys.buildings.erase(b); gc.renderer.remove_building(b.tile_x, b.tile_y)
 	im.tueren_pruefen()
 	await get_tree().process_frame

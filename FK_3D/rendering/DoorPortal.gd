@@ -10,6 +10,7 @@ const R: float = 0.23                           # halbe Türbreite draußen
 const H: float = 0.37                           # Höhe bis zum Bogenansatz draußen
 const TIEFE: float = 0.06                       # so flach, dass kein Sockel davor liegt; tiefer als der Nahbereich der Kamera
 const EBENE_TUER: int = 1 << 11                 # Eingang und Gebäude: für den Blick von drinnen nach draußen unsichtbar
+const EBENE_FLAECHE: int = 1 << 12             # Durchblick-Flächen: nur für die Spielerkamera. Sähe die Durchblick-Kamera sie, enthielte ihr Bild sich selbst (versetzte Streifen)
 const EINGANG: PackedScene = preload("res://assets/innen/eingang.glb")
 const BLATT: PackedScene = preload("res://assets/innen/blatt.glb")
 const SHADER: String = """shader_type spatial;
@@ -38,7 +39,7 @@ func _ready() -> void:
 	_angel_aussen = _angel(self, 1.0, 1)
 	var sh := Shader.new(); sh.code = SHADER
 	_mat = ShaderMaterial.new(); _mat.shader = sh
-	_flaeche_aussen = _flaeche(self, 1.0, -1.0, EBENE_TUER)
+	_flaeche_aussen = _flaeche(self, 1.0, -1.0, EBENE_FLAECHE)
 
 func _fenster_bauen() -> void:
 	_fenster = SubViewport.new(); _fenster.name = "Durchblick"; _fenster.size = Vector2i(64, 64)
@@ -90,7 +91,7 @@ func _flaeche(eltern: Node3D, s: float, richtung: float, ebene: int) -> MeshInst
 func verbinden(r: InteriorRoom) -> void:
 	raum = r
 	if _fenster == null: _fenster_bauen()
-	_flaeche_innen = _flaeche(r, MASS, 1.0, InteriorRoom.EBENE)
+	_flaeche_innen = _flaeche(r, MASS, 1.0, EBENE_FLAECHE)
 	_angel_innen = _angel(r, MASS, InteriorRoom.EBENE)
 	_winkel()
 
@@ -140,7 +141,7 @@ func zeichnen(cam: Camera3D, drinnen: bool, env_aussen: Environment, env_innen: 
 	for x in [-R, R]:
 		for y in [0.0, H + R]: nah = minf(nah, (ziel * Vector3(x * s, y * s, 0.0) - t.origin).dot(-_kamera.global_basis.z))
 	_kamera.near = clampf(nah * 0.97, 0.01, 50.0); _kamera.far = 400.0 if drinnen else 60.0
-	_kamera.cull_mask = (0xFFFFF & ~InteriorRoom.EBENE & ~EBENE_TUER) if drinnen else InteriorRoom.EBENE
+	_kamera.cull_mask = (0xFFFFF & ~InteriorRoom.EBENE & ~EBENE_TUER & ~EBENE_FLAECHE) if drinnen else InteriorRoom.EBENE
 	_kamera.environment = _roh(env_aussen if drinnen else env_innen)
 
 var _roh_env: Environment = null

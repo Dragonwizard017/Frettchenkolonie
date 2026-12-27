@@ -248,7 +248,7 @@ func _wechseln(hinein: bool) -> void:
 	gewechselt.emit(hinein)
 
 func _sicht_umstellen() -> void:
-	player.camera.cull_mask = InteriorRoom.EBENE if drinnen else 0xFFFFF & ~InteriorRoom.EBENE
+	player.camera.cull_mask = InteriorRoom.EBENE | DoorPortal.EBENE_FLAECHE if drinnen else 0xFFFFF & ~InteriorRoom.EBENE
 	player.camera.environment = _env_innen if drinnen else null
 
 ## Ohne Durchlaufen nach draußen vor die Tür (Gebäude verkauft, neue Welt, Laden).

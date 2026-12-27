@@ -13,7 +13,7 @@ func neues() -> Array: return [
 ]
 
 func liste() -> Array: return [
-	{"text": "Durch die Tür ins Sägewerk laufen und wieder hinaus. Kein Ruck, kein Schnitt, läuft flüssig?", "wo": "saege", "frettchen": true},
+	{"text": "Durch die Tür ins Sägewerk laufen und wieder hinaus, auch schräg hineinschauen. Kein Ruck, keine Streifen, läuft flüssig?", "wo": "saege", "frettchen": true},
 	{"text": "Im Sägewerk mit [E] Bretter sägen. Macht es Spaß, ist es zu leicht oder zu schwer?", "wo": "saege", "frettchen": true},
 	{"text": "Im Kochhaus alle vier Spiele spielen: Eintopf, Brot, Braten, Schalen", "wo": "koch", "frettchen": true},
 	{"text": "In der Eisenmine die Erzader nach Gehör finden. Hört man den Unterschied?", "wo": "mine", "frettchen": true},
