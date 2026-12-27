@@ -109,6 +109,11 @@ func _build_main_menu() -> void:
 	nb.pressed.connect(_show_world_creation); vbox.add_child(nb)
 	var lb := UITheme.btn("Welt laden", "", Vector2(0, 50))
 	lb.pressed.connect(_show_load_screen); vbox.add_child(lb)
+	# v16.26: ein Knopf je Datei in res://probe/ (siehe systems/Probe.gd)
+	for p in Probe.alle():
+		var pb := UITheme.btn("✨ Neu ausprobieren: %s" % (p as Probe).titel(), "", Vector2(0, 50)); pb.name = "Probe_" + (p as Probe).id
+		pb.clip_text = true; pb.tooltip_text = "Öffnet eine kleine Welt nur für diese Neuerung, mit Changelog und Testliste"
+		pb.pressed.connect(_on_probe.bind(p)); vbox.add_child(pb)
 	vbox.add_child(_spacer(4))
 
 	# Nebenfunktionen bewusst leiser (Ghost) - Hauptaktion bleibt eindeutig
@@ -496,6 +501,7 @@ func _build_game_screen() -> void:
 	_build_game_over_screen(ui_root)
 	_build_tutorial(ui_root)
 	_build_goal_panel(ui_root)
+	var probe := ProbePanel.new(); probe.name = "ProbePanel"; ui_root.add_child(probe)
 	var story := Control.new(); story.name = "StoryPanel"   # v16.22: Freddys Kapitel und Finale
 	story.set_script(load("res://ui/StoryPanel.gd") as GDScript)
 	ui_root.add_child(story)
@@ -927,6 +933,9 @@ func _build_pause_menu(root: Control) -> void:
 		tabs["Ton"].add_child(UITheme.lbl(p[1], "Muted"))
 		var sl:=HSlider.new(); sl.name=p[0]; sl.min_value=0; sl.max_value=100; sl.value=p[2]; tabs["Ton"].add_child(sl)
 	# v15.4: schaltbarer Realismus-Modus (Himmel, Licht, Schatten, Tonemapping, Glow, SSAO ...)
+	_pm_schalter(tabs["Grafik"], "DoorToggle", "Türen ohne Durchblick (schneller)", GraphicsSettings.door_simple,
+		"Zeigt in offenen Türen nur warmes Licht statt des Raums dahinter. Hilft auf schwachen Rechnern und Handys.",
+		func(on: bool): GraphicsSettings.set_door_simple(on))
 	var gfx := _pm_schalter(tabs["Grafik"], "RealismToggle", "Realistische Grafik", GraphicsSettings.realistic,
 		"Realistischer Himmel, wandernde Sonne, weiche Schatten, Bloom und Ambient Occlusion.\nKostet Leistung - bei schwächeren Geräten ausgeschaltet lassen.",
 		func(on: bool): GraphicsSettings.set_realistic(on))
@@ -1165,6 +1174,11 @@ func _on_create_test_world() -> void:
 	await _loading.run("Testwelt wird erstellt", steps)
 	GameState.notify("Testwelt erstellt und gespeichert – unter „Welt laden“ zu finden.")
 	_show_main_menu()
+
+## v16.26: Probierwelt zu einer Änderung öffnen. Sie wird bei jedem Klick frisch gebaut und nicht gespeichert.
+func _on_probe(p: Probe) -> void:
+	await _loading.run("Probierwelt wird aufgebaut", p.schritte(_game_ctrl))
+	(_game_screen.find_child("ProbePanel", true, false) as ProbePanel).starten(p)
 
 func _on_state_changed(state: GameState.State) -> void:
 	_main_menu.visible     = (state == GameState.State.MAIN_MENU)

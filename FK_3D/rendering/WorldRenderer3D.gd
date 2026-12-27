@@ -1936,6 +1936,8 @@ func _ferret_has_clips(fn: Node3D) -> bool:
 ## v16.25: sichtbarer Arbeitsplatz. Für die Spielregeln steht ein arbeitendes Frettchen in der Mitte seiner Kachel, also
 ## unsichtbar im Haus oder im Baum. Gezeigt wird es davor. {} = kein Arbeitsplatz, sonst Ort, Blickrichtung und
 ## "platz" (ob Amboss, Kochtopf usw. dazugehören). Nur Anzeige, die Spielregeln ändern sich nicht.
+## v16.26: Seite mit der Tür (Kachel -> Richtung, gesetzt vom InteriorManager). Dort arbeitet niemand, solange woanders Platz ist.
+var tuer_seiten: Dictionary = {}
 const _SEITEN: Array = [Vector2(0, 1), Vector2(1, 0), Vector2(-1, 0), Vector2(0, -1)]
 func _arbeitsort(fe: FerretEntity) -> Dictionary:
 	var clip: String = FerretAnimDirector.arbeit(fe)
@@ -1969,6 +1971,7 @@ func _arbeitsort(fe: FerretEntity) -> Dictionary:
 			var t: Dictionary = (world[n.x] as Array)[n.y]
 			ok = t.get("building") == null and str(t.get("biome", "")) != "WATER"
 		(frei if ok else zu).append(s)
+	if frei.size() > 1 and tuer_seiten.has(kachel): frei.erase(Vector2(tuer_seiten[kachel]))
 	if frei.is_empty(): frei = zu
 	var seite: Vector2 = frei[nr % frei.size()]
 	var zweiter: bool = (nr / frei.size()) % 2 == 1          # der Zweite an derselben Seite steht gegenüber

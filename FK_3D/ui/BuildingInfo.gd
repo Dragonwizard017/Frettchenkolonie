@@ -42,6 +42,12 @@ func _ready() -> void:
 	_district_label = get_node_or_null("VBox/More/DistrictLabel")
 	_more = get_node_or_null("VBox/More")
 	_more_btn = get_node_or_null("VBox/Buttons/MoreBtn")
+	# v16.26: ins Gebäude gehen (stellt das eigene Frettchen vor die Tür, hinein läuft man selbst)
+	var reihe: Node = get_node_or_null("VBox/Buttons")
+	if reihe != null:
+		_geh_btn = UITheme.btn("🚪 Hinlaufen und reingehen"); _geh_btn.name = "GehBtn"; _geh_btn.visible = false
+		reihe.get_parent().add_child(_geh_btn); reihe.get_parent().move_child(_geh_btn, reihe.get_index())
+		_geh_btn.pressed.connect(func(): if _innen() != null: _innen().hinlaufen(_building))
 	if _more_btn: _more_btn.toggled.connect(func(on: bool): _mehr = on; _refresh())
 	var close: Button = get_node_or_null("VBox/TitleRow/CloseBtn")
 	if close: close.pressed.connect(func(): GameState.building_deselected.emit())
@@ -73,6 +79,12 @@ func _refresh() -> void:
 	if _more_btn:
 		_more_btn.set_pressed_no_signal(_mehr)
 		_more_btn.text = "Weniger" if _mehr else "Mehr …"
+	if _geh_btn:
+		_geh_btn.visible = InteriorData.betretbar(_building)
+		if _geh_btn.visible and _innen() != null:
+			_geh_btn.disabled = not _innen().hat_tuer(_building)
+			_geh_btn.text = "Kein Platz für eine Tür" if _geh_btn.disabled else "🚪 Hinlaufen und reingehen"
+			_geh_btn.tooltip_text = "Mindestens eine Seite muss frei sein: kein Gebäude, kein Wasser, kein höherer Boden." if _geh_btn.disabled else ""
 	if _title_lbl: _title_lbl.text = "%s %s (Stufe %d)" % [_building.icon, _building.name, _building.level]
 	if _status_lbl:
 		if _building.is_under_construction:
@@ -220,6 +232,10 @@ func _missing_str(b: BuildingEntity) -> String:
 		if missing > 0.01:
 			parts.append(str(BuildingData.RESOURCE_ICONS.get(str(r),"?"))+str(int(ceil(missing))))
 	return " ".join(parts) if not parts.is_empty() else "-"
+
+var _geh_btn: Button = null
+func _innen() -> InteriorManager:
+	return get_tree().get_first_node_in_group("innenraeume") as InteriorManager
 
 func _on_sell() -> void:
 	if _game_ctrl and _game_ctrl.has_method("sell_selected_building"): _game_ctrl.call("sell_selected_building")

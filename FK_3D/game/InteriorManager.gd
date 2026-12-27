@@ -1,0 +1,531 @@
+class_name InteriorManager
+extends Node3D
+## Innenräume betreten und verlassen (v16.26). Hängt am GameController und kümmert sich um das nächste betretbare Gebäude:
+## Eingang an einer freien Seite, Raum im Hintergrund laden, Tür öffnen, über die Schwelle führen (ohne Schnitt), Licht und Klang umstellen.
+
+const LADEN_AB: float = 7.0                     # Meter bis zur Tür
+const AUF_AB: float = 2.3
+const RAUM_ORT: Vector3 = Vector3(0.0, -300.0, 0.0)
+const SEITEN: Array = [Vector2i(0, 1), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, -1)]
+const SCHWELLE: float = 0.985                   # Abstand der Schwelle von der Kachelmitte
+
+signal gewechselt(drinnen: bool)
+
+var gc: Node = null                             # GameController
+var player: PlayerController = null
+var drinnen: bool = false
+var gebaeude: BuildingEntity = null             # Gebäude, dessen Raum gerade geladen ist
+var portal: DoorPortal = null                   # zugehörige Tür
+var raum: InteriorRoom = null
+var _tueren: Dictionary = {}                    # Gebäude -> DoorPortal
+var _laedt: String = ""
+var _env_innen: Environment = null
+var _anpassung: float = 1.0                     # 0..1 Augen gewöhnen sich ans andere Licht
+var _env_misch: Environment = null
+var _neu_t: float = 0.0
+var _ton: AudioStreamPlayer = null
+
+func _tuer_ton(auf: bool) -> void:
+	_ton.stream = load("res://assets/sfx/world_door_open.wav" if auf else "res://assets/sfx/world_door_close.wav") as AudioStream
+	_ton.volume_db = linear_to_db(maxf(0.0001, SoundSys.sfx_vol)); _ton.play()
+
+func setup(controller: Node, p: PlayerController) -> void:
+	gc = controller; player = p
+	add_to_group("innenraeume")
+	process_priority = 200; process_physics_priority = 200     # nach dem Spieler
+	player.camera.cull_mask = 0xFFFFF & ~InteriorRoom.EBENE
+	for l in ["_sun_light", "_fill_light"]:                       # die Sonne scheint nicht durch die Wände
+		var d: Light3D = gc.get(l) as Light3D
+		if d != null: d.light_cull_mask = 0xFFFFF & ~InteriorRoom.EBENE
+	_ton = AudioStreamPlayer.new(); add_child(_ton)
+
+func _welt_env() -> Environment:
+	return gc.get("_world_env") as Environment
+
+# ── Eingänge ────────────────────────────────────────────────────────────────
+
+## Seite, an der die Tür steht: möglichst vorn, nicht zugebaut, nicht am Wasser, Boden gleich hoch oder eine Stufe tiefer (Treppe).
+func freie_seite(b: BuildingEntity) -> Vector2i:
+	var r: WorldRenderer3D = gc.get("renderer") as WorldRenderer3D
+	var world: Array = gc.get("world")
+	var h0: float = r.tile_to_world3d(b.tile_x, b.tile_y).y
+	var best: Vector2i = Vector2i.ZERO; var best_w: float = 1e9
+	for i in SEITEN.size():
+		var s: Vector2i = SEITEN[i]; var x: int = b.tile_x + s.x; var y: int = b.tile_y + s.y
+		if x < 0 or y < 0 or x >= r.world_w or y >= r.world_h: continue
+		var k: Dictionary = (world[x] as Array)[y] as Dictionary
+		if k.get("building") != null or str(k.get("biome", "")) == "WATER": continue
+		var dh: float = r.tile_to_world3d(x, y).y - h0
+		if dh > 0.1 or dh < -WorldRenderer3D.HEIGHT_SCALE - 0.1: continue
+		var w: float = absf(dh) * 10.0 + float(i) * 0.5
+		if k.get("resource_node") != null: w += 3.0
+		if w < best_w: best_w = w; best = s
+	return best
+
+## Stellt Türen auf bzw. weg. Läuft alle halbe Sekunde, Kosten: eine Liste durchgehen.
+func tueren_pruefen() -> void:
+	var da: Dictionary = {}
+	for e in BuildingSys.buildings:
+		var b: BuildingEntity = e as BuildingEntity
+		if not InteriorData.betretbar(b): continue
+		var s: Vector2i = freie_seite(b)
+		if s == Vector2i.ZERO and not _tueren.has(b): continue
+		da[b] = true
+		if b == gebaeude: _haus_ebene(DoorPortal.EBENE_TUER)        # nach einem Ausbau steht dort ein neues Modell
+		if b == gebaeude and _tueren.has(b): continue              # Tür in Benutzung bleibt, wo sie ist
+		var p: DoorPortal = _tueren.get(b)
+		if p == null:
+			p = DoorPortal.new(); p.name = "Tuer_%d_%d" % [b.tile_x, b.tile_y]; add_child(p); _tueren[b] = p
+		if s == Vector2i.ZERO: continue
+		var o: Vector3 = (gc.get("renderer") as WorldRenderer3D).tile_to_world3d(b.tile_x, b.tile_y)
+		p.treppe((gc.get("renderer") as WorldRenderer3D).tile_to_world3d(b.tile_x + s.x, b.tile_y + s.y).y < o.y - 0.1)
+		(gc.get("renderer") as WorldRenderer3D).tuer_seiten[Vector2i(b.tile_x, b.tile_y)] = s
+		p.transform = Transform3D(Basis(Vector3.UP, atan2(float(s.x), float(s.y))), o + Vector3(s.x, 0.0, s.y) * _vorstand(b, s))
+	for b2 in _tueren.keys():
+		if da.has(b2): continue
+		if b2 == gebaeude: _raum_schliessen()
+		(gc.get("renderer") as WorldRenderer3D).tuer_seiten.erase(Vector2i((b2 as BuildingEntity).tile_x, (b2 as BuildingEntity).tile_y))
+		(_tueren[b2] as Node).queue_free(); _tueren.erase(b2)
+
+## Abstand der Schwelle von der Kachelmitte: so weit vorn, dass kein Sockel oder Stapel des Gebäudes in die Öffnung ragt.
+func _vorstand(b: BuildingEntity, s: Vector2i) -> float:
+	var haus: Node3D = ((gc.get("renderer") as WorldRenderer3D).get("_building_nodes") as Dictionary).get("%d,%d" % [b.tile_x, b.tile_y]) as Node3D
+	if haus == null: return SCHWELLE
+	var key: String = "%s|%d|%s" % [b.id, b.level, s]
+	if _vor.has(key): return _vor[key]
+	var weit: float = SCHWELLE
+	var in_tuer: Transform3D = Transform3D(Basis(Vector3.UP, atan2(float(s.x), float(s.y))), (gc.get("renderer") as WorldRenderer3D).tile_to_world3d(b.tile_x, b.tile_y)).affine_inverse()
+	for m in haus.find_children("*", "MeshInstance3D", true, false):
+		var mi: MeshInstance3D = m as MeshInstance3D
+		if mi.mesh == null: continue
+		var t: Transform3D = in_tuer * mi.global_transform
+		var f: PackedVector3Array = mi.mesh.get_faces()
+		for i in range(0, f.size(), 3):
+			var k: AABB = AABB(t * f[i], Vector3.ZERO).expand(t * f[i + 1]).expand(t * f[i + 2])
+			if k.position.x < 0.32 and k.end.x > -0.32 and k.position.y < 0.66 and k.end.y > -0.05: weit = maxf(weit, k.end.z + DoorPortal.TIEFE + 0.01)
+	_vor[key] = minf(weit, 1.3)
+	return _vor[key]
+var _vor: Dictionary = {}
+
+func leeren() -> void:
+	abbrechen(true)
+	_raum_schliessen()
+	for b in _tueren: (_tueren[b] as Node).queue_free()
+	_tueren.clear()
+	var r: WorldRenderer3D = gc.get("renderer") as WorldRenderer3D
+	if r != null: r.tuer_seiten.clear()
+
+# ── Ablauf ──────────────────────────────────────────────────────────────────
+
+func _physics_process(_dt: float) -> void:
+	if player == null or portal == null or raum == null or not bool(gc.get("_fp_mode")): return
+	_schwelle()
+
+func _process(dt: float) -> void:
+	if player == null: return
+	if spiel != null: _arbeiten(dt)
+	_neu_t -= dt
+	if _neu_t <= 0.0:
+		_neu_t = 0.5; tueren_pruefen()
+	if not bool(gc.get("_fp_mode")):
+		# Kolonie-Ansicht: das Frettchen darf drinnen bleiben, draußen ist aber alles wie immer
+		if portal != null: portal._durchblick(false)
+		_aussen_an(true)
+		var wa: WorldAudio = gc.get("_world_audio") as WorldAudio
+		if wa != null: wa.draussen = 1.0
+		return
+	if not drinnen: _naechste_tuer()
+	_laden_pruefen()
+	var d: float = _abstand()
+	if portal != null and raum != null:
+		var auf: bool = d < AUF_AB * (DoorPortal.MASS * 0.75 if drinnen else 1.0)
+		if auf and portal.offen <= 0.0: _tuer_ton(true)
+		var vorher: float = portal.offen
+		portal.bewegen(auf, dt)
+		if vorher > 0.0 and portal.offen <= 0.0: _tuer_ton(false)
+	_ducken(d)
+	_licht(dt)
+	if portal != null and raum != null:
+		portal.zeichnen(player.camera, drinnen, _welt_env(), _env_innen)
+
+func _abstand() -> float:
+	if portal == null: return 1e9
+	var t: Transform3D = raum.global_transform if drinnen else portal.global_transform
+	return t.origin.distance_to(player.global_position)
+
+func _naechste_tuer() -> void:
+	var best: BuildingEntity = null; var best_d: float = LADEN_AB
+	for b in _tueren:
+		var q: Vector3 = (_tueren[b] as DoorPortal).global_transform.affine_inverse() * player.global_position
+		var d: float = q.length() + absf(q.x) * 0.4 + (1.5 if q.z < -0.15 else 0.0)      # die Tür, vor der man steht, nicht die des Nachbarn um die Ecke
+		if b == gebaeude: d -= 0.6                                    # nicht zwischen zwei Türen hin und her springen
+		if d < best_d: best_d = d; best = b
+	if best == gebaeude: return
+	_raum_schliessen()
+	if best == null: return
+	gebaeude = best; portal = _tueren[best]
+	_laedt = InteriorData.pfad(best.id)
+	ResourceLoader.load_threaded_request(_laedt)
+
+func _laden_pruefen() -> void:
+	if _laedt == "" or raum != null: return
+	match ResourceLoader.load_threaded_get_status(_laedt):
+		ResourceLoader.THREAD_LOAD_LOADED:
+			var s: PackedScene = ResourceLoader.load_threaded_get(_laedt) as PackedScene
+			_laedt = ""; _raum_oeffnen(s)
+		ResourceLoader.THREAD_LOAD_FAILED, ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			push_warning("Innenraum fehlt: " + _laedt); _laedt = ""
+
+func _raum_oeffnen(s: PackedScene) -> void:
+	raum = InteriorRoom.bauen(s, gebaeude)
+	add_child(raum); raum.global_position = RAUM_ORT
+	portal.verbinden(raum)
+	_haus_ebene(DoorPortal.EBENE_TUER)
+	_env_innen = InteriorRoom.umgebung(_welt_env())
+
+func _raum_schliessen() -> void:
+	if spiel != null and _feld == null: abbrechen(true)
+	if drinnen: _hinausstellen()
+	_haus_ebene(1)
+	if portal != null: portal.trennen()
+	if raum != null: raum.queue_free()
+	raum = null; portal = null; gebaeude = null
+	if _laedt != "":
+		ResourceLoader.load_threaded_get(_laedt); _laedt = ""      # angefangenes Laden zu Ende führen
+	if player != null: player.duck = 1.0
+	_aussen_an(true)
+
+## Das Gebäude selbst darf den Blick aus der Tür nicht verdecken (nur die Durchblick-Kamera blendet diese Ebene aus).
+func _haus_ebene(ebene: int) -> void:
+	if gebaeude == null: return
+	var n: Node = ((gc.get("renderer") as WorldRenderer3D).get("_building_nodes") as Dictionary).get("%d,%d" % [gebaeude.tile_x, gebaeude.tile_y])
+	if n != null and is_instance_valid(n): DoorPortal._nur_ebene(n, ebene)
+
+## Vor der Tür schrumpfen Blickhöhe und Schritte bis auf 1 / MASS. Drinnen ist das Frettchen wieder normal groß.
+func _ducken(d: float) -> void:
+	if drinnen or portal == null or raum == null:
+		player.duck = move_toward(player.duck, 1.0, get_process_delta_time() * 3.0) if not drinnen else 1.0
+		return
+	var l: Vector3 = portal.global_transform.affine_inverse() * player.global_position
+	var q: float = smoothstep(0.35, 1.7, d) if l.z > -0.1 else 1.0
+	player.duck = lerpf(1.0 / DoorPortal.MASS, 1.0, q)
+
+## Läuft das Auge durch die Öffnung, wird der Spieler auf die andere Seite gesetzt. Bild, Blick und Tempo passen genau.
+var _z_vorher: float = 1.0
+func _schwelle() -> void:
+	var t: Transform3D = raum.global_transform if drinnen else portal.global_transform
+	var s: float = DoorPortal.MASS if drinnen else 1.0
+	var l: Vector3 = t.affine_inverse() * player.camera.global_position / s
+	var fuss: Vector3 = t.affine_inverse() * player.global_position
+	if not drinnen:
+		# In der Türöffnung darf man durch die Gebäudewand, mit leichter Führung zur Mitte
+		var frei: bool = portal.offen > 0.5 and l.z < 0.9 and l.z > -0.2 and absf(l.x) < DoorPortal.R * 1.25 and absf(fuss.y) < 0.8
+		player.gebaeude_durchlassen(frei)
+	if portal.offen > 0.3 and absf(l.z) < 0.35:
+		_fuehren(t, l.x * s, s)
+		l = t.affine_inverse() * player.camera.global_position / s
+	var z: float = -l.z if drinnen else l.z                          # > 0 = noch auf dieser Seite
+	var durch: bool = _z_vorher > 0.0 and z <= 0.0 and absf(l.x) < DoorPortal.R * 1.4 and portal.offen > 0.3
+	_z_vorher = z
+	if durch: _wechseln(not drinnen)
+
+func _fuehren(t: Transform3D, x: float, s: float) -> void:
+	var grenze: float = 0.10 * s
+	if absf(x) > grenze: player.global_position -= t.basis.x.normalized() * (x - signf(x) * grenze)
+
+func _wechseln(hinein: bool) -> void:
+	var m: Transform3D = portal.hinein() if hinein else portal.hinaus()
+	var s: float = DoorPortal.MASS if hinein else 1.0 / DoorPortal.MASS
+	var auge: Vector3 = m * player.camera.global_position
+	var dreh: float = m.basis.orthonormalized().get_euler().y
+	drinnen = hinein; player.drinnen = hinein
+	player.duck = 1.0 if hinein else 1.0 / DoorPortal.MASS
+	player.rotation.y += dreh
+	player.velocity = m.basis.orthonormalized() * player.velocity * s
+	player.global_position += auge - player.camera.global_position
+	player.gebaeude_durchlassen(false)
+	_z_vorher = 0.001
+	_anpassung = 0.0
+	_sicht_umstellen()
+	gewechselt.emit(hinein)
+
+func _sicht_umstellen() -> void:
+	player.camera.cull_mask = InteriorRoom.EBENE | DoorPortal.EBENE_FLAECHE if drinnen else 0xFFFFF & ~InteriorRoom.EBENE
+	player.camera.environment = _env_innen if drinnen else null
+
+## Ohne Durchlaufen nach draußen vor die Tür (Gebäude verkauft, neue Welt, Laden).
+func _hinausstellen() -> void:
+	drinnen = false; player.drinnen = false; player.duck = 1.0
+	player.global_position = vor_der_tuer(); player.velocity = Vector3.ZERO
+	_sicht_umstellen(); gewechselt.emit(false)
+
+## Ort vor der Tür: dorthin wird gespeichert, solange man drinnen ist.
+func vor_der_tuer() -> Vector3:
+	if portal == null: return player.global_position
+	return portal.global_transform * Vector3(0.0, 0.25, 1.1)
+
+func hat_tuer(b: BuildingEntity) -> bool:
+	return _tueren.has(b) or freie_seite(b) != Vector2i.ZERO
+
+## Aus der Kolonie-Ansicht: das eigene Frettchen vor die Tür stellen und in den Frettchen-Modus wechseln.
+func hinlaufen(b: BuildingEntity) -> void:
+	if spiel != null or not InteriorData.betretbar(b): return
+	if RailSys.riding != null: return
+	tueren_pruefen()
+	if not _tueren.has(b): return
+	if drinnen: _hinausstellen()
+	var t: DoorPortal = _tueren[b]
+	GameState.building_deselected.emit()
+	gc.set("_player_pos_valid", true)
+	player.teleport_to(t.global_transform * Vector3(0.0, -1.2 if t._treppe != null else 0.0, 2.3), t.rotation.y)
+	player.global_position.y -= 1.0
+	if not bool(gc.get("_fp_mode")): gc.call("_toggle_fp_mode")
+
+# ── Arbeiten ────────────────────────────────────────────────────────────────
+
+const REICHWEITE: float = 1.75                  # so nah muss man am Arbeitsplatz stehen
+signal fertig_gearbeitet(ware: String, menge: float, guete: float)
+signal vorkommen_leer()
+
+var spiel: WorkGame = null
+var ware: String = ""
+var _hud: WorkHud = null
+var _zeiger: Vector2 = Vector2.ZERO
+var _druck: bool = false
+var _gleiten: float = 0.0                       # 0 = Spielerblick, 1 = Blick auf die Arbeit
+var _nachlauf: float = 0.0                      # Ergebnis kurz stehen lassen
+var _grenze: float = 0.0
+var _blick: Transform3D = Transform3D()         # Blick auf die Arbeit, folgt dem Spiel weich
+var _toene: Array = []
+# Draußen an Baum, Fels, Busch, Ufer oder Baustelle: dieselben Spiele direkt vor dem Frettchen
+var _feld: Node3D = null                        # Arbeitsplatz unter freiem Himmel, null = im Gebäude
+var _knoten: Dictionary = {}                    # Vorkommen der Kachel, leer = Wasser oder Baustelle
+var _bau: BuildingEntity = null
+
+func arbeitet() -> bool: return spiel != null
+
+## Ware am nächsten Arbeitsplatz in Reichweite, "" = keiner
+func ziel_ware() -> String:
+	if not drinnen or raum == null or spiel != null: return ""
+	var best: String = ""; var best_d: float = REICHWEITE
+	for w in InteriorData.WAREN.get(gebaeude.id, []):
+		var a: Transform3D = raum.global_transform * (raum.anker.get("Arbeit_" + str(w), Transform3D()) as Transform3D)
+		var k: Transform3D = raum.global_transform * (raum.anker.get("Kamera_" + str(w), Transform3D()) as Transform3D)
+		var p: Vector2 = Vector2(player.global_position.x, player.global_position.z)
+		var d: float = minf(p.distance_to(Vector2(a.origin.x, a.origin.z)), p.distance_to(Vector2(k.origin.x, k.origin.z)))
+		if d < best_d: best_d = d; best = str(w)
+	return best
+
+## Hinweis unterm Fadenkreuz
+func hinweis() -> String:
+	var w: String = ziel_ware()
+	if w == "": return ""
+	var m: Dictionary = WorkRewards.moeglich(gebaeude, w)
+	var icon: String = WorkRewards.zeichen(w)
+	if not (m["fehlt"] as Array).is_empty(): return "%s %s: Es fehlt %s" % [icon, WorkGame.TAETIGKEIT[w], " und ".join(m["fehlt"])]
+	var kosten: PackedStringArray = []
+	var k: Dictionary = WorkRewards.kosten(w, float(m["menge"]))
+	for r in k: kosten.append("%d %s" % [maxi(1, roundi(float(k[r]))), BuildingData.res_name(str(r))])
+	return "[E] %s %s: bis zu %d %s%s" % [icon, WorkGame.TAETIGKEIT[w], roundi(float(m["menge"])), WorkRewards.name_von(w),
+		"" if kosten.is_empty() else " (braucht bis zu %s)" % " und ".join(kosten)]
+
+func arbeit_starten() -> bool:
+	var w: String = ziel_ware()
+	if w == "": return false
+	var m: Dictionary = WorkRewards.moeglich(gebaeude, w)
+	if not (m["fehlt"] as Array).is_empty():
+		GameState.notify("Dafür fehlt %s" % " und ".join(m["fehlt"]), Color(0.8, 0.6, 0.2)); return false
+	if not GameState.dev_unlimited_storage and WorkRewards.platz(gebaeude, w) < 1.0:
+		GameState.notify(_voll_text(w), Color(0.8, 0.6, 0.2)); return false
+	spiel = WorkGame.neu(w); raum.add_child(spiel)
+	spiel.transform = raum.anker["Arbeit_" + w]
+	var auge: Vector3 = spiel.transform.affine_inverse() * (raum.anker["Kamera_" + w] as Transform3D).origin
+	_beginnen(w, float(m["menge"]), auge)
+	return true
+
+static func _voll_text(w: String) -> String:
+	return "Der Wasserspeicher ist voll" if w == "WATER" else "Das Lager ist voll"
+
+func _beginnen(w: String, grenze: float, auge: Vector3) -> void:
+	ware = w; _grenze = grenze; spiel.name = "Minispiel"
+	spiel.kamera = Transform3D(Basis(), auge).looking_at(spiel.blickpunkt, Vector3.UP)
+	spiel.klang.connect(_klang); spiel.starten()
+	_weg(false)
+	_blick = spiel.global_transform * spiel.kamera
+	_zeiger = Vector2.ZERO; _druck = false; _gleiten = 0.0; _nachlauf = 0.0
+	player.movement_enabled = false; player.velocity = Vector3.ZERO
+	if _hud == null:
+		_hud = WorkHud.new(); var ui: Node = gc.get_node_or_null("GameUI/UIRoot")
+		(ui if ui != null else self).add_child(_hud)
+	_hud.zeigen(spiel, ware); _fp_anzeige(true)
+
+## Draußen: ziel = Kachel mit Vorkommen, Wasser oder Baustelle.
+func arbeit_draussen(w: String, ziel: Vector2i, baustelle: BuildingEntity = null) -> bool:
+	if spiel != null or drinnen or not WorkGame.SPIELE.has(w): return false
+	_knoten = {}; _bau = baustelle
+	var k: Dictionary = ((gc.get("world") as Array)[ziel.x] as Array)[ziel.y] as Dictionary
+	if w not in ["WATER", "BUILD"]:
+		if k.get("resource_node") == null: return false
+		_knoten = k["resource_node"]
+	var menge: float = WorkRewards.bau_menge(_bau) if w == "BUILD" else WorkRewards.draussen(w, _knoten)
+	if menge < 0.5: return false
+	if w != "BUILD" and WorkRewards._frei(w) < 1.0:
+		GameState.notify(_voll_text(w), Color(0.8, 0.6, 0.2)); return false
+	spiel = WorkGame.neu(w); spiel.im_freien = true
+	_feld = Node3D.new(); _feld.name = "Feldarbeit"; add_child(_feld); _feld.add_child(spiel)
+	_feld.global_transform = _feldplatz(ziel); _feld.global_position.y += spiel.feld_hoehe
+	_beginnen(w, menge, spiel.feld_kamera)
+	return true
+
+const FELD_ABSTAND: float = 1.35                 # Arbeitsplatz ab der Mitte der Zielkachel
+const FELD_KAMERA: float = 1.7                   # so weit dahinter muss auch noch Platz für den Blick sein
+## Ebener, freier Platz neben dem Ziel, möglichst auf der Seite des Frettchens. +z zeigt zum Betrachter.
+func _feldplatz(ziel: Vector2i) -> Transform3D:
+	var r: WorldRenderer3D = gc.get("renderer") as WorldRenderer3D
+	var m: Vector3 = r.tile_to_world3d(ziel.x, ziel.y)
+	var hin: Vector3 = player.global_position - m; hin.y = 0.0
+	if hin.length() < 0.1: hin = player.global_basis.z
+	var start: float = atan2(hin.x, hin.z)
+	var best: Transform3D = Transform3D(); var best_w: float = 1e9
+	for i in 16:
+		var a: float = start + TAU * i / 16.0
+		var d: Vector3 = Vector3(sin(a), 0.0, cos(a))
+		var ort: Vector3 = m + d * FELD_ABSTAND
+		var boden: float = _boden(ort)
+		var w: float = absf(wrapf(a - start, -PI, PI)) * 0.6 + absf(boden - (player.global_position.y)) * 1.5
+		w += _belegt(ort, ziel) * 6.0 + _belegt(m + d * (FELD_ABSTAND + FELD_KAMERA), Vector2i(-1, -1)) * 2.0
+		if absf(_boden(m + d * (FELD_ABSTAND + FELD_KAMERA)) - boden) > 0.4: w += 2.0
+		for s in [-0.75, 0.75]:                                          # nicht an der Kante einer Stufe
+			if absf(_boden(ort + d.cross(Vector3.UP) * float(s)) - boden) > 0.4: w += 1.2
+		if w < best_w: best_w = w; best = Transform3D(Basis(Vector3.UP, a), Vector3(ort.x, boden, ort.z))
+	return best
+
+func _boden(p: Vector3) -> float:
+	var r: WorldRenderer3D = gc.get("renderer") as WorldRenderer3D
+	var t: Vector2i = r.world3d_to_tile(p)
+	t = t.clamp(Vector2i.ZERO, Vector2i(r.world_w - 1, r.world_h - 1))
+	var h: float = r.tile_to_world3d(t.x, t.y).y
+	var tief: float = float((((gc.get("world") as Array)[t.x] as Array)[t.y] as Dictionary).get("water_level", 0.0))
+	return h + tief * WorldRenderer3D.HEIGHT_SCALE - 0.1 if tief > 0.02 else h      # im Wasser zählt die Oberfläche
+
+func _belegt(p: Vector3, ausser: Vector2i) -> float:
+	var r: WorldRenderer3D = gc.get("renderer") as WorldRenderer3D
+	var t: Vector2i = r.world3d_to_tile(p)
+	if t == ausser: return 0.0
+	if t.x < 0 or t.y < 0 or t.x >= r.world_w or t.y >= r.world_h: return 1.0
+	var k: Dictionary = ((gc.get("world") as Array)[t.x] as Array)[t.y] as Dictionary
+	if k.get("building") != null or str(k.get("biome", "")) == "WATER": return 1.0
+	return 0.5 if k.get("resource_node") != null else 0.0
+
+## Was auf dem Arbeitsplatz steht, solange niemand arbeitet (Knoten Weg_<WARE> im Raum)
+func _weg(sichtbar: bool) -> void:
+	if raum == null or _feld != null: return
+	var n: Node3D = raum.find_child("Weg_" + ware, true, false) as Node3D
+	if n != null: n.visible = sichtbar
+
+func abbrechen(sofort: bool = false) -> void:
+	if spiel == null: return
+	if _nachlauf <= 0.0: _hud.ergebnis("Abgebrochen", "Nichts verbraucht, nichts verdient", false); _nachlauf = 0.6
+	if sofort: _arbeit_ende()
+
+func _arbeiten(dt: float) -> void:
+	if not GameState.is_playing(): return
+	if _feld != null and ware == "WATER":                              # steigt das Wasser während des Spiels, steigt der Brunnen mit
+		_feld.global_position.y = maxf(_feld.global_position.y, _boden(_feld.global_position) + spiel.feld_hoehe)
+	var ziel: Transform3D = (spiel.global_transform * spiel.kamera).orthonormalized()
+	_blick = _blick.orthonormalized().interpolate_with(ziel, minf(1.0, dt * 5.0))
+	var zurueck: bool = _nachlauf < 0.0
+	_gleiten = move_toward(_gleiten, 0.0 if zurueck else 1.0, dt * 1.7)
+	var selbst: Transform3D = player.global_transform.orthonormalized() * Transform3D(Basis(Vector3.RIGHT, player._pitch), Vector3(0.0, PlayerController.EYE_HEIGHT * player.duck, 0.0))
+	player.camera.global_transform = selbst.interpolate_with(_blick, smoothstep(0.0, 1.0, _gleiten))
+	player.camera.fov = lerpf(PlayerController.FOV, 68.0, smoothstep(0.0, 1.0, _gleiten))
+	if zurueck:
+		if _gleiten <= 0.0: _arbeit_ende()
+		return
+	if _nachlauf > 0.0:
+		_nachlauf -= dt
+		if _nachlauf <= 0.0: _nachlauf = -1.0; _hud.hide()
+		return
+	if _gleiten < 1.0: _druck = false; return
+	var t: Vector2 = Input.get_vector("move_left", "move_right", "move_down", "move_up")
+	_zeiger = (_zeiger + t * dt * 1.9).clamp(-Vector2.ONE, Vector2.ONE)
+	spiel.spielen(dt, _zeiger, _druck); _druck = false
+	_hud.stand()
+	if spiel.fertig: _abrechnen()
+
+func _abrechnen() -> void:
+	var g: float = spiel.guete()
+	var e: Dictionary = {}
+	if _feld == null: e = WorkRewards.abrechnen(gebaeude, ware, g, _grenze)
+	elif ware == "BUILD": e = WorkRewards.bauen(_bau, g, _grenze)
+	else: e = WorkRewards.abrechnen_draussen(ware, g, _grenze, _knoten)
+	if bool(e.get("leer", false)): vorkommen_leer.emit()
+	var wort: String = "Meisterhaft!" if g > 0.9 else ("Sehr gut!" if g > 0.7 else ("Ordentlich" if g > 0.4 else "Übung macht den Meister"))
+	_hud.ergebnis(wort, "+%d %s %s%s" % [roundi(float(e["menge"])), WorkRewards.zeichen(ware), WorkRewards.name_von(ware),
+		"  ·  Lager voll" if bool(e["voll"]) else ""], true)
+	_nachlauf = 2.2
+	SoundSys.play_notify()
+	fertig_gearbeitet.emit(ware, float(e["menge"]), g)
+
+func _arbeit_ende() -> void:
+	if spiel != null: spiel.queue_free()
+	_weg(true)
+	if _feld != null: _feld.queue_free()
+	_feld = null; _knoten = {}; _bau = null
+	spiel = null; ware = ""; _fp_anzeige(false); player.camera.fov = PlayerController.FOV
+	if _hud != null: _hud.hide()
+	player.camera.transform = Transform3D(Basis(Vector3.RIGHT, player._pitch), Vector3(0.0, PlayerController.EYE_HEIGHT * player.duck, 0.0))
+	player.movement_enabled = bool(gc.get("_fp_mode"))
+
+## Maus, Finger und Tasten während der Arbeit. true = verbraucht.
+func eingabe(e: InputEvent) -> bool:
+	if spiel == null: return false
+	if e is InputEventMouseMotion: _zeiger += (e as InputEventMouseMotion).relative * Vector2(1, -1) * 0.0032
+	elif e is InputEventScreenDrag: _zeiger += (e as InputEventScreenDrag).relative * Vector2(1, -1) * 0.0045
+	elif e is InputEventMouseButton:
+		if (e as InputEventMouseButton).pressed and (e as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT: _druck = true
+	elif e is InputEventKey:
+		var k: InputEventKey = e as InputEventKey
+		if not k.pressed or k.echo: return true
+		if k.keycode == KEY_ESCAPE: abbrechen()
+		elif k.keycode in [KEY_E, KEY_SPACE, KEY_ENTER]: _druck = true
+	else: return false
+	_zeiger = _zeiger.clamp(-Vector2.ONE, Vector2.ONE)
+	return true
+
+func _fp_anzeige(arbeit: bool) -> void:
+	var h: Node = gc.get("_fp_hud") as Node
+	if h != null and h.has_method("arbeit"): h.call("arbeit", arbeit)
+	var n: Control = gc.get_node_or_null("GameUI/UIRoot/Notifications") as Control
+	if n != null: n.visible = not arbeit                              # keine Meldungen mitten im Spiel
+
+func _klang(n: String, hoehe: float) -> void:
+	if _toene.is_empty():
+		for i in 4:
+			var p := AudioStreamPlayer.new(); add_child(p); _toene.append(p)
+	var t: AudioStreamPlayer = _toene.pop_front(); _toene.append(t)
+	t.stream = load("res://assets/sfx/world_%s.wav" % n) as AudioStream
+	t.pitch_scale = clampf(hoehe, 0.4, 2.5); t.volume_db = linear_to_db(maxf(0.0001, SoundSys.sfx_vol * 0.9)); t.play()
+
+func _licht(dt: float) -> void:
+	if raum == null: return
+	var pct: float = DayNight.time / maxf(0.01, DayNight.day_length)
+	var nacht: float = float(gc.get("_nacht_jetzt"))
+	raum.licht(1.0 - nacht, smoothstep(0.44, 0.66, pct) * (1.0 - nacht), dt)
+	# Bildbearbeitung (Realismus-Modus) wie draußen, damit an der Schwelle nichts umspringt
+	var w: Environment = _welt_env()
+	for k in ["tonemap_mode", "tonemap_exposure", "tonemap_white", "glow_enabled", "glow_intensity", "glow_strength", "glow_bloom", "glow_hdr_threshold",
+			"glow_blend_mode", "adjustment_enabled", "adjustment_contrast", "adjustment_saturation", "ssao_enabled"]:
+		_env_innen.set(k, w.get(k))
+	# Augen gewöhnen sich: von draußen wirkt der Raum etwas dunkler, drinnen wird es langsam heller (kein Sprung an der Schwelle)
+	_anpassung = minf(1.0, _anpassung + dt * 0.9) if drinnen else 0.0
+	_env_innen.ambient_light_energy = InteriorRoom.GRUNDLICHT * (0.88 if raum.unter_tage() else 1.0) * lerpf(0.75, 1.0, _anpassung)
+	var wa: WorldAudio = gc.get("_world_audio") as WorldAudio
+	if wa != null: wa.draussen = 0.22 if drinnen and portal.offen <= 0.0 else (0.55 if drinnen else 1.0)
+	# Ist die Tür hinter einem zu, sieht niemand die Kolonie: Sonne samt Schatten sparen
+	_aussen_an(not drinnen or portal.offen > 0.0)
+
+func _aussen_an(an: bool) -> void:
+	for l in ["_sun_light", "_fill_light"]:
+		var d: Light3D = gc.get(l) as Light3D
+		if d != null: d.visible = an

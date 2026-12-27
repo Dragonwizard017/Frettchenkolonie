@@ -57,8 +57,9 @@ save("chop", hit(.28, [(150, .8, .05), (310, .5, .035), (640, .25, .02)], .9, (5
 save("hammer", hit(.22, [(230, .7, .04), (520, .5, .03), (1150, .2, .015)], .6))
 save("pick", hit(.35, [(1750, .4, .05), (2630, .35, .06), (3900, .2, .04), (300, .4, .02)], .8, (1500, 7000)))
 save("anvil", hit(.8, [(1180, .5, .22), (2790, .4, .18), (4120, .22, .12), (420, .3, .04)], .5, (1500, 7000)))
-x = t(.75); saw = band(noise(.75), 900, 4200) * np.abs(np.sin(2 * np.pi * 1.33 * x)) ** .7 * (0.65 + .35 * np.sign(np.sin(2 * np.pi * 62 * x)))
-save("saw", saw * np.minimum(x / .03, 1) * np.minimum((.75 - x) / .08, 1), .5)
+# Säge: weiches, dumpfes Ratschen ohne Schnarren. Sie läuft oft und lange, darum deutlich leiser als alles andere.
+x = t(.75); saw = band(noise(.75), 350, 1300) * np.sin(np.pi * x / .75) ** 1.5 * (.8 + .2 * np.sin(2 * np.pi * 21 * x))
+save("saw", saw, .16)
 y = np.zeros(int(SR * .9))
 for i in range(9):
     f = rng.uniform(180, 420); d = rng.uniform(.05, .1); q = t(d); o = int(rng.uniform(0, .75) * SR)
@@ -77,4 +78,8 @@ for i in range(5):
     v = np.sin(2 * np.pi * (f * r + 1500 * r * r)) + .35 * np.sin(4 * np.pi * (f * r + 1500 * r * r))
     dk[o:o + len(r)] += v * np.sin(np.pi * r / .07) ** 1.5
 save("dook", dk, .45)
+# Tür zum Innenraum: leises Knarren beim Öffnen, dumpfer Schlag beim Zufallen
+x = t(.55); kn = band(noise(.55), 300, 1800) * (np.sin(2 * np.pi * (34 * x + 30 * x * x)) > .75) + .5 * np.sin(2 * np.pi * (210 * x + 90 * x * x)) * (np.sin(2 * np.pi * (34 * x + 30 * x * x)) > .6)
+save("door_open", kn * np.sin(np.pi * x / .55) ** .7, .28)
+save("door_close", hit(.4, [(95, .9, .07), (170, .5, .05), (420, .2, .02)], .5, (300, 2500), .02), .45)
 print("fertig:", sorted(f for f in os.listdir(OUT) if f.startswith("world_")))

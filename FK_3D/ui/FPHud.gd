@@ -87,6 +87,11 @@ func _process(dt: float) -> void:
 		_floaty_lbl.modulate.a = clampf(_floaty_t / 1.2, 0.0, 1.0)
 		if _floaty_t <= 0.0: _floaty_lbl.visible = false
 
+## Während eines Minispiels am Arbeitsplatz gelten andere Tasten: Fadenkreuz und Laufhinweise ausblenden.
+func arbeit(an: bool) -> void:
+	_crosshair.visible = not an; _help_lbl.visible = not an
+	if an: _prompt_lbl.visible = false
+
 ## prompt_text == "" blendet den Hinweis aus (kein Ziel in Reichweite).
 func set_prompt(prompt_text: String) -> void:
 	_prompt_lbl.text = prompt_text

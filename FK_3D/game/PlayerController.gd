@@ -42,6 +42,7 @@ const EYE_HEIGHT:    float = 0.55   # über dem Körper-Ursprung - "Ferret-Cam"
 # Laufbefehl (_process_external_walk()), damit das Frettchen-Ich optisch
 # genauso "auf" dem Terrain steht wie die NPCs, nicht im Boden versinkt.
 const FOOT_OFFSET: float = 0.35
+const FOV: float = 80.0
 
 const FERRET_SCENE: PackedScene = preload("res://assets/ferret.glb")
 const FERRET_MODEL_SCALE: float = 2.2
@@ -73,6 +74,26 @@ var movement_enabled: bool = true
 # und Lauf-Animation, statt zu teleportieren. Bewusst dieselbe simple
 # "geradlinig zum Ziel"-Logik wie FerretEntity._move_toward() bei den
 # NPC-Frettchen (kein A*/Hindernisumgehung) - siehe Nutzer-Bestätigung.
+## v16.26, Innenräume: duck < 1 = geduckt vor einer Tür (Blickhöhe, Körper und Schritte schrumpfen mit), drinnen = in einem Innenraum.
+var duck: float = 1.0:
+	set(v):
+		if is_equal_approx(v, duck): return
+		duck = v; _duck_anwenden()
+var drinnen: bool = false
+var _kapsel: CollisionShape3D = null
+
+func _duck_anwenden() -> void:
+	if camera == null or _kapsel == null: return
+	camera.position.y = EYE_HEIGHT * duck
+	camera.near = 0.05 * duck
+	var k: CapsuleShape3D = _kapsel.shape as CapsuleShape3D
+	k.radius = 0.35 * duck; k.height = 0.85 * duck
+	_kapsel.position.y = 0.45 * duck
+
+## In der Türöffnung darf man durch die Gebäudewand (die Kollision des Gebäudes hat kein Loch).
+func gebaeude_durchlassen(an: bool) -> void:
+	collision_mask = 1 if an else 1 | 2
+
 var _external_walk_active: bool = false
 var _external_walk_target: Vector3 = Vector3.ZERO
 
@@ -106,6 +127,7 @@ func _ready() -> void:
 	cs.shape = shape
 	cs.position = Vector3(0.0, 0.45, 0.0)
 	add_child(cs)
+	_kapsel = cs
 
 	ferret_visual = FERRET_SCENE.instantiate() as Node3D
 	ferret_visual.scale = Vector3.ONE * FERRET_MODEL_SCALE
@@ -118,7 +140,7 @@ func _ready() -> void:
 	camera = Camera3D.new()
 	camera.name = "FPCamera"
 	camera.position = Vector3(0.0, EYE_HEIGHT, 0.0)
-	camera.fov = 80.0
+	camera.fov = FOV
 	add_child(camera)
 
 	# Feature (v12.2, Phase 4): Accessoire-Modelle folgen automatisch jeder
@@ -161,7 +183,7 @@ func _process(delta: float) -> void:
 ## v16.6: im Frettchenmodus nicht in den Nebel laufen - zurück auf die letzte bekannte Kachel.
 var _last_known_pos: Vector3 = Vector3.ZERO
 func _fog_guard() -> void:
-	if not ExploreSys.enabled: return
+	if not ExploreSys.enabled or drinnen: return
 	var tx: int = int(floorf(global_position.x / ExploreSys.TILE)); var ty: int = int(floorf(global_position.z / ExploreSys.TILE))
 	if ExploreSys.is_revealed(tx, ty):
 		_last_known_pos = global_position
@@ -254,6 +276,7 @@ func _physics_process(delta: float) -> void:
 	# und Landungs-Stagger-Boost/Malus alle multiplikativ verknüpft.
 	var speed_mult: float = PlayerAccessories.get_boost_mult("move_speed_mult") * _winter_speed_mult()
 	if _landing_stagger_timer > 0.0: speed_mult *= 0.4
+	speed_mult *= duck
 	velocity.x = move.x * PLAYER_SPEED * speed_mult
 	velocity.z = move.z * PLAYER_SPEED * speed_mult
 	var pos_before: Vector3 = global_position
@@ -270,7 +293,7 @@ func _physics_process(delta: float) -> void:
 	# nicht während eines Mittelklick-Laufbefehls in der Iso-Ansicht (siehe
 	# Kommentar bei _process_external_walk() - andere Bewegungsart, zählt
 	# bewusst nicht zu "im Frettchenmodus zurückgelegt").
-	if renderer != null:
+	if renderer != null and not drinnen:
 		var dist_moved: float = pos_before.distance_to(global_position)
 		var tile: Vector2i = renderer.world3d_to_tile(global_position)
 		AchievementSys.report_player_tick(delta, dist_moved, tile)
