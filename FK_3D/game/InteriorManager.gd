@@ -108,6 +108,7 @@ func _vorstand(b: BuildingEntity, s: Vector2i) -> float:
 var _vor: Dictionary = {}
 
 func leeren() -> void:
+	abbrechen(true)
 	_raum_schliessen()
 	for b in _tueren: (_tueren[b] as Node).queue_free()
 	_tueren.clear()
@@ -155,7 +156,8 @@ func _abstand() -> float:
 func _naechste_tuer() -> void:
 	var best: BuildingEntity = null; var best_d: float = LADEN_AB
 	for b in _tueren:
-		var d: float = (_tueren[b] as DoorPortal).global_position.distance_to(player.global_position)
+		var q: Vector3 = (_tueren[b] as DoorPortal).global_transform.affine_inverse() * player.global_position
+		var d: float = q.length() + absf(q.x) * 0.4 + (1.5 if q.z < -0.15 else 0.0)      # die Tür, vor der man steht, nicht die des Nachbarn um die Ecke
 		if b == gebaeude: d -= 0.6                                    # nicht zwischen zwei Türen hin und her springen
 		if d < best_d: best_d = d; best = b
 	if best == gebaeude: return
@@ -182,7 +184,7 @@ func _raum_oeffnen(s: PackedScene) -> void:
 	_env_innen = InteriorRoom.umgebung(_welt_env())
 
 func _raum_schliessen() -> void:
-	if spiel != null: abbrechen(true)
+	if spiel != null and _feld == null: abbrechen(true)
 	if drinnen: _hinausstellen()
 	_haus_ebene(1)
 	if portal != null: portal.trennen()
@@ -283,6 +285,7 @@ func hinlaufen(b: BuildingEntity) -> void:
 
 const REICHWEITE: float = 1.75                  # so nah muss man am Arbeitsplatz stehen
 signal fertig_gearbeitet(ware: String, menge: float, guete: float)
+signal vorkommen_leer()
 
 var spiel: WorkGame = null
 var ware: String = ""
@@ -294,6 +297,10 @@ var _nachlauf: float = 0.0                      # Ergebnis kurz stehen lassen
 var _grenze: float = 0.0
 var _blick: Transform3D = Transform3D()         # Blick auf die Arbeit, folgt dem Spiel weich
 var _toene: Array = []
+# Draußen an Baum, Fels, Busch, Ufer oder Baustelle: dieselben Spiele direkt vor dem Frettchen
+var _feld: Node3D = null                        # Arbeitsplatz unter freiem Himmel, null = im Gebäude
+var _knoten: Dictionary = {}                    # Vorkommen der Kachel, leer = Wasser oder Baustelle
+var _bau: BuildingEntity = null
 
 func arbeitet() -> bool: return spiel != null
 
@@ -314,12 +321,12 @@ func hinweis() -> String:
 	var w: String = ziel_ware()
 	if w == "": return ""
 	var m: Dictionary = WorkRewards.moeglich(gebaeude, w)
-	var icon: String = str(BuildingData.RESOURCE_ICONS.get(w, ""))
+	var icon: String = WorkRewards.zeichen(w)
 	if not (m["fehlt"] as Array).is_empty(): return "%s %s: Es fehlt %s" % [icon, WorkGame.TAETIGKEIT[w], " und ".join(m["fehlt"])]
 	var kosten: PackedStringArray = []
 	var k: Dictionary = WorkRewards.kosten(w, float(m["menge"]))
 	for r in k: kosten.append("%d %s" % [maxi(1, roundi(float(k[r]))), BuildingData.res_name(str(r))])
-	return "[E] %s %s: bis zu %d %s%s" % [icon, WorkGame.TAETIGKEIT[w], roundi(float(m["menge"])), BuildingData.res_name(w),
+	return "[E] %s %s: bis zu %d %s%s" % [icon, WorkGame.TAETIGKEIT[w], roundi(float(m["menge"])), WorkRewards.name_von(w),
 		"" if kosten.is_empty() else " (braucht bis zu %s)" % " und ".join(kosten)]
 
 func arbeit_starten() -> bool:
@@ -329,13 +336,21 @@ func arbeit_starten() -> bool:
 	if not (m["fehlt"] as Array).is_empty():
 		GameState.notify("Dafür fehlt %s" % " und ".join(m["fehlt"]), Color(0.8, 0.6, 0.2)); return false
 	if not GameState.dev_unlimited_storage and WorkRewards.platz(gebaeude, w) < 1.0:
-		GameState.notify("Das Lager ist voll", Color(0.8, 0.6, 0.2)); return false
-	ware = w; _grenze = float(m["menge"])
-	spiel = WorkGame.neu(w); spiel.name = "Minispiel"; raum.add_child(spiel)
+		GameState.notify(_voll_text(w), Color(0.8, 0.6, 0.2)); return false
+	spiel = WorkGame.neu(w); raum.add_child(spiel)
 	spiel.transform = raum.anker["Arbeit_" + w]
 	var auge: Vector3 = spiel.transform.affine_inverse() * (raum.anker["Kamera_" + w] as Transform3D).origin
+	_beginnen(w, float(m["menge"]), auge)
+	return true
+
+static func _voll_text(w: String) -> String:
+	return "Der Wasserspeicher ist voll" if w == "WATER" else "Das Lager ist voll"
+
+func _beginnen(w: String, grenze: float, auge: Vector3) -> void:
+	ware = w; _grenze = grenze; spiel.name = "Minispiel"
 	spiel.kamera = Transform3D(Basis(), auge).looking_at(spiel.blickpunkt, Vector3.UP)
 	spiel.klang.connect(_klang); spiel.starten()
+	_weg(false)
 	_blick = spiel.global_transform * spiel.kamera
 	_zeiger = Vector2.ZERO; _druck = false; _gleiten = 0.0; _nachlauf = 0.0
 	player.movement_enabled = false; player.velocity = Vector3.ZERO
@@ -343,7 +358,70 @@ func arbeit_starten() -> bool:
 		_hud = WorkHud.new(); var ui: Node = gc.get_node_or_null("GameUI/UIRoot")
 		(ui if ui != null else self).add_child(_hud)
 	_hud.zeigen(spiel, ware); _fp_anzeige(true)
+
+## Draußen: ziel = Kachel mit Vorkommen, Wasser oder Baustelle.
+func arbeit_draussen(w: String, ziel: Vector2i, baustelle: BuildingEntity = null) -> bool:
+	if spiel != null or drinnen or not WorkGame.SPIELE.has(w): return false
+	_knoten = {}; _bau = baustelle
+	var k: Dictionary = ((gc.get("world") as Array)[ziel.x] as Array)[ziel.y] as Dictionary
+	if w not in ["WATER", "BUILD"]:
+		if k.get("resource_node") == null: return false
+		_knoten = k["resource_node"]
+	var menge: float = WorkRewards.bau_menge(_bau) if w == "BUILD" else WorkRewards.draussen(w, _knoten)
+	if menge < 0.5: return false
+	if w != "BUILD" and WorkRewards._frei(w) < 1.0:
+		GameState.notify(_voll_text(w), Color(0.8, 0.6, 0.2)); return false
+	spiel = WorkGame.neu(w); spiel.im_freien = true
+	_feld = Node3D.new(); _feld.name = "Feldarbeit"; add_child(_feld); _feld.add_child(spiel)
+	_feld.global_transform = _feldplatz(ziel); _feld.global_position.y += spiel.feld_hoehe
+	_beginnen(w, menge, spiel.feld_kamera)
 	return true
+
+const FELD_ABSTAND: float = 1.35                 # Arbeitsplatz ab der Mitte der Zielkachel
+const FELD_KAMERA: float = 1.7                   # so weit dahinter muss auch noch Platz für den Blick sein
+## Ebener, freier Platz neben dem Ziel, möglichst auf der Seite des Frettchens. +z zeigt zum Betrachter.
+func _feldplatz(ziel: Vector2i) -> Transform3D:
+	var r: WorldRenderer3D = gc.get("renderer") as WorldRenderer3D
+	var m: Vector3 = r.tile_to_world3d(ziel.x, ziel.y)
+	var hin: Vector3 = player.global_position - m; hin.y = 0.0
+	if hin.length() < 0.1: hin = player.global_basis.z
+	var start: float = atan2(hin.x, hin.z)
+	var best: Transform3D = Transform3D(); var best_w: float = 1e9
+	for i in 16:
+		var a: float = start + TAU * i / 16.0
+		var d: Vector3 = Vector3(sin(a), 0.0, cos(a))
+		var ort: Vector3 = m + d * FELD_ABSTAND
+		var boden: float = _boden(ort)
+		var w: float = absf(wrapf(a - start, -PI, PI)) * 0.6 + absf(boden - (player.global_position.y)) * 1.5
+		w += _belegt(ort, ziel) * 6.0 + _belegt(m + d * (FELD_ABSTAND + FELD_KAMERA), Vector2i(-1, -1)) * 2.0
+		if absf(_boden(m + d * (FELD_ABSTAND + FELD_KAMERA)) - boden) > 0.4: w += 2.0
+		for s in [-0.75, 0.75]:                                          # nicht an der Kante einer Stufe
+			if absf(_boden(ort + d.cross(Vector3.UP) * float(s)) - boden) > 0.4: w += 1.2
+		if w < best_w: best_w = w; best = Transform3D(Basis(Vector3.UP, a), Vector3(ort.x, boden, ort.z))
+	return best
+
+func _boden(p: Vector3) -> float:
+	var r: WorldRenderer3D = gc.get("renderer") as WorldRenderer3D
+	var t: Vector2i = r.world3d_to_tile(p)
+	t = t.clamp(Vector2i.ZERO, Vector2i(r.world_w - 1, r.world_h - 1))
+	var h: float = r.tile_to_world3d(t.x, t.y).y
+	var tief: float = float((((gc.get("world") as Array)[t.x] as Array)[t.y] as Dictionary).get("water_level", 0.0))
+	return h + tief * WorldRenderer3D.HEIGHT_SCALE - 0.1 if tief > 0.02 else h      # im Wasser zählt die Oberfläche
+
+func _belegt(p: Vector3, ausser: Vector2i) -> float:
+	var r: WorldRenderer3D = gc.get("renderer") as WorldRenderer3D
+	var t: Vector2i = r.world3d_to_tile(p)
+	if t == ausser: return 0.0
+	if t.x < 0 or t.y < 0 or t.x >= r.world_w or t.y >= r.world_h: return 1.0
+	var k: Dictionary = ((gc.get("world") as Array)[t.x] as Array)[t.y] as Dictionary
+	if k.get("building") != null or str(k.get("biome", "")) == "WATER": return 1.0
+	return 0.5 if k.get("resource_node") != null else 0.0
+
+## Was auf dem Arbeitsplatz steht, solange niemand arbeitet (Knoten Weg_<WARE> im Raum)
+func _weg(sichtbar: bool) -> void:
+	if raum == null or _feld != null: return
+	var n: Node3D = raum.find_child("Weg_" + ware, true, false) as Node3D
+	if n != null: n.visible = sichtbar
 
 func abbrechen(sofort: bool = false) -> void:
 	if spiel == null: return
@@ -352,11 +430,13 @@ func abbrechen(sofort: bool = false) -> void:
 
 func _arbeiten(dt: float) -> void:
 	if not GameState.is_playing(): return
+	if _feld != null and ware == "WATER":                              # steigt das Wasser während des Spiels, steigt der Brunnen mit
+		_feld.global_position.y = maxf(_feld.global_position.y, _boden(_feld.global_position) + spiel.feld_hoehe)
 	var ziel: Transform3D = (spiel.global_transform * spiel.kamera).orthonormalized()
 	_blick = _blick.orthonormalized().interpolate_with(ziel, minf(1.0, dt * 5.0))
 	var zurueck: bool = _nachlauf < 0.0
 	_gleiten = move_toward(_gleiten, 0.0 if zurueck else 1.0, dt * 1.7)
-	var selbst: Transform3D = player.global_transform.orthonormalized() * Transform3D(Basis(Vector3.RIGHT, player._pitch), Vector3(0.0, PlayerController.EYE_HEIGHT, 0.0))
+	var selbst: Transform3D = player.global_transform.orthonormalized() * Transform3D(Basis(Vector3.RIGHT, player._pitch), Vector3(0.0, PlayerController.EYE_HEIGHT * player.duck, 0.0))
 	player.camera.global_transform = selbst.interpolate_with(_blick, smoothstep(0.0, 1.0, _gleiten))
 	player.camera.fov = lerpf(PlayerController.FOV, 68.0, smoothstep(0.0, 1.0, _gleiten))
 	if zurueck:
@@ -375,9 +455,13 @@ func _arbeiten(dt: float) -> void:
 
 func _abrechnen() -> void:
 	var g: float = spiel.guete()
-	var e: Dictionary = WorkRewards.abrechnen(gebaeude, ware, g, _grenze)
+	var e: Dictionary = {}
+	if _feld == null: e = WorkRewards.abrechnen(gebaeude, ware, g, _grenze)
+	elif ware == "BUILD": e = WorkRewards.bauen(_bau, g, _grenze)
+	else: e = WorkRewards.abrechnen_draussen(ware, g, _grenze, _knoten)
+	if bool(e.get("leer", false)): vorkommen_leer.emit()
 	var wort: String = "Meisterhaft!" if g > 0.9 else ("Sehr gut!" if g > 0.7 else ("Ordentlich" if g > 0.4 else "Übung macht den Meister"))
-	_hud.ergebnis(wort, "+%d %s %s%s" % [roundi(float(e["menge"])), str(BuildingData.RESOURCE_ICONS.get(ware, "")), BuildingData.res_name(ware),
+	_hud.ergebnis(wort, "+%d %s %s%s" % [roundi(float(e["menge"])), WorkRewards.zeichen(ware), WorkRewards.name_von(ware),
 		"  ·  Lager voll" if bool(e["voll"]) else ""], true)
 	_nachlauf = 2.2
 	SoundSys.play_notify()
@@ -385,6 +469,9 @@ func _abrechnen() -> void:
 
 func _arbeit_ende() -> void:
 	if spiel != null: spiel.queue_free()
+	_weg(true)
+	if _feld != null: _feld.queue_free()
+	_feld = null; _knoten = {}; _bau = null
 	spiel = null; ware = ""; _fp_anzeige(false); player.camera.fov = PlayerController.FOV
 	if _hud != null: _hud.hide()
 	player.camera.transform = Transform3D(Basis(Vector3.RIGHT, player._pitch), Vector3(0.0, PlayerController.EYE_HEIGHT * player.duck, 0.0))

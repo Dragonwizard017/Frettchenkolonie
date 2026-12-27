@@ -117,6 +117,7 @@ func _ready() -> void:
 		innen.fertig_gearbeitet.connect(func(_w: String, menge: float, guete: float):
 			AchievementSys.report_player_minigame(menge, guete > 0.9, SeasonSys.get_season_name() == "Winter")
 			_on_hud_update())
+		innen.vorkommen_leer.connect(func(): AchievementSys.report_player_node_depleted())
 
 func _connect_signals() -> void:
 	# Bug7-Fix: Guard gegen doppelte Verbindungen beim Neu-Starten.
@@ -846,7 +847,8 @@ func _update_fp_interaction() -> void:
 			var d: float = player.global_position.distance_to(renderer.tile_to_world3d(tx, ty))
 			if d > interact_range: continue
 			var nd = tile.get("resource_node")
-			if nd != null and not bool((nd as Dictionary).get("depleted", false)) and float((nd as Dictionary).get("amount",0.0)) > 0.5:
+			if nd != null and not bool((nd as Dictionary).get("depleted", false)) and float((nd as Dictionary).get("amount",0.0)) > 0.5 \
+					and WorkGame.SPIELE.has(str((nd as Dictionary)["type"])):
 				if d < best_d:
 					best_d = d; best_kind = "NODE"; best_res = str((nd as Dictionary)["type"]); best_tile = Vector2i(tx, ty)
 			elif str(tile.get("biome","")) == "WATER":
@@ -1012,29 +1014,12 @@ func _try_start_fp_interaction() -> void:
 	if _fp_target_kind == "FERRET":
 		_pet_ferret()
 		return
-	if _minigame == null: return
-	var max_reward: float = float(MINIGAME_MAX_REWARD.get(_fp_target_res, 10.0))
-	if _fp_target_kind == "BUILD":
-		# Feature (v13.6, Bauen als Minispiel): Baustelle könnte sich seit
-		# dem letzten _update_fp_interaction()-Tick geändert haben (z.B.
-		# durch einen NPC-Bauhof-Arbeiter fertiggestellt worden sein) -
-		# knapp vor Start nochmal absichern.
-		if _fp_target_site == null or not is_instance_valid(_fp_target_site) \
-				or not _fp_target_site.is_under_construction or not _fp_target_site.is_fully_supplied():
-			_fp_target_kind = ""; _fp_target_res = ""; _fp_target_site = null; _fp_target_ferret = null
-			return
-		var remaining: float = _fp_target_site.construction_work_needed - _fp_target_site.construction_progress
-		_minigame.start_build(minf(max_reward, maxf(1.0, remaining)))
-	else:
-		match _fp_target_res:
-			"WOOD":    _minigame.start_wood(max_reward)
-			"STONE":   _minigame.start_stone(max_reward)
-			"BERRIES": _minigame.start_berries(max_reward)
-			"IRON":    _minigame.start_iron(max_reward)
-			"WATER":   _minigame.start_water(max_reward)
-			_: return
-	player.movement_enabled = false
-	if _fp_hud: _fp_hud.set_prompt("")
+	# v16.26: dieselben 3D-Spiele wie in den Gebäuden, direkt vor dem Frettchen. Die Baustelle kann seit dem letzten Blick fertig geworden sein.
+	if _fp_target_kind == "BUILD" and (_fp_target_site == null or not is_instance_valid(_fp_target_site) \
+			or not _fp_target_site.is_under_construction or not _fp_target_site.is_fully_supplied()):
+		_fp_target_kind = ""; _fp_target_res = ""; _fp_target_site = null; _fp_target_ferret = null
+		return
+	if innen.arbeit_draussen(_fp_target_res, _fp_target_tile, _fp_target_site) and _fp_hud: _fp_hud.set_prompt("")
 
 ## Feature (v11.2): Belohnung landet direkt im globalen Lagerpool (Nutzer-
 ## entscheidung: "Landen direkt im globalen Lager", keine eigene Inventar-

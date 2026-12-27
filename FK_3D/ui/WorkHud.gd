@@ -34,7 +34,7 @@ func _reihe(text: String) -> ProgressBar:
 
 func zeigen(spiel: WorkGame, ware: String) -> void:
 	_spiel = spiel
-	_titel.text = "%s %s   ·   [ESC] abbrechen" % [str(BuildingData.RESOURCE_ICONS.get(ware, "")), WorkGame.TAETIGKEIT[ware]]
+	_titel.text = "%s %s   ·   [ESC] abbrechen" % [WorkRewards.zeichen(ware), WorkGame.TAETIGKEIT[ware]]
 	_balken.visible = true; _hilfe.visible = true
 	_meldung.add_theme_color_override("font_color", UITheme.C_TEXT)
 	stand(); show()

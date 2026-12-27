@@ -33,6 +33,9 @@ func haus(id: String, eben: bool) -> BuildingEntity:
 				if maxi(absi(x - m.x), absi(y - m.y)) != d: continue
 				if x < 1 or y < 1 or x >= r.world_w - 2 or y >= r.world_h - 3: continue
 				var gut: bool = true
+				for o in r.tuer_seiten:                                      # die Treppe eines Nachbarn soll nicht quer in der Bahn stehen
+					var v: Vector2i = Vector2i(o) + Vector2i(r.tuer_seiten[o])
+					if absi(v.x - x) <= 1 and v.y >= y and v.y <= y + 3: gut = false
 				for k in 4:                                                  # freie, gleich hohe Bahn vor der Tür
 					var t: Dictionary = gc.world[x][mini(y + k, r.world_h - 1)]
 					if t.get("building") != null or t.get("resource_node") != null or str(t.get("biome", "")) == "WATER": gut = false
@@ -116,7 +119,7 @@ func _pruefen(id: String, eben: bool) -> void:
 	if not im.drinnen:
 		print("  Diagnose: im Türraum ", t.global_transform.affine_inverse() * p.global_position, " offen ", t.offen, " duck ", p.duck, " Maske ", p.collision_mask, " Tempo ", p.velocity, " Blick ", -p.global_basis.z, " Tür ", t.global_transform)
 		for i in p.get_slide_collision_count():
-			var c := p.get_slide_collision(i); print("  Stoß: ", c.get_collider(), " ", c.get_normal(), " ", c.get_position())
+			var c := p.get_slide_collision(i); print("  Stoß: ", (c.get_collider() as Node).get_path(), " ", (c.get_collider() as Node3D).global_position, " ", c.get_normal(), " ", c.get_position())
 		if ordner != "": await bild(id + "_haengt")
 	ok(sprung < 0.25, "%s: Blick springt nicht (größter Sprung %.2f m)" % [id, sprung])
 	if not im.drinnen: return
