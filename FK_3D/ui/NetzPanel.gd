@@ -186,6 +186,7 @@ func _raum_zeigen() -> void:
 		elif ich.get("baut", false) and ich["team"] > 0: lage = "Du führst deine eigene Kolonie. Bist du nicht im Raum, ruht sie, und niemand hungert."
 		elif ich.get("baut", false): lage = "Du spielst mit: Lager, Forschung und Gebäude gehören euch gemeinsam."
 		elif ich.get("bittet", false): lage = "Der Gastgeber muss noch zustimmen, dass du mitspielst."
+		lage += {"gleich": " Eure Welten sind gleich.", "ausgebessert": " Kleine Abweichungen wurden gerade ausgebessert.", "neu geladen": " Deine Welt wurde neu geladen."}.get(_netz.abgleich, "")
 		_hinweis.text = lage + " Zurück geht es mit „Zum Hauptmenü“."; return
 	_hinweis.text = "Verbinden …" if _netz.stand == "verbindet" else ""
 	if not _raum.visible: return

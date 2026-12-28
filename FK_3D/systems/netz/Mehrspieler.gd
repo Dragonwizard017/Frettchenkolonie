@@ -10,6 +10,7 @@ extends Node
 ##   8 x je Sekunde    Uhrzeit, Frettchen, Züge, Mitspieler (_takt_bauen)
 ##   1 x je Sekunde    was sich geändert hat (_aenderungen): Lager, Forschung, Gebäude, Kacheln ...
 ##   sofort            was ein Auftrag verändert hat (eilig)
+##   reihum, 1 x je Minute   Prüfsummen von allem (_abgleich_schicken). Stimmt beim Gast etwas nicht, holt er nur diesen Teil neu
 ## Vom Gast kommen nur seine eigene Position, POS_BYTES fest, und Wünsche (_wunsch_pruefen). Die prüft und führt Auftraege.gd aus.
 ## Sicherheit: empfangen wird nur mit bytes_to_var (keine Objekte, kein Code). Größen sind begrenzt. Nie load() mit empfangenen Pfaden.
 
@@ -17,15 +18,17 @@ signal geaendert                                  # Zustand oder Mitspieler, fü
 signal beendet(grund: String)                     # Verbindung ist weg
 signal welt_da(daten: Dictionary)                 # Gast: ganze Welt ist angekommen
 
-enum { P_WELT = 1, P_TAKT = 2, P_NEU = 3, P_ANTWORT = 4, P_POS = 6, P_BEREIT = 7, P_WUNSCH = 8, P_ANMELDEN = 9, P_BITTE = 10 }
+enum { P_WELT = 1, P_TAKT = 2, P_NEU = 3, P_ANTWORT = 4, P_POS = 6, P_BEREIT = 7, P_WUNSCH = 8, P_ANMELDEN = 9, P_BITTE = 10, P_ABGLEICH = 11, P_FEHLT = 12 }
 const POS_BYTES: int = 22                         # Art, Ort, Blick, sichtbar, Kachel des Hauses
 const SCHLUESSEL: int = 16                        # Bytes, daran erkennt der Gastgeber einen Gast wieder
 const MAX_BEKANNTE: int = 50
 const STUMM: int = 4000                           # ms ohne Nachricht, dann darf derselbe Schlüssel den alten Platz übernehmen
-const STAND: int = 5                              # Gastgeber und Gast brauchen denselben (der Vermittler prüft das nicht)
+const STAND: int = 6                              # Gastgeber und Gast brauchen denselben (der Vermittler prüft das nicht)
 const MAX_WUNSCH: int = 4000                      # Bytes je Nachricht
 const WUNSCH_TEMPO: float = 40.0                  # Wünsche je Sekunde und Gast, das Dreifache auf einmal
 const TAKT: float = 0.125
+const SCHRITTE: int = 64                          # in so vielen Häppchen: 0 Blöcke, 1 Gebäude, 2 Frettchen, ab 3 die Spalten der Karte
+const MAX_FEHLT: int = 8000                       # Bytes
 const STUECK: int = 30000
 const MAX_WELT: int = 48 * 1024 * 1024            # ausgepackt
 const MAX_TAKT: int = 2 * 1024 * 1024
@@ -57,6 +60,16 @@ var _t_takt: float = 0.0
 var _t_neu: float = 0.0
 var _anfrage: NetzAnfrage = null
 var _karte: NetzGruenden = null
+var version: String = str(ProjectSettings.get_setting("application/config/version", ""))
+var runde: float = 60.0                           # Sekunden, bis alles einmal verglichen ist (der Test stellt es kürzer)
+var abweichungen: int = 0                         # Gast: wie oft etwas nicht gestimmt hat, seit er dabei ist
+var abgleich: String = ""                         # Gast: "" | "gleich" | "ausgebessert" | "neu geladen", für die Anzeige
+var _t_abgleich: float = 0.0
+var _schritt: int = 0
+var _daneben: Dictionary = {}                     # Gast: Schritt -> wie oft hintereinander etwas nicht gestimmt hat
+var _runde_gut: bool = true
+var _baut_auf: bool = false                       # Gast: Welt ist angekommen und wird gerade aufgebaut
+var _t_laden: int = 0                             # Gast: wann zuletzt die ganze Welt neu angefordert wurde
 var _figuren: Dictionary = {}                     # Nr -> Mitspieler
 # Gastgeber
 var _nummern: Dictionary = {}                     # Frettchen (instance id) -> kurze Nummer
@@ -145,7 +158,7 @@ func _aufraeumen() -> void:
 	rolle = ""; stand = "aus"; code = ""; nr = 0; _faerben(-1)
 	for f in _figuren.values(): (f as Node).queue_free()
 	for d in [_figuren, spieler, _nummern, _bekannt, _haus, _leute, _raus, _frettchen, _ziel, _zuege, _takt_alt]: (d as Dictionary).clear()
-	_wuensche = []; _eile = false; _eil_kacheln = {}
+	_wuensche = []; _eile = false; _eil_kacheln = {}; _daneben = {}; _schritt = 0; _t_abgleich = 0.0; _runde_gut = true; abgleich = ""; abweichungen = 0; _t_laden = 0; _baut_auf = false
 	_stuecke = []; _wartend = []; _kacheln = []; _spalte = 0; _naechste = 1; _roh = 0
 
 func entfernen(gast: int) -> void:
@@ -190,14 +203,14 @@ func _text(b: PackedByteArray) -> void:
 		"drin":
 			if rolle != "gast": return
 			nr = n; stand = "laedt"
-			var an := PackedByteArray([P_ANMELDEN]); an.append_array(schluessel.hex_decode()); an.append(wunsch); _ws.send(an)
+			var an := PackedByteArray([P_ANMELDEN]); an.append_array(schluessel.hex_decode()); an.append(wunsch); an.append_array(version.left(16).to_ascii_buffer()); _ws.send(an)
 		"kommt":
 			if rolle != "gastgeber" or n < 1 or n > Vermittler.MAX_GAESTE: return
 			spieler[n] = _neuer_spieler(Vermittler.name_saeubern(str(d.get("name", ""))))
 			spieler[n]["farbe"] = _freie_farbe(n, 1)                      # die Welt bekommt er, sobald er sich angemeldet hat (_anmelden)
 		"geht":
 			if rolle != "gastgeber" or not spieler.has(n): return
-			GameState.notify("%s ist gegangen." % spieler[n]["name"])
+			if not spieler[n].has("raus_um"): GameState.notify("%s ist gegangen." % spieler[n]["name"])
 			_merken(n); spieler.erase(n); _raus.erase(n); _figur_weg(n)
 	geaendert.emit()
 
@@ -229,6 +242,40 @@ func _freie_farbe(fuer: int, wunsch: int) -> int:
 	for i in range(1, FerretLook.SPIELER.size()):
 		if not weg.has(i): return i
 	return 1
+
+# ── Spielversion ────────────────────────────────────────────────────────────
+
+static func version_saeubern(b: PackedByteArray) -> String:
+	var aus: String = ""
+	for z in b.slice(0, 16):
+		if (z >= 48 and z <= 57) or z == 46: aus += char(z)
+	return aus
+
+## Ist a älter als b? Verglichen wird Zahl für Zahl, 16.9 ist älter als 16.10.
+static func aelter(a: String, b: String) -> bool:
+	var x: PackedStringArray = a.split("."); var y: PackedStringArray = b.split(".")
+	for i in maxi(x.size(), y.size()):
+		var p: int = int(x[i]) if i < x.size() else 0; var q: int = int(y[i]) if i < y.size() else 0
+		if p != q: return p < q
+	return false
+
+## Was der Gast liest, wenn die Versionen nicht passen. dort = Version des Gastgebers, "" = er schickt noch keine
+func versions_text(dort: String) -> String:
+	if dort == version: return "Ihr braucht beide dieselbe Spielversion."
+	if dort == "": return "Dein Freund hat eine ältere Spielversion als du (%s). Dort muss das Spiel aktualisiert werden." % version
+	if aelter(version, dort): return "Dein Spiel ist zu alt: Du hast Version %s, dein Freund %s. Bitte aktualisiere dein Spiel." % [version, dort]
+	return "Dein Freund hat noch Version %s, du hast %s. Dort muss das Spiel aktualisiert werden." % [dort, version]
+
+## Gastgeber: Dieser Gast kommt nicht herein. Er bekommt statt der Welt nur unsere Version und verabschiedet sich, sonst nach 3 s wir ihn.
+func _falsche_version(n: int, seine: String) -> void:
+	var s: Dictionary = spieler[n]
+	if s.has("raus_um"): return
+	s["raus_um"] = Time.get_ticks_msec() + 3000
+	var b: PackedByteArray = packen(P_WELT, {"fassung": STAND, "version": version})
+	var kopf := PackedByteArray(); kopf.resize(9); kopf[0] = P_WELT; kopf.encode_u16(1, 0); kopf.encode_u16(3, 1); kopf.encode_u32(5, b.decode_u32(1))
+	kopf.append_array(b.slice(5)); _schicken(n, kopf)
+	var wer: String = "bei dir" if seine != "" and aelter(version, seine) else "bei %s" % s["name"]
+	GameState.notify("%s kann nicht beitreten: andere Spielversion (%s, du hast %s). Aktualisiert das Spiel %s." % [s["name"], seine if seine != "" else "älter", version, wer], UITheme.C_DANGER)
 
 func _anmelden(n: int, key: PackedByteArray, will: int) -> void:
 	var s: Dictionary = spieler[n]; var bittet: bool = will != ZUSEHEN
@@ -345,7 +392,12 @@ func _vom_gast(b: PackedByteArray) -> void:
 	if b.size() < 2 or not spieler.has(int(b[0])) or b[0] == 0: return
 	var s: Dictionary = spieler[int(b[0])]
 	s["zuletzt"] = Time.get_ticks_msec()
-	if b[1] == P_ANMELDEN and b.size() == SCHLUESSEL + 3: _anmelden(int(b[0]), b.slice(2, 2 + SCHLUESSEL), clampi(b[2 + SCHLUESSEL], 0, 2)); return
+	if s.has("raus_um"): return
+	if b[1] == P_ANMELDEN and b.size() >= SCHLUESSEL + 3 and b.size() <= SCHLUESSEL + 19 and not s["welt"]:
+		var seine: String = version_saeubern(b.slice(SCHLUESSEL + 3))
+		if seine != version: _falsche_version(int(b[0]), seine); return
+	if b[1] == P_FEHLT: _ausbessern(int(b[0]), b.slice(2)); return
+	if b[1] == P_ANMELDEN and b.size() >= SCHLUESSEL + 3 and b.size() <= SCHLUESSEL + 19: _anmelden(int(b[0]), b.slice(2, 2 + SCHLUESSEL), clampi(b[2 + SCHLUESSEL], 0, 2)); return
 	if b[1] == P_BITTE and b.size() == 3:
 		var eigen: bool = b[2] == EIGENE
 		if s["welt"] and (s["team"] == 0 if eigen else not s["baut"]) and not s["bittet"] and Time.get_ticks_msec() - int(s["gebeten"]) > 10000: s["bittet"] = true; s["eigen"] = eigen; _bitte_melden(int(b[0])); geaendert.emit()
@@ -421,6 +473,8 @@ func _eiliges_schicken() -> void:
 func _gastgeber(dt: float) -> void:
 	if gc.get("world_gen") == null: return
 	spieler[0].merge(_ich(), true); _wache_stellen()
+	for n in spieler.keys():
+		if spieler[n].has("raus_um") and Time.get_ticks_msec() > int(spieler[n]["raus_um"]): spieler[n]["raus_um"] = Time.get_ticks_msec() + 3000; _ws.send_text(JSON.stringify({"t": "raus", "nr": n}))
 	for n in spieler.keys():                                     # alte Spielfassung, die sich nicht anmeldet: Mit der Welt merkt sie selbst, dass es nicht passt
 		if n != 0 and not spieler[n]["welt"] and Time.get_ticks_msec() - int(spieler[n]["seit"]) > 5000: spieler[n]["welt"] = true; _welt_schicken(n)
 	for n in spieler: spieler[n]["guthaben"] = minf(WUNSCH_TEMPO * 3.0, float(spieler[n]["guthaben"]) + WUNSCH_TEMPO * dt)
@@ -439,23 +493,153 @@ func _gastgeber(dt: float) -> void:
 		_t_neu = 0.0; _teil = (_teil + 1) % 4
 		var d: Dictionary = _aenderungen(false, _teil)
 		if not d.is_empty(): _in_teilen(d)
+	_t_abgleich += dt
+	if _t_abgleich >= runde / SCHRITTE: _t_abgleich = 0.0; _abgleich_schicken(_schritt); _schritt = (_schritt + 1) % SCHRITTE
+
+# ── Weltenabgleich ──────────────────────────────────────────────────────────
+# Gastgeber und Gast rechnen aus ihrer eigenen Welt dieselben Prüfsummen. Was abweicht, fordert der Gast einzeln an (P_FEHLT). Hilft das zweimal
+# hintereinander nicht, lädt er die ganze Welt neu, und wenn auch das nichts ändert, lässt er diesen Teil in Ruhe.
+
+## Reihenfolge und Zahlenart egal: Nach dem Übertragen und Laden sieht dasselbe manchmal anders aus
+static func summe(v: Variant) -> int:
+	match typeof(v):
+		TYPE_DICTIONARY:
+			var s: int = 17
+			for k in v:
+				if v[k] is bool and not v[k]: continue                 # nein und nicht angegeben ist dasselbe
+				s = (s + hash([str(k), summe(v[k])])) & 0xffffffff
+			return s
+		TYPE_ARRAY: return hash((v as Array).map(summe))
+		TYPE_INT, TYPE_FLOAT: return hash(roundi(float(v) * 100.0))
+		TYPE_BOOL: return hash(int(v) * 100)
+	return hash(v)
+
+## Dasselbe für eine Spalte der Karte, ohne Umwege: Davon gibt es tausende Kacheln
+func _spalten_summe(spalte: Array) -> int:
+	var l: Array = []
+	for t in spalte:
+		var k: Dictionary = _kachel(t); var rn: Variant = k["resource_node"]; var weg: Variant = k["path"]
+		l.append_array([k["biome"], roundi(float(k["height"]) * 100.0), k["ruin"], roundi(float(k["water_level"]) * 100.0), k["is_water_source"], str(weg.get("type", "")) if weg is Dictionary else "",
+			str(rn.get("type", "")) if rn is Dictionary else "", roundi(float(rn["amount"]) * 10.0) if rn is Dictionary else 0, bool(rn.get("depleted", false)) if rn is Dictionary else false])
+	return hash(l)
+
+func _summen(schritt: int) -> Dictionary:
+	var aus: Dictionary = {}
+	match schritt:
+		0:
+			var b: Dictionary = _bloecke(); (b["kolonien"] as Dictionary).erase("active_id")       # jeder sieht seine eigene an
+			for k in b: aus[k] = summe(b[k])
+		1:
+			for e in BuildingSys.buildings: aus[(e as BuildingEntity).tile_x * 1000 + (e as BuildingEntity).tile_y] = summe(_haus_daten(e))
+		2:
+			for e in PopMgr.ferrets if not GameState.gast else _frettchen.values():
+				var d: Dictionary = _wer(e); d.erase("health"); aus[_nummer(e) if not GameState.gast else _frettchen.find_key(e)] = summe(d)      # Gesundheit kommt mit dem Takt
+		_:
+			var world: Array = gc.get("world")
+			for x in range(schritt - 3, world.size(), SCHRITTE - 3): aus[x] = _spalten_summe(world[x])
+	return aus
+
+func _abgleich_schicken(schritt: int) -> void:
+	var neu: Dictionary = {}                                     # erst alles Neue hinaus, dann die Prüfsummen dazu: So reden beide vom selben Stand
+	match schritt:
+		0: _bloecke_pruefen(neu)
+		1: _haeuser_pruefen(neu)
+		2: _leute_pruefen(neu)
+		_: _spalten_pruefen(neu, range(schritt - 3, (gc.get("world") as Array).size(), SCHRITTE - 3))
+	if not neu.is_empty(): _in_teilen(neu)
+	_alle(packen(P_ABGLEICH, {"schritt": schritt, "summen": _summen(schritt)}))
+
+func _vergleichen(d: Dictionary) -> void:
+	if not d.get("schritt") is int or not d.get("summen") is Dictionary or d["schritt"] < 0 or d["schritt"] >= SCHRITTE: return
+	var schritt: int = d["schritt"]; var hier: Dictionary = _summen(schritt); var dort: Dictionary = d["summen"]; var anders: Array = []
+	for k in dort:
+		if hier.get(k) != dort[k]: anders.append(k)
+	for k in hier:
+		if not dort.has(k): anders.append(k)
+	var vorher: String = abgleich
+	if anders.is_empty(): _daneben.erase(schritt)
+	else:
+		_runde_gut = false; abweichungen += 1; _daneben[schritt] = int(_daneben.get(schritt, 0)) + 1
+		var mal: int = _daneben[schritt]
+		if mal <= 4: print("Weltenabgleich: Schritt %d weicht ab (%d. Mal): %s" % [schritt, mal, str(anders.slice(0, 12))])
+		if mal <= 2 or mal == 4: _anfordern(schritt, anders); abgleich = "ausgebessert"
+		elif mal == 3 and (_t_laden == 0 or Time.get_ticks_msec() - _t_laden > 120000): _neu_laden(); return
+	if schritt == SCHRITTE - 1:
+		if _runde_gut: abgleich = "gleich"
+		_runde_gut = true
+	if abgleich != vorher: geaendert.emit()
+
+func _anfordern(schritt: int, was: Array) -> void:
+	var b := PackedByteArray([P_FEHLT]); b.append_array(var_to_bytes([schritt, was.slice(0, 400)])); _ws.send(b)
+
+## Letztes Mittel: noch einmal beitreten, ohne die Verbindung zu trennen
+func _neu_laden() -> void:
+	if bool(gc.get("_fp_mode")): gc.call("_toggle_fp_mode")
+	GameState.notify("Deine Welt passte nicht mehr zu der deines Freundes und wird neu geladen.")
+	_baut_auf = false; stand = "laedt"; _t_laden = Time.get_ticks_msec(); _stuecke = []; _wartend = []; _takt_alt = {}; _frettchen = {}; _ziel = {}; _zuege = {}; _wuensche = []
+	abgleich = "neu geladen"; geaendert.emit()
+	_ws.send(PackedByteArray([P_FEHLT]))
+
+## Gastgeber: Ein Gast braucht Teile noch einmal. Ohne Angaben die ganze Welt.
+func _ausbessern(gast: int, b: PackedByteArray) -> void:
+	var s: Dictionary = spieler[gast]
+	if not s["bereit"] or b.size() > MAX_FEHLT: return
+	if b.is_empty():
+		if Time.get_ticks_msec() - int(s.get("neu_um", -60000)) < 30000 or _raus.has(gast): return
+		s["neu_um"] = Time.get_ticks_msec(); _welt_schicken(gast); return
+	if float(s["guthaben"]) < 5.0 or b.size() < 8: return
+	s["guthaben"] -= 5.0
+	var v: Variant = bytes_to_var(b)
+	if not v is Array or (v as Array).size() != 2 or not v[0] is int or not v[1] is Array or (v[1] as Array).size() > 400: return
+	var d: Dictionary = {}; var liste: Dictionary = {}; var neu: Dictionary = {}
+	match v[0]:                                                  # was sich gerade geändert hat, bekommen alle, sonst fehlt es den anderen
+		0: _bloecke_pruefen(neu)
+		1: _haeuser_pruefen(neu)
+		2: _leute_pruefen(neu)
+		_: _spalten_pruefen(neu, (v[1] as Array).filter(func(x): return x is int and x >= 0 and x < (gc.get("world") as Array).size()))
+	if not neu.is_empty(): _in_teilen(neu)
+	for k in v[1]:
+		if k is int or k is String: liste[k] = true
+	match v[0]:
+		0:
+			var alle: Dictionary = _bloecke()
+			for k in alle:
+				if liste.has(k): d[k] = alle[k]
+		1:
+			var haeuser: Dictionary = {}; var da: Dictionary = {}
+			for e in BuildingSys.buildings: da[(e as BuildingEntity).tile_x * 1000 + (e as BuildingEntity).tile_y] = e
+			for k in liste:
+				if k is int: haeuser[k] = _haus_daten(da[k]) if da.has(k) else {}
+			d["haeuser"] = haeuser
+		2:
+			var leute: Dictionary = {}
+			for e in PopMgr.ferrets:
+				if liste.has(_nummer(e)): leute[_nummer(e)] = _wer(e)
+			d["leute"] = leute
+		_:
+			var world: Array = gc.get("world"); var kacheln: Array = []
+			for x in liste:
+				if x is int and x >= 0 and x < world.size() and kacheln.size() < 4000:
+					for y in (world[x] as Array).size(): kacheln.append([x, y, _kachel(world[x][y])])
+			d["kacheln"] = kacheln
+	if not d.is_empty() and not d.values()[0].is_empty(): _in_teilen(d, gast)
 
 ## Viele Kacheln oder Gebäude auf einmal: auf mehrere Nachrichten verteilen
-func _in_teilen(d: Dictionary) -> void:
+func _in_teilen(d: Dictionary, an: int = 0) -> void:
 	var b: PackedByteArray = packen(P_NEU, d)
-	if b.size() <= STUECK * 2: _schicken(0, b); return
+	if b.size() <= STUECK * 2 and b.decode_u32(1) < MAX_TAKT: _schicken(an, b); return
 	if d.size() > 1:
-		for k in d: _in_teilen({k: d[k]})
+		for k in d: _in_teilen({k: d[k]}, an)
 		return
 	var schluessel: String = d.keys()[0]; var v: Variant = d[schluessel]
 	if v is Array and (v as Array).size() > 1:
 		@warning_ignore("integer_division")
 		var h: int = (v as Array).size() / 2
-		_in_teilen({schluessel: (v as Array).slice(0, h)}); _in_teilen({schluessel: (v as Array).slice(h)})
+		_in_teilen({schluessel: (v as Array).slice(0, h)}, an); _in_teilen({schluessel: (v as Array).slice(h)}, an)
 	elif v is Dictionary and (v as Dictionary).size() > 1 and schluessel in ["haeuser", "leute"]:
 		var a: Dictionary = {}; var c: Dictionary = {}
 		for k in v: (a if a.size() <= c.size() else c)[k] = v[k]
-		_in_teilen({schluessel: a}); _in_teilen({schluessel: c})
+		_in_teilen({schluessel: a}, an); _in_teilen({schluessel: c}, an)
 	else: _alle(b)
 
 func _ich() -> Dictionary:
@@ -468,13 +652,14 @@ func _ich() -> Dictionary:
 		"sichtbar": bool(gc.get("_player_pos_valid")) and innen.drinnen == drin and RailSys.riding == null}
 
 func _welt_schicken(gast: int) -> void:
-	_aenderungen(true)                                           # ab hier zählen nur noch Änderungen nach diesem Stand
+	var rest: Dictionary = _aenderungen(true)                    # ab hier zählen nur noch Änderungen nach diesem Stand
+	if spieler.keys().any(func(m): return m != 0 and m != gast and spieler[m]["bereit"]): _in_teilen(rest)      # die anderen haben das noch nicht
 	_haus.clear()                                                # Bewohner und "arbeitet gerade" stehen in keinem Spielstand, die kommen gleich nach
 	var d: Dictionary = SaveSys.build_save_dict("", gc)
 	for k in ["player", "player_accessories", "achievements", "timestamp", "slot", "mitspieler"]: d.erase(k)      # gehört dem Gastgeber allein
 	var nummern: Array = []
 	for f in PopMgr.ferrets: nummern.append(_nummer(f))
-	d["nummern"] = nummern; d["fassung"] = STAND
+	d["nummern"] = nummern; d["fassung"] = STAND; d["version"] = version
 	if (spieler[gast]["platz"] as Vector3).is_finite(): d["platz"] = spieler[gast]["platz"]
 	var b: PackedByteArray = packen(P_WELT, d)
 	var roh: int = b.decode_u32(1); b = b.slice(5)
@@ -482,6 +667,7 @@ func _welt_schicken(gast: int) -> void:
 	for i in n:
 		var kopf := PackedByteArray(); kopf.resize(9); kopf[0] = P_WELT; kopf.encode_u16(1, i); kopf.encode_u16(3, n); kopf.encode_u32(5, roh)
 		kopf.append_array(b.slice(i * STUECK, (i + 1) * STUECK)); l.append(kopf)
+	_schicken(gast, l.pop_front())                               # sofort: Ab dem ersten Stück merkt sich der Gast alle Änderungen
 	_raus[gast] = l
 
 func _nummer(f: FerretEntity) -> int:
@@ -545,7 +731,7 @@ func _aenderungen(alles: bool, teil: int = 0) -> Dictionary:
 	_karte_pruefen(aus, alles)
 	return aus
 
-func _bloecke_pruefen(aus: Dictionary) -> void:
+func _bloecke() -> Dictionary:
 	var felder: Dictionary = FarmSys.serialize()
 	for k in (felder["fields"] as Dictionary): felder["fields"][k]["growth"] = snappedf(float(felder["fields"][k].get("growth", 0.0)), 0.02)
 	var bahn: Dictionary = RailSys.serialize(); bahn.erase("trains")
@@ -554,6 +740,10 @@ func _bloecke_pruefen(aus: Dictionary) -> void:
 		"reisen": {"liste": _reisen()}, "ziele": GoalSys.serialize(),
 		"laune": {"alle": PopMgr.total_happiness, "je": PopMgr.colony_happiness.duplicate()}}
 	(bloecke["duerre"] as Dictionary)["timer"] = snappedf(float((bloecke["duerre"] as Dictionary)["timer"]), 5.0)
+	return bloecke
+
+func _bloecke_pruefen(aus: Dictionary) -> void:
+	var bloecke: Dictionary = _bloecke()
 	for k in bloecke:
 		var h: int = (bloecke[k] as Dictionary).hash()
 		if _bekannt.get(k) != h: _bekannt[k] = h; aus[k] = bloecke[k]
@@ -586,16 +776,22 @@ func _leute_pruefen(aus: Dictionary) -> void:
 	if not leute.is_empty(): aus["leute"] = leute
 
 func _karte_pruefen(aus: Dictionary, alles: bool) -> void:
-	var world: Array = gc.get("world"); var kacheln: Array = []
+	var world: Array = gc.get("world")
 	if _kacheln.size() != world.size(): _kacheln = []; _kacheln.resize(world.size()); alles = true
 	var wieviele: int = world.size() if alles else ceili(world.size() / 32.0)
-	for i in wieviele:
-		_spalte = (_spalte + 1) % world.size()
-		var spalte: Array = world[_spalte]
-		if _kacheln[_spalte] == null: var leer := PackedInt64Array(); leer.resize(spalte.size()); _kacheln[_spalte] = leer
+	var welche: Array = []
+	for i in wieviele: _spalte = (_spalte + 1) % world.size(); welche.append(_spalte)
+	_spalten_pruefen(aus, welche)
+
+func _spalten_pruefen(aus: Dictionary, welche: Array) -> void:
+	var world: Array = gc.get("world"); var kacheln: Array = []
+	if _kacheln.size() != world.size(): _kacheln = []; _kacheln.resize(world.size())
+	for x in welche:
+		var spalte: Array = world[x]
+		if _kacheln[x] == null: var leer := PackedInt64Array(); leer.resize(spalte.size()); _kacheln[x] = leer
 		for y in spalte.size():
 			var d: Dictionary = _kachel(spalte[y]); var h: int = d.hash()
-			if (_kacheln[_spalte] as PackedInt64Array)[y] != h: _kacheln[_spalte][y] = h; kacheln.append([_spalte, y, d])
+			if (_kacheln[x] as PackedInt64Array)[y] != h: _kacheln[x][y] = h; kacheln.append([x, y, d])
 	if not kacheln.is_empty(): aus["kacheln"] = kacheln
 
 # ── Gast ────────────────────────────────────────────────────────────────────
@@ -607,6 +803,7 @@ func _vom_gastgeber(b: PackedByteArray) -> void:
 			if stand != "laedt" or b.size() < 10: return
 			var i: int = b.decode_u16(1); var n: int = b.decode_u16(3)
 			if i != _stuecke.size() or n < 1 or n > 1000: verlassen("Die Welt kam nicht richtig an."); return
+			if i == 0: _wartend = []                              # was vorher kam, ist älter als diese Welt und schon darin enthalten
 			_stuecke.append(b.slice(9)); _roh = b.decode_u32(5)
 			geaendert.emit()
 			if _stuecke.size() < n: return
@@ -614,15 +811,18 @@ func _vom_gastgeber(b: PackedByteArray) -> void:
 			for s in _stuecke: alles.append_array(s)
 			_stuecke = []
 			var d: Dictionary = auspacken(_roh, alles, MAX_WELT)
-			if d.get("fassung") != STAND: verlassen("Ihr braucht beide dieselbe Spielversion."); return
+			var dort: String = version_saeubern(str(d.get("version", "")).to_ascii_buffer())
+			if d.get("fassung") != STAND or dort != version: verlassen(versions_text(dort)); return
 			if not welt_gueltig(d): verlassen("Mit dieser Welt stimmt etwas nicht."); return
-			welt_da.emit(d)
+			_baut_auf = true; welt_da.emit(d)
 		P_TAKT:
 			var d: Dictionary = auspacken(b.decode_u32(1), b.slice(5), MAX_TAKT)
 			if stand == "drin": _takt_anwenden(d)
 			else: _takt_alt = d
 		P_ANTWORT:
 			if stand == "drin": _antwort(auspacken(b.decode_u32(1), b.slice(5), 65536))
+		P_ABGLEICH:
+			if stand == "drin": _vergleichen(auspacken(b.decode_u32(1), b.slice(5), MAX_TAKT))
 		P_NEU:
 			var d: Dictionary = auspacken(b.decode_u32(1), b.slice(5), MAX_TAKT)
 			if stand == "drin": _neues_anwenden(d)
@@ -678,7 +878,7 @@ func lade_schritte(d: Dictionary, ctx: Dictionary) -> Array:
 		if stand != "laedt": ctx["fail"] = true; ctx["ok"] = false; return
 		_frettchen = {}
 		for i in mini(PopMgr.ferrets.size(), (d["nummern"] as Array).size()): _frettchen[int(d["nummern"][i])] = PopMgr.ferrets[i]
-		stand = "drin"
+		stand = "drin"; _baut_auf = false
 		if _karte == null: _karte = NetzGruenden.new(self); gc.get_node("GameUI/UIRoot").add_child(_karte)
 		if ColonySys.fremd(0): ColonySys.set_active(0, true)
 		_neben_rathaus()
@@ -763,6 +963,7 @@ func _gast(dt: float) -> void:
 			b.encode_s16(18, (ich["haus"] as Vector2i).x); b.encode_s16(20, (ich["haus"] as Vector2i).y)
 			_ws.send(b)
 		elif stand == "laedt" and Time.get_ticks_msec() - _seit > 3000: _seit = Time.get_ticks_msec(); _ws.send(b)      # Lebenszeichen
+	if stand == "laedt" and _t_laden > 0 and _stuecke.is_empty() and not _baut_auf and Time.get_ticks_msec() - _t_laden > 20000: verlassen("Die Welt ließ sich nicht neu laden. Tritt einfach noch einmal bei."); return
 	if stand != "drin": return
 	_t_wunsch += dt
 	if _t_wunsch >= 0.1 and not _wuensche.is_empty(): _t_wunsch = 0.0; _wuensche_schicken()

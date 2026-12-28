@@ -26,9 +26,11 @@ func _ready() -> void:
 	var a: PackedStringArray = OS.get_cmdline_user_args()
 	if a.size() >= 3 and a[0] == "gast":
 		if int(a[2]) == 5: await _gast_eigen(a[1])
+		elif int(a[2]) == 6: await _gast_abgleich(a[1])
+		elif int(a[2]) == 7: await _gast_gross(a[1])
 		else: await _gast(a[1], int(a[2]))
 		return
-	var nur: String = a[1] if a.size() > 1 else ""                # "vermittler", "spiel", "wieder" oder "eigen", sonst alles
+	var nur: String = a[1] if a.size() > 1 else ""                # "vermittler", "spiel", "wieder", "eigen", "abgleich" oder "gross", sonst alles
 	if nur in ["", "vermittler"]: _fenster_pruefen(); await _vermittler_pruefen()
 	if nur in ["", "spiel"]: await _spiel(); await _gastgeber()
 	if nur in ["", "wieder"]:
@@ -37,6 +39,12 @@ func _ready() -> void:
 	if nur in ["", "eigen"]:
 		if main == null: await _spiel()
 		await _eigen()
+	if nur in ["", "abgleich"]:
+		if main == null: await _spiel()
+		await _version(); await _abgleich()
+	if nur in ["", "gross"]:
+		if main == null: await _spiel()
+		await _gross()
 	print("[TEST] FERTIG - %d Fehler" % fehler); get_tree().quit(1 if fehler > 0 else 0)
 
 func _spiel() -> void:
@@ -296,7 +304,7 @@ func _boese_wuensche() -> void:
 func _leitung(key: String, bittet: int, port: int) -> WebSocketPeer:
 	var w: WebSocketPeer = await _verbinde(port); var vorher: Array = netz.spieler.keys()
 	_melde(w, {"v": 1, "rolle": "gast", "raum": netz.code, "name": "Mia"}); await bis(func(): w.poll(); return netz.spieler.keys() != vorher, 3.0)
-	var b := PackedByteArray([Mehrspieler.P_ANMELDEN]); b.append_array(key.md5_buffer()); b.append(bittet); w.send(b)
+	var b := PackedByteArray([Mehrspieler.P_ANMELDEN]); b.append_array(key.md5_buffer()); b.append(bittet); b.append_array(netz.version.to_ascii_buffer()); w.send(b)
 	await bis(func(): w.poll(); return netz.spieler.has(netz.spieler.keys().max()) and netz.spieler[netz.spieler.keys().max()]["welt"], 3.0)
 	return w
 
@@ -447,6 +455,112 @@ func _eigen() -> void:
 	var fw := FileAccess.open(pfad, FileAccess.WRITE); fw.store_string(JSON.stringify(alt)); fw.close()
 	ok(SaveSys.load_game("netztest_eigen", gc) and ColonySys.team_von(cid) == 0 and ColonySys.teams() == [0] and not ColonySys.ruht(cid) and TechTreeSys.unlocked == technik and ColonySys.player_ids().size() == 2, "Alter Spielstand ohne Teams: Alles gehört dem Gastgeber")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(pfad)); DirAccess.remove_absolute(ProjectSettings.globalize_path(DATEI % 5)); GameState.notification_requested.disconnect(hoeren)
+	if OS.is_process_running(pid): OS.kill(pid)
+
+# ── Spielversion und Weltenabgleich ─────────────────────────────────────────
+
+func _neue_welt(name_: String) -> void:
+	gc.call("start_new_game", "MEDIUM", name_, "Netz"); var tut: Node = gc.get_node_or_null("GameUI/UIRoot/Tutorial")
+	if tut != null: tut.call("_finish")
+	GameState.set_state(GameState.State.PLAYING); if gc._fp_mode: gc._toggle_fp_mode()
+
+func _version() -> void:
+	ok(Mehrspieler.aelter("16.9", "16.10") and not Mehrspieler.aelter("16.10", "16.9") and not Mehrspieler.aelter("16.39", "16.39") and Mehrspieler.aelter("16.39", "17"), "Versionen richtig sortiert")
+	var echt: String = netz.version; netz.version = "16.40"
+	ok("Dein Spiel ist zu alt" in netz.versions_text("16.41") and "Dein Freund hat noch Version 16.9" in netz.versions_text("16.9") and "ältere" in netz.versions_text(""), "Der Text sagt, wer aktualisieren muss")
+	ok(Mehrspieler.version_saeubern("16.4\n<b>[x]".to_ascii_buffer()) == "16.4", "Unsinn in der Version wird entfernt")
+	_neue_welt("netz4"); var meldungen: Array = []; var hoeren := func(t: String, _c: Color): meldungen.append(t)
+	GameState.notification_requested.connect(hoeren); netz.eroeffnen("Leander", "", false, PORT + 12); await bis(func(): return netz.stand == "drin", 5.0)
+	for v in ["16.39", "16.41", ""]:
+		var w: WebSocketPeer = await _verbinde(PORT + 12); _melde(w, {"v": 1, "rolle": "gast", "raum": netz.code, "name": "Mia"}); await bis(func(): w.poll(); return netz.spieler.size() == 2, 3.0)
+		var n: int = netz.spieler.keys().max(); var b := PackedByteArray([Mehrspieler.P_ANMELDEN]); b.append_array("mia".md5_buffer()); b.append(1); b.append_array(v.to_ascii_buffer()); w.send(b)
+		var p := PackedByteArray(); await bis(func(): w.poll(); return netz.spieler[n].has("raus_um"), 3.0)
+		while p.is_empty() or p[0] != Mehrspieler.P_WELT:
+			p = await _lies(w)
+			if p.is_empty(): break
+		var d: Dictionary = Mehrspieler.auspacken(p.decode_u32(5), p.slice(9), 10000) if p.size() > 9 else {}
+		ok(d == {"fassung": Mehrspieler.STAND, "version": "16.40"} and not netz.spieler[n]["bittet"] and not netz.spieler[n]["bereit"], "Gast mit Version \"%s\": bekommt keine Welt, nur die richtige Version" % v)
+		ok(await _zu(w, 6.0) == 4007 and await bis(func(): return netz.spieler.size() == 1, 2.0), "und wird nach 3 s verabschiedet")
+	print("       ", meldungen); ok(meldungen.size() == 3 and meldungen[0].ends_with("bei Mia.") and meldungen[1].ends_with("bei dir.") and meldungen[2].ends_with("bei Mia."), "Der Gastgeber liest, wer aktualisieren muss")
+	GameState.notification_requested.disconnect(hoeren); netz.verlassen(); netz.version = echt
+
+func _gast_abgleich(code: String) -> void:
+	await _spiel(); var b: Dictionary = {}; var echt: String = netz.version; var texte: Array = []; netz.schluessel = "abgleich".md5_text()
+	# Alte Änderungen von vor der Weltkopie dürfen nicht nachträglich gelten
+	var kopf := PackedByteArray(); kopf.resize(12); kopf[0] = Mehrspieler.P_WELT; kopf.encode_u16(3, 5); netz.stand = "laedt"; netz._wartend = [{"alt": {}}]; netz._vom_gastgeber(kopf)
+	b["alt_weg"] = netz._wartend.is_empty(); netz.stand = "aus"; netz._stuecke = []
+	netz.beendet.connect(func(g: String): texte.append(g)); netz.version = "1.0"; netz.beitreten("Mia", "ws://127.0.0.1:%d" % (PORT + 13), code)
+	await bis(func(): return not texte.is_empty(), 15.0); b["zu_alt"] = str(texte); b["fenster"] = netz.stand; await ruhe(4.0)
+	netz.version = echt; netz.beitreten("Mia", "ws://127.0.0.1:%d" % (PORT + 13), code)
+	await bis(func(): return netz.stand == "drin" and GameState.is_playing(), 60.0); await bis(func(): return netz.spieler.has(netz.nr) and netz.spieler[netz.nr]["baut"], 20.0)
+	# Eine Weile wächst und arbeitet die Kolonie. Dabei darf nie etwas abweichen
+	netz.abweichungen = 0; await ruhe(18.0); b["falscher_alarm"] = netz.abweichungen; b["anzeige"] = netz.abgleich
+	# Jetzt absichtlich kaputt machen
+	var h: Vector2i = ColonySys.get_hall_tile(0); var haus: BuildingEntity = null; var weg: BuildingEntity = null; var f: FerretEntity = netz._frettchen.values()[0]; var name_: String = f.ferret_name
+	for e in BuildingSys.buildings:
+		if e.id == "HOUSE" and haus == null: haus = e
+		elif e.id == "HOUSE" and weg == null: weg = e
+	var stufe: int = haus.level; haus.level = 7; var wo := Vector2i(weg.tile_x, weg.tile_y); BuildingSys.buildings.erase(weg); gc.world[wo.x][wo.y]["building"] = null
+	var geist: Vector2i = gc._find_free_tile_ring(h.x, h.y, gc.world, 5, 12); BuildingSys.build_free("HOUSE", geist.x, geist.y, gc.world)
+	var k: Dictionary = gc.world[h.x + 6][h.y + 6]; var hoch: float = k["height"]; k["height"] = hoch + 3.0; k["ruin"] = true
+	f.ferret_name = "Falsch"; TechTreeSys.unlocked.append("QUATSCH"); ColonySys.rename(0, "Falsch"); ResourceSys.pools[ColonySys.team_ids(3)[0]]["resources"]["WOOD"] = 7777.0
+	await ruhe(11.0); haus = gc.world[haus.tile_x][haus.tile_y]["building"]
+	b["geheilt"] = {"stufe": haus.level == stufe, "fehlendes_haus": gc.world[wo.x][wo.y].get("building") != null, "geisterhaus": gc.world[geist.x][geist.y].get("building") == null, "boden": gc.world[h.x + 6][h.y + 6]["height"] == hoch and not gc.world[h.x + 6][h.y + 6]["ruin"],
+		"name": f.ferret_name == name_, "forschung": not "QUATSCH" in TechTreeSys.unlocked, "kolonie": ColonySys.get_name_of(0) != "Falsch", "lager": float(ResourceSys.pools[ColonySys.team_ids(3)[0]]["resources"].get("WOOD", 0.0)) < 7000.0, "ohne_laden": netz.stand == "drin"}
+	b["gesehen"] = netz.abweichungen; await ruhe(6.0); b["danach"] = [netz.abgleich, netz._daneben.size()]
+	# Wenn Ausbessern nicht hilft: ganze Welt neu
+	netz._daneben[1] = 2; var opfer: BuildingEntity = gc.world[wo.x][wo.y]["building"]; opfer.level = 9
+	await bis(func(): return netz.stand == "laedt", 10.0); b["neu"] = netz.stand; await bis(func(): return netz.stand == "drin" and GameState.is_playing(), 30.0); await ruhe(1.0)
+	b["neu_da"] = [netz.stand, GameState.gast_baut, gc.world[wo.x][wo.y]["building"].level != 9, netz._frettchen.size() == PopMgr.ferrets.size()]
+	await ruhe(11.0); b["neu_danach"] = [netz.abgleich, netz._daneben.size()]; b["fehler"] = fehler
+	var d := FileAccess.open(DATEI % 6, FileAccess.WRITE); d.store_var(b); d.close(); await ruhe(0.5); netz.verlassen(); get_tree().quit(0)
+
+func _abgleich() -> void:
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(DATEI % 6)); GameState.dev_all_buildings = true; _neue_welt("netz5")
+	gc.dev_unlock_all_epochs(5); gc.dev_unlock_all_tech(); gc.dev_spawn_ferrets(25); gc.dev_rail_test_line(); var h: Vector2i = ColonySys.get_hall_tile(0)
+	for art in ["HOUSE", "HOUSE", "HOUSE", "LUMBERJACK", "BERRY_GATHERER", "FARMHOUSE", "SAWMILL", "KITCHEN"]:
+		if not BuildingData.BUILDINGS.has(art): continue
+		var p: Vector2i = gc._find_free_tile_ring(h.x, h.y, gc.world, 3, 12); var b: BuildingEntity = BuildingSys.build_free(art, p.x, p.y, gc.world)
+		if b != null: gc.renderer.add_building(b)
+	var platz: Vector2i = gc.guter_platz([]); gc.gruenden_fuer(3, "Dorf von Tom", platz.x, platz.y)
+	netz.runde = 5.0; netz.eroeffnen("Leander", "", false, PORT + 13); await bis(func(): return netz.stand == "drin", 5.0); var pid: int = _starte(netz.code, 6)
+	await bis(func(): return netz.spieler.size() == 2 and netz.spieler.values()[-1]["bereit"], 60.0); var g1: int = netz.spieler.keys().max(); netz.erlauben(g1, true); GameState.set_game_speed(3.0)
+	# Kaputte Bitten um Ausbesserung
+	var vor: int = BuildingSys.buildings.size()
+	for w in [[], [99, [1]], [1, "x"], [1, [{}, null, -5, 99999999]], [2, ["x"]], [7, [-1, 9999, "a"]], "quatsch", [0, ["gibtesnicht"]]]:
+		var x := PackedByteArray([g1, Mehrspieler.P_FEHLT]); x.append_array(var_to_bytes(w)); netz._vom_gast(x)
+	var gross := PackedByteArray([g1, Mehrspieler.P_FEHLT]); gross.resize(20000); netz._vom_gast(gross); ok(BuildingSys.buildings.size() == vor and netz.stand == "drin", "Kaputte Bitten um Ausbesserung schaden nicht")
+	await bis(func(): return not _lade(DATEI % 6).is_empty(), 100.0); var g: Dictionary = _lade(DATEI % 6)
+	if g.is_empty(): ok(false, "Gast hat keinen Bericht geschickt")
+	else:
+		print("       ", g)
+		ok(g["alt_weg"], "Änderungen von vor der Weltkopie werden verworfen"); ok("Dein Spiel ist zu alt" in g["zu_alt"] and g["fenster"] == "aus", "Zu alter Gast liest, dass er aktualisieren muss"); ok(g["falscher_alarm"] == 0 and g["anzeige"] == "gleich", "Während alles läuft: nie falscher Alarm")
+		for k in g["geheilt"]: ok(g["geheilt"][k], "Ausgebessert: " + k)
+		ok(g["gesehen"] > 0 and g["danach"] == ["gleich", 0], "Danach sind die Welten gleich"); ok(g["neu"] == "laedt" and g["neu_da"] == ["drin", true, true, true] and g["neu_danach"] == ["gleich", 0], "Letztes Mittel: ganze Welt neu geladen, danach geht es weiter"); ok(g["fehler"] == 0, "Keine Fehler beim Gast")
+	netz.verlassen(); DirAccess.remove_absolute(ProjectSettings.globalize_path(DATEI % 6))
+	if OS.is_process_running(pid): OS.kill(pid)
+
+## Große Entdeckerkarte mit Nachbarn, Expedition, Dürre und Bahn: Auch dabei darf der Abgleich nichts zu meckern haben
+func _gast_gross(code: String) -> void:
+	await _spiel(); netz.schluessel = "gross".md5_text(); netz.beitreten("Mia", "ws://127.0.0.1:%d" % (PORT + 14), code)
+	await bis(func(): return netz.stand == "drin" and GameState.is_playing(), 80.0); await ruhe(22.0); var ms: Array = []
+	for i in Mehrspieler.SCHRITTE: var t: int = Time.get_ticks_usec(); netz._summen(i); ms.append(snappedf((Time.get_ticks_usec() - t) / 1000.0, 0.1))
+	var d := FileAccess.open(DATEI % 7, FileAccess.WRITE); d.store_var({"alarm": netz.abweichungen, "anzeige": netz.abgleich, "nachbarn": NeighborSys.neighbors.size(), "reisen": ExpeditionSys.active_expeditions.size(), "ms": ms}); d.close(); await ruhe(0.5); netz.verlassen(); get_tree().quit(0)
+
+func _gross() -> void:
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(DATEI % 7)); GameState.dev_all_buildings = true
+	gc.call("start_new_game", "HUGE", "qa-seed", "Netz"); var tut: Node = gc.get_node_or_null("GameUI/UIRoot/Tutorial")
+	if tut != null: tut.call("_finish")
+	GameState.set_state(GameState.State.PLAYING); gc.dev_unlock_all_epochs(5); gc.dev_unlock_all_tech(); gc.dev_spawn_ferrets(60); gc.dev_neighbors_reveal(); gc.dev_neighbor_line(); gc.dev_neighbors_request(); var h: Vector2i = ColonySys.get_hall_tile(0)
+	for art in ["EXPEDITION_CAMP", "EXPEDITION", "OBSERVATORY", "FARMHOUSE", "WELL", "LUMBERJACK"]:
+		if not BuildingData.BUILDINGS.has(art): continue
+		var p: Vector2i = gc._find_free_tile_ring(h.x, h.y, gc.world, 3, 12); var b: BuildingEntity = BuildingSys.build_free(art, p.x, p.y, gc.world)
+		if b != null: gc.renderer.add_building(b)
+	ResourceSys.force_add("TOOLS", 5.0); print("       Expedition: ", ExpeditionSys.send(3, 2.0)); netz.runde = 5.0; netz.eroeffnen("Leander", "", false, PORT + 14); await bis(func(): return netz.stand == "drin", 5.0); var pid: int = _starte(netz.code, 7)
+	await bis(func(): return netz.spieler.size() == 2 and netz.spieler.values()[-1]["bereit"], 90.0); GameState.set_game_speed(3.0); await ruhe(8.0); gc.dev_start_drought(); gc.dev_next_season(); await ruhe(5.0); gc.dev_annex_first()
+	await bis(func(): return not _lade(DATEI % 7).is_empty(), 60.0); var g: Dictionary = _lade(DATEI % 7); print("       ", g)
+	ok(g.get("alarm") == 0 and g.get("anzeige") == "gleich" and g.get("nachbarn", 0) > 0, "Große Karte mit Nachbarn, Expedition, Dürre und Bahn: kein falscher Alarm"); netz.verlassen()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(DATEI % 7))
 	if OS.is_process_running(pid): OS.kill(pid)
 
 func _gastgeber() -> void:
