@@ -140,7 +140,7 @@ sind aber gültiges GDScript (von Godot selbst korrekt geparst):
   `HUD/RightColumn/{InfoPanel, SpeedPanel/SpeedButtons, ExtraPanel/ExtraButtons}`. `HUD.gd` findet
   Nodes per `find_child` (Position egal). Das Tutorial referenziert `../HUD/RightColumn/...`.
 - Knöpfe rechts (v16.25): drei Gruppen, die Liste klappt links daneben auf (`HUD/Flyout/Box/<Knopf>`). Neues Fenster = eine
-  Zeile in `HUD.GRUPPEN` (gilt auch für `TouchOverlay`), Freischaltung in `FeatureGate`. Eine leere Gruppe bleibt unsichtbar,
+  Zeile in `HUD.GRUPPEN` (auch bei Touch; `TouchOverlay` hat nur, was das HUD nicht hat, und wertet jeden Finger selbst aus), Freischaltung in `FeatureGate`. Eine leere Gruppe bleibt unsichtbar,
   neu Freigeschaltetes bekommt einen Punkt. Per Code: `open_group(id)`, `open_goods(bool)`, `close_popups()`.
 - Leiste oben zeigt nur `HUD.HAUPTWAREN` ("NAHRUNG" = Summe von `PopMgr.EAT_OPTIONS`), alles andere steht unter "Mehr".
   Neue Ware: in `HUD.ALLE_WAREN` eintragen, `tools/Regeln.gd` meldet, wenn sie fehlt.
