@@ -25,9 +25,12 @@ func _ready() -> void:
 	Engine.max_fps = 60
 	var a: PackedStringArray = OS.get_cmdline_user_args()
 	if a.size() >= 3 and a[0] == "gast": await _gast(a[1], int(a[2])); return
-	var nur: String = a[1] if a.size() > 1 else ""                # "vermittler" oder "spiel", sonst beides
-	if nur != "spiel": _fenster_pruefen(); await _vermittler_pruefen()
-	if nur != "vermittler": await _spiel(); await _gastgeber()
+	var nur: String = a[1] if a.size() > 1 else ""                # "vermittler", "spiel" oder "wieder", sonst alles
+	if nur in ["", "vermittler"]: _fenster_pruefen(); await _vermittler_pruefen()
+	if nur in ["", "spiel"]: await _spiel(); await _gastgeber()
+	if nur in ["", "wieder"]:
+		if main == null: await _spiel()
+		await _wiederkommen()
 	print("[TEST] FERTIG - %d Fehler" % fehler); get_tree().quit(1 if fehler > 0 else 0)
 
 func _spiel() -> void:
@@ -123,6 +126,7 @@ func abbild() -> Dictionary:
 func _gast(code: String, nummer: int) -> void:
 	await _spiel()
 	var vorher: int = AchievementSys.unlocked.size()
+	netz.schluessel = "%032x" % (1000 + nummer); netz.will_mitspielen = nummer == 1      # beide laufen auf demselben Gerät
 	ok(netz.beitreten("Gast%d" % nummer, "ws://127.0.0.1:%d" % PORT, code), "beitreten")
 	await bis(func(): return netz.stand == "drin" and GameState.is_playing(), 60.0)
 	ok(GameState.gast and netz.stand == "drin", "Gast %d ist drin" % nummer)
@@ -188,6 +192,7 @@ func _mitbauen(bericht: Dictionary) -> void:
 	var leiste: Control = gc.get_node("GameUI/UIRoot/BuildMenu")
 	if gc._fp_mode: gc._toggle_fp_mode()
 	await ruhe(0.2); bericht["leiste_vorher"] = leiste.visible
+	bericht["bittet"] = netz.spieler[netz.nr]["bittet"]
 	await bis(func(): return GameState.gast_baut, 60.0)
 	await ruhe(0.3); bericht["leiste"] = leiste.is_visible_in_tree() and leiste.process_mode == Node.PROCESS_MODE_INHERIT
 	var texte: Array = []; var hoeren := func(t: String, _c: Color): texte.append(t)
@@ -264,7 +269,7 @@ func _auftraege_allein() -> void:
 func _boese_wuensche() -> void:
 	var h: Vector2i = ColonySys.get_hall_tile(0); var p: Vector2i = gc._find_free_tile_ring(h.x, h.y, gc.world, 2, 10)
 	var stand := func() -> int: return [BuildingSys.serialize(), RailSys.lines, RailSys.rails, TechTreeSys.serialize(), ColonySys.serialize(), FarmSys.fields.keys()].hash()
-	GameState.set_game_speed(0.0); await ruhe(0.3); var vor: int = stand.call()
+	netz.spieler[2]["baut"] = true; GameState.set_game_speed(0.0); await ruhe(0.3); var vor: int = stand.call()
 	for w in [null, 7, "x", [], [0], [0, 1], ["0", []], [0, [[]]], [0, [["quit"]]], [0, [["_exit_tree"]]], [0, [[5, 5]]], [0, [["bauen"]]], [0, [["bauen", p.x, p.y]]], [0, [["bauen", float(p.x), p.y, "HOUSE"]]],
 			[0, [["bauen", -5, 3, "HOUSE"]]], [0, [["bauen", 99999999, 0, "HOUSE"]]], [0, [["bauen", p.x, p.y, "GIBTESNICHT"]]], [0, [["bauen", p.x, p.y, "X".repeat(500)]]], [99, [["bauen", p.x, p.y, "HOUSE"]]], [-1, [["bauen", p.x, p.y, "HOUSE"]]],
 			[0, [["weg", p.x, p.y, "GOLD", true]]], [0, [["gleis", p.x, p.y, "ALLES", true]]], [0, [["linie_weg", 555]]], [0, [["halt_weg", 1, -1]]], [0, [["fracht_ware", 1, 999, "WOOD"]]], [0, [["zug_weg", 12345]]], [0, [["forschen", "NIX"]]], [0, [["verkaufen", h.x, h.y]]], [0, [["kolonie_name", 0, "  "]]]]:
@@ -276,8 +281,62 @@ func _boese_wuensche() -> void:
 	for i in 30: viele.append(["kolonie_name", 0, "Flut%d" % i])
 	for i in 20: _wunsch(2, [0, viele])
 	ok(netz.spieler[2]["guthaben"] < 1.0, "Zu viele Wünsche auf einmal werden abgeschnitten"); ColonySys.rename(0, "Zusammen")
-	netz.gaeste_bauen = false; netz.spieler[2]["guthaben"] = 120.0; vor = stand.call()
+	netz.spieler[2]["baut"] = false; netz.spieler[2]["guthaben"] = 120.0; vor = stand.call()
 	_wunsch(2, [0, [["bauen", p.x, p.y, "HOUSE"], ["kolonie_name", 0, "Meins"]]]); ok(stand.call() == vor, "Ohne Erlaubnis geht kein Wunsch durch")
+
+# ── Wiederkommen ────────────────────────────────────────────────────────────
+
+## Ein Gast ohne Spiel: nur die Leitung
+func _leitung(key: String, bittet: bool, port: int) -> WebSocketPeer:
+	var w: WebSocketPeer = await _verbinde(port); var vorher: Array = netz.spieler.keys()
+	_melde(w, {"v": 1, "rolle": "gast", "raum": netz.code, "name": "Mia"}); await bis(func(): w.poll(); return netz.spieler.keys() != vorher, 3.0)
+	var b := PackedByteArray([Mehrspieler.P_ANMELDEN]); b.append_array(key.md5_buffer()); b.append(1 if bittet else 0); w.send(b)
+	await bis(func(): w.poll(); return netz.spieler.has(netz.spieler.keys().max()) and netz.spieler[netz.spieler.keys().max()]["welt"], 3.0)
+	return w
+
+func _wiederkommen() -> void:
+	var port: int = PORT + 5
+	gc.call("start_new_game", "SMALL", "netz2", "Netz"); var tut: Node = gc.get_node_or_null("GameUI/UIRoot/Tutorial")
+	if tut != null: tut.call("_finish")
+	GameState.set_state(GameState.State.PLAYING); if gc._fp_mode: gc._toggle_fp_mode()
+	ok(netz.bekannte.is_empty(), "Eine neue Welt kennt noch niemanden")
+	ok(netz.eroeffnen("Leander", "", false, port), "Raum eröffnen"); await bis(func(): return netz.stand == "drin", 5.0)
+	var a: WebSocketPeer = await _leitung("mia", true, port); var s: Dictionary = netz.spieler[1]
+	ok(s["bittet"] and not s["baut"] and netz._anfrage.visible, "Neuer Gast: darf noch nichts und fragt")
+	netz.erlauben(1, false); a.send(PackedByteArray([Mehrspieler.P_BITTE])); await bis(func(): a.poll(); return s["bittet"], 1.0)
+	ok(not s["bittet"], "Nach einem Nein darf man nicht sofort wieder fragen"); s["gebeten"] = -20000
+	a.send(PackedByteArray([Mehrspieler.P_BITTE])); await bis(func(): a.poll(); return s["bittet"], 2.0); ok(s["bittet"], "Später schon")
+	netz.erlauben(1, true); netz._vom_gast(PackedByteArray([1, Mehrspieler.P_BEREIT]))
+	var o: Vector3 = gc.renderer.tile_to_world3d(20, 24); var p := PackedByteArray(); p.resize(Mehrspieler.POS_BYTES + 1); p[0] = 1; p[1] = Mehrspieler.P_POS
+	p.encode_float(2, o.x); p.encode_float(6, o.y); p.encode_float(10, o.z); p[18] = 1; p.encode_s16(19, -1); p.encode_s16(21, -1); netz._vom_gast(p)
+	# Dasselbe Gerät noch einmal, während das erste spielt
+	var z: WebSocketPeer = await _leitung("mia", false, port); ok(netz.spieler[2]["wer"] == "" and not netz.spieler[2]["baut"], "Zweites Spiel auf demselben Gerät bekommt keine fremden Rechte")
+	ok(netz.spieler[2]["farbe"] != s["farbe"], "und eine andere Farbe"); z.close(); await bis(func(): z.poll(); a.poll(); return not netz.spieler.has(2), 3.0)
+	# Leitung hängt, Gast kommt neu
+	netz.spieler[1]["zuletzt"] -= 5000; var c: WebSocketPeer = await _leitung("mia", true, port)
+	await bis(func(): a.poll(); c.poll(); return not netz.spieler.has(1), 3.0)
+	ok(not netz.spieler.has(1) and netz.spieler[2]["baut"] and not netz.spieler[2]["bittet"] and netz.spieler[2]["farbe"] == 1, "Nach einem Abbruch: gleiches Recht, gleiche Farbe, die alte Verbindung ist weg")
+	c.close(); await bis(func(): c.poll(); return netz.spieler.size() == 1, 3.0)
+	# Speichern, alles vergessen, laden
+	ok(SaveSys.save("netztest_wieder", gc), "Speichern"); netz.verlassen(); netz.bekannte = {}
+	ok(SaveSys.load_game("netztest_wieder", gc) and netz.bekannte.size() == 1, "Nach dem Laden kennt die Welt ihren Mitspieler")
+	var roh: String = FileAccess.get_file_as_string(SaveSys.SAVE_DIR + "netztest_wieder.json"); ok(not roh.contains("mia".md5_text()), "Der Schlüssel selbst steht nicht im Spielstand")
+	var datei: String = OS.get_user_data_dir() + "/netztest.fkw"
+	ok(SaveSys.export_fkw_file("netztest_wieder", datei) == "" and not (FKWCodec.decode(FileAccess.get_file_as_bytes(datei)).get("save", {"mitspieler": 1}) as Dictionary).has("mitspieler"), "Export aus der Weltauswahl: keine Mitspieler darin")
+	ok(SaveSys.export_current_fkw(gc, datei) == "" and not (FKWCodec.decode(FileAccess.get_file_as_bytes(datei)).get("save", {"mitspieler": 1}) as Dictionary).has("mitspieler"), "Export aus dem Pausenmenü: keine Mitspieler darin")
+	DirAccess.remove_absolute(datei)
+	GameState.set_state(GameState.State.PLAYING); netz.eroeffnen("Leander", "", false, port + 1); await bis(func(): return netz.stand == "drin", 5.0)
+	var d: WebSocketPeer = await _leitung("mia", true, port + 1); s = netz.spieler[1]
+	ok(s["baut"] and not s["bittet"] and s["farbe"] == 1 and Vector2(s["platz"].x, s["platz"].z).distance_to(Vector2(o.x, o.z)) < 0.2, "Am nächsten Tag: Recht, Farbe und Platz sind wieder da")
+	netz.entfernen(1); await bis(func(): d.poll(); return not netz.spieler.has(1), 3.0); var e: WebSocketPeer = await _leitung("mia", true, port + 1)
+	ok(not netz.spieler[1]["baut"] and netz.spieler[1]["bittet"], "Wer entfernt wurde, muss wieder fragen")
+	netz._vom_gast(PackedByteArray([1, Mehrspieler.P_ANMELDEN, 1])); netz.verlassen()
+	netz.deserialize({"kurz": {}, "a".repeat(64): 5, "b".repeat(64): {"baut": "ja"}, "c".repeat(64): {"baut": true, "farbe": 99, "x": "nix", "name": 7}})
+	ok(netz.bekannte.size() == 1 and netz.bekannte["c".repeat(64)]["farbe"] == 3 and not netz.bekannte["c".repeat(64)].has("x"), "Kaputte Einträge im Spielstand schaden nicht"); e.close()
+	# Der Gast steht wieder dort, wo er war
+	netz._neben_rathaus(); netz._an_platz(Vector3(o.x, 0, o.z)); ok(Vector2(gc.player.global_position.x - o.x, gc.player.global_position.z - o.z).length() < 0.3, "Gast steht wieder an seinem Platz")
+	netz._an_platz(Vector3(NAN, 0, 1e9)); ok(gc.player.global_position.is_finite(), "Unmöglicher Platz: verworfen")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(SaveSys.SAVE_DIR + "netztest_wieder.json"))
 
 func _gastgeber() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://netztest_gebaut"))
@@ -315,7 +374,10 @@ func _gastgeber() -> void:
 	for r in ["WOOD", "STONE", "PLANKS", "IRON", "TOOLS"]: ResourceSys.force_add(r, 500.0)
 	var meldungen: Array = []; var hoeren := func(t: String, _c: Color): meldungen.append(t)
 	GameState.notification_requested.connect(hoeren); GameState.set_placement("BUILDING", "SAWMILL")
-	var aktiv: int = ColonySys.active_id; netz.gaeste_bauen = true; await bis(func(): return FileAccess.file_exists("user://netztest_gebaut"), 45.0)
+	var aktiv: int = ColonySys.active_id; var g1: int = 1 if netz.spieler[1]["name"] == "Gast1" else 2
+	ok(netz.spieler[g1]["bittet"] and not netz.spieler[3 - g1]["bittet"] and netz._anfrage.visible, "Nur wer mitspielen will, fragt, und der Gastgeber sieht die Karte")
+	(netz._anfrage.find_child("Ja", true, false) as Button).pressed.emit(); ok(netz.spieler[g1]["baut"] and not netz.spieler[3 - g1]["baut"] and not netz._anfrage.visible, "Erlaubt ist es nur für diesen einen")
+	await bis(func(): return FileAccess.file_exists("user://netztest_gebaut"), 45.0)
 	ok(GameState.placement_mode == "BUILDING", "Der Gastgeber behält sein Bauwerkzeug, während der Gast baut"); GameState.cancel_placement()
 	ok(meldungen.filter(func(t): return "verkauft" in t or "Rathaus" in t).is_empty(), "Meldungen zu Wünschen sieht nur der Gast")
 	ok(GameState.dev_all_buildings and ColonySys.active_id == aktiv and ResourceSys.current_colony == aktiv and not Auftraege.fuer_gast and not GameState.umleiten.is_valid(), "Danach ist beim Gastgeber alles wie vorher")
@@ -333,7 +395,7 @@ func _gastgeber() -> void:
 		ok(g["farben"] == farben, "Gast %d sieht alle, auch sich selbst, in denselben Farben wie der Gastgeber" % n)
 		ok(g["platz"] == "" and not g["gespeichert"] and g["erfolge"] == 0, "Gast %d kann nicht bauen, speichern oder Erfolge holen" % n)
 		if n == 1:
-			print("       ", g.get("texte")); ok(not g["leiste_vorher"] and g["leiste"], "Bauleiste erst nach der Erlaubnis")
+			print("       ", g.get("texte")); ok(g["bittet"] and not g["leiste_vorher"] and g["leiste"], "Bauleiste erst nach der Erlaubnis")
 			ok(g["haus"] and g["werkzeug_weg"], "Gast baut ein Haus (nach %d ms zu sehen)" % g["haus_ms"])
 			ok(g["wege"] == [true, true, true], "Gast legt Weg, Gleis und Feld %s (%d ms)" % [g["wege"], g["wege_ms"]])
 			ok(g["namen"] == ["Gästebahn", "Zusammen"], "Gast legt eine Linie an und benennt um %s" % [g["namen"]])

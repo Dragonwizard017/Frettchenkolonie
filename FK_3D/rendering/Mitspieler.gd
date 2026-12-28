@@ -10,7 +10,7 @@ var _yaw: float = 0.0
 var _blick: float = 0.0
 var _schild: Label3D = null
 
-## nr: Spielernummer, von ihr hängt die Farbe ab (FerretLook.SPIELER)
+## nr: Nummer der Farbe (FerretLook.SPIELER)
 func einrichten(wer: String, nr: int) -> void:
 	_figur = WorldRenderer3D.FERRET_SCENE.instantiate() as Node3D
 	_figur.scale = Vector3.ONE * WorldRenderer3D.FERRET_MODEL_SCALE; add_child(_figur)

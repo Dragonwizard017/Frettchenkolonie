@@ -81,6 +81,7 @@ func _ready() -> void:
 			var k := Vector2i(_zuletzt.tile_x, _zuletzt.tile_y); BuildingSys.sell(_zuletzt, gc.world); gc.renderer.remove_building(k.x, k.y); _zuletzt = null
 			for i in 3: await get_tree().process_frame
 	if ordner == "" and (teil == "" or teil.begins_with("1/")): await _sonderfaelle()
+	if ordner == "" and (teil == "" or teil.begins_with("2/")): await _rundherum(["HOUSE", "SAWMILL", "WAREHOUSE"])
 	print("[TEST] FERTIG - %d Fehler" % fehler); get_tree().quit(1 if fehler > 0 else 0)
 
 func _pruefen(id: String, eben: bool) -> void:
@@ -171,6 +172,45 @@ func _pruefen(id: String, eben: bool) -> void:
 	for i in 10: await schritt()                                             # erst nach einigen Bildern messen, sonst zählt ein Ruckler als Fehler
 	ok(is_equal_approx(p.duck, 1.0), "%s: wieder aufgerichtet" % id)
 
+## Läuft dicht um Häuser herum: Niemand darf versetzt werden oder im Raum landen, der nicht durch die Tür geht
+func _rundherum(ids: Array) -> void:
+	var im: InteriorManager = gc.innen; var p: PlayerController = gc.player
+	for id in ids:
+		var b: BuildingEntity = haus(id, true)
+		if b == null: ok(false, "%s: kein Bauplatz" % id); continue
+		im.tueren_pruefen()
+		var t: DoorPortal = im._tueren.get(b)
+		if t == null: ok(false, "%s: keine Tür" % id); continue
+		if not bool(gc._fp_mode): gc.call("_toggle_fp_mode")
+		if im.drinnen: im._hinausstellen()
+		for bahn in [[Vector3(1.35, 0, -2.4), Vector3(1.35, 0, 1.6)], [Vector3(-1.35, 0, -2.4), Vector3(-1.35, 0, 1.6)], [Vector3(1.35, 0, 1.6), Vector3(1.35, 0, -2.4)],
+				[Vector3(-1.8, 0, -2.3), Vector3(1.8, 0, -2.3)], [Vector3(0.05, 0, -2.6), Vector3(0.05, 0, 0.6)], [Vector3(1.8, 0, 0.0), Vector3(-1.8, 0, 0.0)]]:
+			var a: Vector3 = t.global_transform * bahn[0]; var z: Vector3 = t.global_transform * bahn[1]
+			p.teleport_to(a, atan2(a.x - z.x, a.z - z.z)); p.global_position.y -= 0.7
+			for i in 120:
+				await get_tree().physics_frame
+				if im.raum != null and im.gebaeude == b and i > 25: break
+			var letzte: Vector3 = p.global_position; var sprung: float = 0.0; var wo := Vector3.ZERO; var rein: bool = false; var tief: float = 0.0
+			taste("move_up", true)
+			for i in 90:
+				await get_tree().physics_frame
+				var d: float = Vector2(p.global_position.x - letzte.x, p.global_position.z - letzte.z).length()
+				if im.drinnen and not rein: rein = true
+				elif d > sprung: sprung = d; wo = t.global_transform.affine_inverse() * letzte
+				if im.drinnen: tief = minf(tief, p.global_position.y + 300.0)
+				letzte = p.global_position
+			taste("move_up", false)
+			ok(sprung < 0.4 and not rein and tief > -1.0, "%s: von %s nach %s an der Tür vorbei (größter Schritt %.2f m bei %s, offen %.1f, drin %s, Tiefe %.1f)" % [id, bahn[0], bahn[1], sprung, wo, t.offen, rein, tief])
+			if im.drinnen: im._hinausstellen()
+	# Sicherheitsnetz: neben dem Raum gibt es keinen Boden
+	var h: BuildingEntity = haus("HOUSE", true); im.tueren_pruefen(); im.hinlaufen(h)
+	for i in 600:
+		await get_tree().process_frame
+		if im.gebaeude == h and im.raum != null: break
+	im._wechseln(true); p.global_position = im.raum.global_position + Vector3(6.0, 0.0, 3.0)
+	for i in 5: await get_tree().physics_frame
+	ok(not im.drinnen and p.global_position.y > -50.0, "Neben den Raum geraten: steht wieder vor der Tür")
+
 ## Kolonie-Ansicht, Speichern, Verkaufen und Laden, während man drinnen ist
 func _sonderfaelle() -> void:
 	var im: InteriorManager = gc.innen; var p: PlayerController = gc.player
@@ -194,7 +234,7 @@ func _sonderfaelle() -> void:
 		ok(im.portal._kamera.cull_mask & (im.portal._flaeche_aussen.layers | im.portal._flaeche_innen.layers) == 0, "Durchblick-Kamera sieht die Türflächen nicht (%s)" % ("hinaus" if seite else "hinein"))
 	ok(p.camera.cull_mask & im.portal._flaeche_aussen.layers != 0, "Spieler sieht die Türfläche")
 	im.portal.offen = offen
-	im._wechseln(true)
+	p.global_position = t.global_transform * Vector3(0.0, 0.0, -0.05); im._wechseln(true); p.global_position = im.raum.global_position + Vector3(0.0, 0.1, -4.5)      # weit genug hinein, dass die Tür zufällt
 	for i in 80: await get_tree().process_frame
 	ok(im.drinnen and not (gc._sun_light as Light3D).visible, "Tür zu: draußen wird nicht mehr beleuchtet")
 	var s: Array = (gc.call("serialize_player") as Dictionary)["pos"]

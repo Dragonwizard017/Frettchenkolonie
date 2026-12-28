@@ -190,6 +190,7 @@ func _ng_found_colony() -> void:
 	ColonySys.init()       # Feature (v16.0, Kolonie-Fundament)
 	GoalSys.init()         # Feature (v16.16, Ziele-Liste)
 	RailSys.init()         # Feature (v16.2, Schiene)
+	if netz != null: netz.bekannte = {}      # Mitspieler gehören zur Welt
 	ColonySys.rename(0, current_world_name)
 	FarmSys.init()         # Feature (v14.5, Timberborn-Feld-System)
 	WaterSys.init(world, world_gen.w, world_gen.h)
