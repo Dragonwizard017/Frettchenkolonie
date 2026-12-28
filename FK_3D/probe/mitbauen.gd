@@ -8,7 +8,7 @@ func neues() -> Array: return [
 	"Dann haben Gäste die Bauleiste und die Fenster. Bezahlt wird aus dem gemeinsamen Lager.",
 	"Der Gastgeber prüft jeden Wunsch. Meldungen dazu sieht nur, wer gebaut hat.",
 	"Der Schalter „Server über Tailscale“ ersetzt das Abtippen der Adresse.",
-	"Alle Spieler haben dieselbe Farbe, und Gäste gehen durch die Türen.",
+	"Jeder Spieler hat eine eigene Farbe, die bei allen gleich aussieht. Gäste gehen durch die Türen.",
 ]
 
 func liste() -> Array: return [
@@ -19,7 +19,7 @@ func liste() -> Array: return [
 	{"text": "Der Gast klickt ein Gebäude an, ändert die Arbeiter, baut es aus und verkauft eins.", "wo": "saege"},
 	{"text": "Der Gast erforscht etwas: Beim Gastgeber ist es auch erforscht."},
 	{"text": "Der Gastgeber schaltet das Mitbauen aus: Beim Gast verschwindet die Bauleiste."},
-	{"text": "Als Frettchen: Alle haben dieselbe Farbe, der Gast kommt durch die Tür hinein und hinaus.", "wo": "saege", "frettchen": true},
+	{"text": "Jeder hat seine Farbe (Gastgeber blau, erster Gast gelb), auf beiden Geräten gleich. Der Gast kommt durch die Tür hinein und hinaus.", "wo": "saege", "frettchen": true},
 	{"text": "iPhone: als Gast mitbauen. Lässt es sich gut treffen und bedienen?"},
 ]
 

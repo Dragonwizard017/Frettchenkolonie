@@ -9,6 +9,10 @@ extends RefCounted
 const TEILE: PackedScene = preload("res://assets/ferret_teile.glb")
 const FELLE: Array = ["Honig", "Zimt", "Schoko", "Vanille", "Asche", "Silberblau"]
 const FELL_ICH: int = 5                                     # Silberblau trägt nur das Frettchen-Ich
+## Mehrspieler: Farbe und Fell je Spielernummer (0 = Gastgeber). Alle sehen einen Spieler gleich, auch er sich selbst.
+const SPIELER: Array = [
+	{"farbe": Color("4c8fe0"), "fell": 5}, {"farbe": Color("ffc928"), "fell": 3, "ton": Color("ffe88c")},
+	{"farbe": Color("6cc04a"), "fell": 3, "ton": Color("b4f09a")}, {"farbe": Color("ee5f8f"), "fell": 3, "ton": Color("ffb8d2")}]
 const FELL_GEWICHT: Array = [32, 22, 18, 14, 14]
 ## [Gewicht, Kleidungsstücke]
 const OUTFITS: Array = [
@@ -20,6 +24,8 @@ const BLUETEN: Array = [Color("ff8fa3"), Color("fff4e0"), Color("ffb03a"), Color
 ## Was ein Accessoire verdeckt: Slot -> Kleidungsstücke, die dann wegbleiben.
 const VERDECKT: Dictionary = {"HEAD": ["Strohhut", "Blume"], "NECK": ["Halsband", "Halstuch"], "BACK": ["Rucksack", "Decke", "Gurt", "Taschen", "Halsband", "Halstuch"], "FACE": []}
 
+static var spieler_nr: int = -1          # in einem Raum die eigene Nummer, sonst -1 (setzt nur Mehrspieler)
+static var _toene: Dictionary = {}       # [Material, Ton] -> gefärbtes Material
 static var _netze: Dictionary = {}       # Name -> Mesh
 static var _skin: Skin = null
 static var _farben: Dictionary = {}      # Farbe -> Material, von allen Frettchen geteilt
@@ -56,6 +62,19 @@ static func _stoff(vorlage: Material, farbe: Color) -> Material:
 		_farben[farbe] = m
 	return _farben[farbe]
 
+static func _toenen(vorlage: Material, ton: Color) -> Material:
+	if not vorlage is BaseMaterial3D: return null
+	var k: Array = [vorlage, ton]
+	if not _toene.has(k):
+		var m: BaseMaterial3D = vorlage.duplicate() as BaseMaterial3D
+		m.albedo_color = m.albedo_color * ton
+		_toene[k] = m
+	return _toene[k]
+
+static func spieler(nr: int) -> Dictionary:
+	var d: Dictionary = (SPIELER[posmod(nr, SPIELER.size())] as Dictionary).duplicate()
+	d["teile"] = ["Halstuch"]; return d
+
 ## Zieht ein Frettchen (Instanz von ferret.glb) komplett neu an. acc = Accessoires aus FerretAccessories.
 static func anziehen(inst: Node3D, look: Dictionary, acc: Array = []) -> void:
 	_laden()
@@ -68,6 +87,8 @@ static func anziehen(inst: Node3D, look: Dictionary, acc: Array = []) -> void:
 	if koerper != null:
 		if not koerper.has_meta("honig"): koerper.set_meta("honig", koerper.mesh)
 		koerper.mesh = _netze.get("Fell_%d" % int(look.get("fell", 0)), koerper.get_meta("honig")) as Mesh
+		for i in koerper.mesh.get_surface_count():
+			koerper.set_surface_override_material(i, _toenen(koerper.mesh.surface_get_material(i), look["ton"]) if look.has("ton") else null)
 	var weg: Array = []
 	for aid in acc: weg.append_array(VERDECKT.get(str(FerretAccessories.get_accessory(str(aid)).get("slot", "")), []))
 	for t in look.get("teile", []):
@@ -100,8 +121,9 @@ static func _anlegen(skel: Skeleton3D, aid: String) -> void:
 		(g as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 ## Das Frettchen-Ich: eigenes Fell, dazu die ausgerüsteten Accessoires. Ohne Accessoires trägt es ein rotes Halstuch.
+## Im Mehrspieler trägt es seine Spielerfarbe.
 static func ich(inst: Node3D) -> void:
 	var acc: Array = []
 	for slot in PlayerAccessories.equipped:
 		if str(PlayerAccessories.equipped[slot]) != "": acc.append(str(PlayerAccessories.equipped[slot]))
-	anziehen(inst, {"fell": FELL_ICH, "teile": ["Halstuch"], "farbe": STOFF[0]}, acc)
+	anziehen(inst, spieler(spieler_nr) if spieler_nr >= 0 else {"fell": FELL_ICH, "teile": ["Halstuch"], "farbe": STOFF[0]}, acc)

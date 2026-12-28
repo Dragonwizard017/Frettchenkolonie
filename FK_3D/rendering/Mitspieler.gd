@@ -2,7 +2,6 @@ class_name Mitspieler
 extends Node3D
 ## Das Frettchen eines anderen Spielers, mit Namen darüber. Bewegt sich weich zu der Stelle, die zuletzt gemeldet wurde.
 
-const FARBE: Color = Color("f2a93b")      # für alle gleich, den Unterschied macht der Name
 var _figur: Node3D = null
 var _anim: AnimationPlayer = null
 var _neu: bool = true
@@ -10,14 +9,15 @@ var _yaw: float = 0.0
 var _blick: float = 0.0
 var _schild: Label3D = null
 
-func einrichten(wer: String) -> void:
+## nr: Spielernummer, von ihr hängt die Farbe ab (FerretLook.SPIELER)
+func einrichten(wer: String, nr: int) -> void:
 	_figur = WorldRenderer3D.FERRET_SCENE.instantiate() as Node3D
 	_figur.scale = Vector3.ONE * WorldRenderer3D.FERRET_MODEL_SCALE; add_child(_figur)
 	_anim = _figur.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	FerretAnimUtil.ensure_loops(_anim)
-	FerretLook.anziehen(_figur, {"fell": 0, "teile": ["Halstuch"], "farbe": FARBE})
+	FerretLook.anziehen(_figur, FerretLook.spieler(nr))
 	var l := Label3D.new(); l.name = "Name"; l.text = wer; l.font = UITheme.font_title(); l.font_size = 48; l.pixel_size = 0.0065; l.outline_size = 14
-	l.modulate = FARBE.lightened(0.25); l.outline_modulate = UITheme.C_PANEL_DEEP
+	l.modulate = (FerretLook.spieler(nr)["farbe"] as Color).lightened(0.25); l.outline_modulate = UITheme.C_PANEL_DEEP
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED; l.no_depth_test = true; l.position.y = 1.55; add_child(l); _schild = l
 	visible = false
 

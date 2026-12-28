@@ -182,5 +182,6 @@ func _raum_zeigen() -> void:
 	for n in _netz.spieler:
 		var z := HBoxContainer.new(); _liste.add_child(z)
 		var l := UITheme.lbl(str(_netz.spieler[n]["name"]) + ("" if n == 0 or _netz.spieler[n]["bereit"] else " (lädt)")); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; z.add_child(l)
+		l.add_theme_color_override("font_color", (FerretLook.spieler(n)["farbe"] as Color).lightened(0.25))
 		if n != 0:
 			var b := UITheme.btn("Entfernen", "GhostButton", Vector2(0, 40)); b.pressed.connect(_netz.entfernen.bind(n)); z.add_child(b)

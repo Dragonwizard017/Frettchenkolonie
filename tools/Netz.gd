@@ -141,6 +141,7 @@ func _gast(code: String, nummer: int) -> void:
 			letzte[i] = e.pos
 	if nummer == 1: await _mitbauen(bericht)
 	dauer.sort(); bericht["bild_ms"] = dauer[dauer.size() * 95 / 100]; bericht["bewegt"] = bewegt
+	bericht["farben"] = _alle_farben()
 	bericht["mitspieler"] = netz.spieler.size(); bericht["figuren"] = netz._figuren.size()
 	# Der Gastgeber hält jetzt an und ändert nichts mehr, siehe _gastgeber
 	await bis(func(): return FileAccess.file_exists("user://netztest_jetzt"), 60.0)
@@ -209,6 +210,18 @@ func _starte(code: String, nummer: int) -> int:
 func _lade(datei: String) -> Dictionary:
 	if not FileAccess.file_exists(datei): return {}
 	var f := FileAccess.open(datei, FileAccess.READ); return f.get_var() if f.get_length() > 0 else {}
+
+## Fell und Halstuch, wie sie wirklich an der Figur hängen
+static func _farbe(figur: Node) -> String:
+	var k: MeshInstance3D = figur.find_child("Frettchen", true, false); var t: MeshInstance3D = figur.find_child("Kleid_Halstuch", true, false); var ton: Array = []
+	for m in [k, t]:
+		for i in m.mesh.get_surface_count(): ton.append((m.get_active_material(i) as BaseMaterial3D).albedo_color.to_html())
+	return "%s %s" % [k.mesh.get_faces().size(), ton]
+
+func _alle_farben() -> Array:
+	var aus: Array = []
+	for n in 3: aus.append(_farbe(gc.player.ferret_visual if n == netz.nr else netz._figuren[n]))
+	return aus
 
 func _wunsch(gast: int, was: Variant) -> void:
 	var b := PackedByteArray([gast, Mehrspieler.P_WUNSCH]); b.append_array(var_to_bytes(was)); netz._vom_gast(b)
@@ -296,10 +309,12 @@ func _gastgeber() -> void:
 	GameState.set_game_speed(0.0); await ruhe(9.5); GameState.hud_update_requested.emit(); await ruhe(0.5)
 	var ich: Dictionary = abbild(); FileAccess.open("user://netztest_jetzt", FileAccess.WRITE).close()
 	await bis(func(): return not _lade(DATEI % 1).is_empty() and not _lade(DATEI % 2).is_empty(), 30.0)
+	var farben: Array = _alle_farben(); ok(farben[0] != farben[1] and farben[1] != farben[2] and farben[0] != farben[2], "Jeder Spieler hat eine eigene Farbe %s" % [farben])
 	for n in [1, 2]:
 		var g: Dictionary = _lade(DATEI % n)
 		if g.is_empty(): ok(false, "Gast %d hat keinen Bericht geschickt" % n); continue
 		ok(g["fehler"] == 0 and g["mitspieler"] == 3 and g["figuren"] == 2, "Gast %d sieht die beiden anderen" % n)
+		ok(g["farben"] == farben, "Gast %d sieht alle, auch sich selbst, in denselben Farben wie der Gastgeber" % n)
 		ok(g["platz"] == "" and not g["gespeichert"] and g["erfolge"] == 0, "Gast %d kann nicht bauen, speichern oder Erfolge holen" % n)
 		if n == 1:
 			print("       ", g.get("texte")); ok(not g["leiste_vorher"] and g["leiste"], "Bauleiste erst nach der Erlaubnis")

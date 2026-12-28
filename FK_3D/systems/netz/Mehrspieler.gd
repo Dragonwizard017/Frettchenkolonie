@@ -123,7 +123,7 @@ func verlassen(grund: String = "") -> void:
 func _aufraeumen() -> void:
 	if vermittler != null: vermittler.beenden(); vermittler.queue_free(); vermittler = null
 	if GameState.gast: _sperren(false)
-	rolle = ""; stand = "aus"; code = ""; nr = 0
+	rolle = ""; stand = "aus"; code = ""; nr = 0; _faerben(-1)
 	for f in _figuren.values(): (f as Node).queue_free()
 	for d in [_figuren, spieler, _nummern, _bekannt, _haus, _leute, _raus, _frettchen, _ziel, _zuege, _takt_alt]: (d as Dictionary).clear()
 	_wuensche = []; _eile = false; _eil_kacheln = {}
@@ -165,10 +165,10 @@ func _text(b: PackedByteArray) -> void:
 		"raum":
 			if rolle != "gastgeber": return
 			code = Vermittler.code_saeubern(str(d.get("code", ""))); stand = "drin"
-			spieler = {0: _neuer_spieler(mein_name)}
+			spieler = {0: _neuer_spieler(mein_name)}; _faerben(0)
 		"drin":
 			if rolle != "gast": return
-			nr = n; stand = "laedt"
+			nr = n; stand = "laedt"; _faerben(n)
 		"kommt":
 			if rolle != "gastgeber" or n < 1 or n > Vermittler.MAX_GAESTE: return
 			spieler[n] = _neuer_spieler(Vermittler.name_saeubern(str(d.get("name", ""))))
@@ -179,6 +179,12 @@ func _text(b: PackedByteArray) -> void:
 			GameState.notify("%s ist gegangen." % spieler[n]["name"])
 			spieler.erase(n); _raus.erase(n); _figur_weg(n)
 	geaendert.emit()
+
+## Das eigene Frettchen trägt die Farbe, in der es auch die anderen sehen. -1 = nicht im Raum, normales Aussehen
+func _faerben(n: int) -> void:
+	if FerretLook.spieler_nr == n: return
+	FerretLook.spieler_nr = n
+	PlayerAccessories.equipment_changed.emit()          # Figur und Vorschaubild ziehen sich neu an
 
 static func _neuer_spieler(n: String) -> Dictionary:
 	return {"name": n, "pos": Vector3.ZERO, "yaw": 0.0, "sichtbar": false, "bereit": false, "guthaben": WUNSCH_TEMPO * 3.0}
@@ -756,7 +762,7 @@ func _figuren_zeigen(dt: float) -> void:
 	for n in spieler:
 		if n == nr: continue
 		if not _figuren.has(n):
-			var m := Mitspieler.new(); m.name = "Mitspieler%d" % n; gc.add_child(m); m.einrichten(str(spieler[n]["name"])); _figuren[n] = m
+			var m := Mitspieler.new(); m.name = "Mitspieler%d" % n; gc.add_child(m); m.einrichten(str(spieler[n]["name"]), n); _figuren[n] = m
 		(_figuren[n] as Mitspieler).zeigen(spieler[n], dt)
 
 func _figur_weg(n: int) -> void:
