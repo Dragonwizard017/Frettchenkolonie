@@ -1997,7 +1997,7 @@ func _arbeitsort(fe: FerretEntity) -> Dictionary:
 			if clip == "Chop" and _tree_nodes.has(key):          # große Bäume brauchen mehr Abstand
 				r = clampf(float(_tree_nodes[key]["base_scale"]) / TREE_BASE_SCALE, 0.75, 1.3)
 			var weg: Vector3 = Vector3(-0.80, 0.0, 0.60) if posmod(fe.look_seed, 2) == 0 else Vector3(0.60, 0.0, -0.80)
-			return {"ort": mitte + weg * r, "blick": atan2(-weg.x, -weg.z), "platz": true}
+			return {"ort": mitte + weg * r, "blick": atan2(-weg.x, -weg.z), "platz": not fe.aufgabe in ["PFLEGEN", "GIESSEN"]}   # auf dem Feld steht kein eigenes Beet
 		"BUILDING", "TO_SITE":
 			if fe.construction_site == null: return {}
 			kachel = Vector2i((fe.construction_site as BuildingEntity).tile_x, (fe.construction_site as BuildingEntity).tile_y)
@@ -2172,6 +2172,7 @@ func update_ferrets(ferrets: Array, dt: float = 0.016) -> void:
 		_ferret_root.add_child(inst)
 		_ferret_nodes.append(inst)
 
+	var schnitte: Dictionary = {}          # Feld -> wie weit es gerade abgeerntet ist
 	# Überschüssige Nodes verstecken
 	for i in _ferret_nodes.size():
 		var fn: Node3D = _ferret_nodes[i] as Node3D
@@ -2275,6 +2276,7 @@ func update_ferrets(ferrets: Array, dt: float = 0.016) -> void:
 			var dir: Vector2 = fe.target_pos - fe.pos
 			if dir.length() > 0.05 and not is_idle_at_work:
 				fn.rotation.y = atan2(dir.x, dir.y) + FERRET_ROT_OFFSET
+		if fe.schnitt() >= 0.0: schnitte[Vector2i(fe.harvest_tile)] = fe.schnitt()
 		_update_mound(fn, fe, Vector3(wp3.x + sub_x, wp3.y, wp3.z + sub_z))
 
 		# Feature (v11.9, Legendäre Frettchen): Accessoires + "Holy Glow" nur
@@ -2297,6 +2299,9 @@ func update_ferrets(ferrets: Array, dt: float = 0.016) -> void:
 				# sanftes Pulsieren statt starrem Dauerlicht - "i" streut die
 				# Phase zwischen mehreren legendären Frettchen.
 				glow_light.light_energy = 1.0 + 0.45 * absf(sin(Time.get_ticks_msec() * 0.0018 + float(i)))
+	if _pflanzen != null:
+		_pflanzen.schneiden(schnitte)
+		if FarmSys.geaendert: FarmSys.geaendert = false; refresh_fields()      # gesät oder geerntet: sofort zeigen
 
 ## Entfernt Glow-Licht und -Kugel des LegendaryFX-Ankers. Kleidung und Accessoires räumt FerretLook.anziehen() selbst auf.
 func _clear_holy_glow(fn: Node3D) -> void:

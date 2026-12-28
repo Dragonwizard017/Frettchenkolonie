@@ -23,6 +23,7 @@ func _ready() -> void:
 	_versorgung()
 	_balance()
 	_felder()
+	_quellen()
 	_aussehen()
 	_bahn_und_baustelle()
 	_bewegungen()
@@ -344,6 +345,90 @@ func _felder() -> void:
 	ok(fp._halme.multimesh.instance_count == 0, "neue Welt beginnt ohne alte Pflanzen")
 	r.queue_free(); FarmSys.fields = vorher
 
+## v16.34: Bauernhof, Försterei, Jagd und Bewässerung arbeiten vor Ort. Nichts ändert sich, solange kein Frettchen dort steht.
+func _quellen() -> void:
+	print("[TEST] == Arbeit an der Quelle (v16.34)")
+	gc.call("start_new_game", "SMALL", "qa-seed", "QA"); _season(1); PopMgr.ferrets.clear()
+	var w: Array = gc.world
+	for x in range(8, 40): for y in range(8, 40):
+		w[x][y]["biome"] = "PLAINS"; w[x][y]["resource_node"] = null; w[x][y]["water_level"] = 0.0
+	var hof: BuildingEntity = _besetzt("FARMHOUSE", 14, 14, 4)
+	var did: int = hof.district_id
+	for i in 24: FarmSys.register_field(12 + i % 6, 18 + i / 6, did); FarmSys.setze(12 + i % 6, 18 + i / 6, "READY")
+	var fern: Array = [0]; var doppelt: Array = [0]; var geerntet: int = 0; var zeit: float = 0.0
+	for n in 900:
+		var vorher: Dictionary = {}
+		for k in FarmSys.fields: vorher[k] = str(FarmSys.fields[k]["state"])
+		_arbeite([hof], 0.1)
+		var orte: Dictionary = {}
+		for f in hof.assigned_workers:
+			if f.work_state in ["TO_NODE", "HARVESTING"]:
+				if orte.has(f.harvest_tile): doppelt[0] += 1
+				orte[f.harvest_tile] = true
+		for k in FarmSys.fields:
+			if str(FarmSys.fields[k]["state"]) == vorher[k]: continue
+			if vorher[k] == "READY": geerntet += 1
+			zeit = n * 0.1
+			var p := Vector2(FarmSys.fields[k]["tile_x"] + 0.5, FarmSys.fields[k]["tile_y"] + 0.5)
+			if not hof.assigned_workers.any(func(f): return f.pos.distance_to(p) < 0.2): fern[0] += 1
+		if hof.get_local_storage_total() > hof.local_storage_capacity * 0.6: hof.local_storage.clear()
+	ok(geerntet == 24 and FarmSys.get_district_stats(did)["growing"] == 24, "alle 24 reifen Felder in 90 s geerntet und neu gesät (%d, fertig nach %.0f s)" % [geerntet, zeit])
+	ok(fern[0] == 0, "jedes Feld wird von einem Frettchen vor Ort bestellt (%d aus der Ferne)" % fern[0])
+	ok(doppelt[0] == 0, "nie zwei Frettchen am selben Feld")
+	# Wachsen alle Felder, wird gehackt. Ein entferntes Feld bricht die Arbeit ab
+	_arbeite([hof], 0.1, 60)
+	ok(hof.assigned_workers.all(func(f): return f.aufgabe == "PFLEGEN"), "wachsende Felder werden gepflegt")
+	for k in FarmSys.fields.keys(): FarmSys.fields.erase(k)
+	_arbeite([hof], 0.1, 80)
+	ok(hof.assigned_workers.all(func(f): return f.work_state == "WORKING"), "ohne Felder warten alle am Hof")
+	# Volles Lager: es wird nicht geerntet, nichts geht verloren
+	FarmSys.register_field(14, 18, did); FarmSys.setze(14, 18, "READY")
+	for n in 150: hof.local_storage = {"WHEAT": hof.local_storage_capacity}; _arbeite([hof], 0.1)      # auch wenn jemand abträgt: immer voll
+	ok(str(FarmSys.get_field(14, 18)["state"]) == "READY", "bei vollem Lager bleibt das reife Feld stehen")
+	hof.local_storage.clear(); var fe: FerretEntity = hof.assigned_workers[0]
+	for n in 300:
+		_arbeite([hof], 0.1)
+		if hof.assigned_workers.any(func(f): return f.schnitt() > 0.4): break
+	for f in hof.assigned_workers: if f.schnitt() > 0.4: fe = f
+	ok(fe.schnitt() > 0.4, "die Halme fallen während der Ernte nach und nach")
+	fe.update(0.1, w, false)
+	ok(fe.schnitt() < 0.0 and str(FarmSys.get_field(14, 18)["state"]) == "READY", "bricht die Nacht herein, bleibt das Feld stehen")
+	hof.assigned_workers.clear(); FarmSys.fields.clear()
+	# Försterei: der Baum steht dort, wo gepflanzt wurde
+	for x in range(26, 31): for y in range(12, 17): w[x][y]["biome"] = "FOREST"
+	var forst: BuildingEntity = _besetzt("FORESTER", 24, 14, 2); var frei: int = forst.waldplaetze(w).size(); var weit: int = 0
+	for n in 600:
+		var davor: Array = forst.waldplaetze(w); _arbeite([forst], 0.1); var danach: Array = forst.waldplaetze(w)
+		for p in davor:
+			if not danach.has(p) and not forst.assigned_workers.any(func(f): return f.pos.distance_to(Vector2(p) + Vector2(0.5, 0.5)) < 0.2): weit += 1
+	var neu: int = frei - forst.waldplaetze(w).size()
+	ok(neu >= 9 and neu <= 18 and weit == 0, "Försterei: %d Bäume in 60 s, alle vor Ort gepflanzt (früher 13)" % neu)
+	# Jagd: hinaus in den Wald und mit Fleisch zurück
+	var jagd: BuildingEntity = _besetzt("HUNTER_HUT", 24, 20, 2); var im_wald: bool = false; var traegt: bool = false
+	for n in 300:
+		_arbeite([jagd], 0.1)
+		for f in jagd.assigned_workers:
+			if f.work_state == "HARVESTING" and FerretAnimDirector.arbeit(f) == "Shoot": im_wald = str(w[f.harvest_tile.x][f.harvest_tile.y]["biome"]) == "FOREST" or im_wald
+			if f.work_state == "RETURN" and FerretAnimDirector.last(f) == "MEAT": traegt = true
+	ok(im_wald and traegt and jagd.get_local_storage_total() > 0.0, "Jäger gehen in den Wald und tragen Fleisch heim")
+	# Bewässerung: gießt wachsende Felder in Reichweite
+	FarmSys.register_field(32, 32, did); FarmSys.setze(32, 32, "GROWING")
+	var kanal: BuildingEntity = _besetzt("IRRIGATION", 30, 30, 1); FarmSys.refresh_watered(); _arbeite([kanal], 0.1, 70)
+	ok(kanal.assigned_workers[0].harvest_tile == Vector2i(32, 32) and FerretAnimDirector.arbeit(kanal.assigned_workers[0]) == "Water", "Bewässerung gießt direkt am Feld")
+	gc.call("start_new_game", "SMALL", "qa-seed", "QA")
+
+func _besetzt(id: String, x: int, y: int, n: int) -> BuildingEntity:
+	var b: BuildingEntity = BuildingSys.build_free(id, x, y, gc.world)
+	for i in n:
+		var f: FerretEntity = FerretEntity.create_random(); f.pos = Vector2(x, y); f.trait_id = "LONER"; PopMgr.ferrets.append(f); b.assign_worker(f)
+	return b
+
+func _arbeite(haeuser: Array, dt: float, n: int = 1) -> void:
+	for i in n:
+		for b in haeuser:
+			b.update(dt, true, gc.world)
+			for f in b.assigned_workers: f.update(dt, gc.world, true)
+
 func _bewegungen() -> void:
 	print("[TEST] == Bewegungen der Frettchen (v16.25)")
 	var m: Node3D = WorldRenderer3D.FERRET_SCENE.instantiate(); add_child(m)
@@ -353,6 +438,7 @@ func _bewegungen() -> void:
 	var clips := {}
 	for l in FerretAnimDirector.ARBEIT.values() + [FerretAnimDirector.HARVEST_CLIPS.values()]:
 		for c in l: clips[c] = true
+	for a in FieldWork.AUFGABEN.values(): clips[a["clip"]] = true
 	for c in clips:
 		ok(ap.has_animation(c) and ap.get_animation(c).loop_mode == Animation.LOOP_LINEAR and FerretAnimDirector.is_one_shot(c) == false, "Bewegung %s vorhanden und endlos" % c)
 	for c in FerretEntity.RAST.keys() + ["Idle", "Run", "Carry", "Sleep", "Sleep_LieDown", "Jump_Joy", "Pet", "Nod", "Death", "Balance_Wobble"]: ok(ap.has_animation(c), "Bewegung %s vorhanden" % c)
@@ -392,7 +478,7 @@ func _bewegungen() -> void:
 		var b: BuildingEntity = BuildingEntity.from_type(id, 5, 5)
 		if b.max_workers <= 0 or b.btype == "BUILDER": continue
 		var fe: FerretEntity = FerretEntity.create_random(); fe.assigned_building = b; b.assigned_workers.append(fe); fe.work_state = "WORKING"; b.is_active = true; b.needs_input = false; b.is_under_construction = false
-		var draussen: bool = b.btype == "COLLECTOR" and b.collects_resource in FerretEntity.NODE_RESOURCE_TYPES
+		var draussen: bool = b.btype == "COLLECTOR" and b.collects_resource in FerretEntity.NODE_RESOURCE_TYPES and not id.begins_with("GARDEN")   # Gärtner haben auch ohne Busch zu tun
 		if (FerretAnimDirector.arbeit(fe) == "") != draussen: ohne.append(id)
 		if draussen and FerretAnimDirector.ARBEIT.has(id): ohne.append(id + " (überflüssig)")
 		b.needs_input = true

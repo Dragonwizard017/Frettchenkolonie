@@ -169,6 +169,12 @@ sind aber gültiges GDScript (von Godot selbst korrekt geparst):
   `INSTANCE_CUSTOM`, Höhe, Farbe, Wind und Schnee macht `assets/shaders/crops.gdshader`. `WorldRenderer3D.refresh_fields()` frischt auf
   (alle 2 s, beim Anlegen und Entfernen, nach dem Laden); ändert sich das Gelände, setzt `refresh_terrain()` alles neu.
 
+## Arbeit an der Quelle (seit v16.34)
+- `systems/FieldWork.gd`: Was Bauernhof (ernten, säen, hacken), Försterei, Jagdhütte und Bewässerung draußen tun, wo und wie lange. Den Ablauf
+  (hinlaufen, arbeiten, Korb heimtragen) macht `FerretEntity._update_draussen()`. Das Feld oder der Baum ändert sich erst, wenn das Frettchen fertig ist.
+- Neue Arbeit draußen: Aufgabe in `AUFGABEN` (Bewegung, Dauer), Ortssuche in `suche()`, Bedingung in `gueltig()`, Ergebnis in `fertig()`.
+- Fleisch und Wasser entstehen weiter laufend im Gebäude (`_hunt`, `_collect`), dort zeigt der Gang nur die Arbeit. Laufende Ernte: `FerretEntity.schnitt()` ➡ `FieldPlants.schneiden()`.
+
 ## Jahreszeiten-Optik & Realismus-Modus (seit v15.4)
 - `rendering/SeasonVisuals.gd` (vom GameController erzeugt): kontinuierliche Jahres-Phase aus
   `SeasonSys` + Tageszeit; Keyframes (Frühling/Sommer/Herbst/Winter) liegen in der Saison-MITTE und

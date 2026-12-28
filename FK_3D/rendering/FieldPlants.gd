@@ -10,6 +10,7 @@ const SHADER: Shader = preload("res://assets/shaders/crops.gdshader")
 var _halme: MultiMeshInstance3D = null
 var _furchen: MultiMeshInstance3D = null
 var _platz: Dictionary = {}          # Feld-Schlüssel -> Nummer
+var _schnitt: Dictionary = {}        # Feld-Schlüssel -> so viele Büschel sind bei der laufenden Ernte schon weg
 var _stand: Dictionary = {}          # Feld-Schlüssel -> zuletzt gezeichnetes [Wachstum, Reife]
 
 func _ready() -> void:
@@ -26,7 +27,7 @@ func _schar(n: String, mesh: Mesh, custom: bool) -> MultiMeshInstance3D:
 	return i
 
 func leeren() -> void:
-	_platz.clear(); _stand.clear()
+	_platz.clear(); _stand.clear(); _schnitt.clear()
 	_halme.multimesh.instance_count = 0; _furchen.multimesh.instance_count = 0
 
 ## Zeichnet nur, was sich geändert hat. neu = alles neu setzen (z. B. nach geänderter Geländehöhe)
@@ -40,10 +41,26 @@ func auffrischen(r: WorldRenderer3D, neu: bool = false) -> void:
 		var s: Array = stand(FarmSys.fields[k])
 		if _stand.get(k) == s: continue
 		_stand[k] = s
-		var erste: int = int(_platz[k]) * JE_FELD
-		for i in JE_FELD:
-			var z: float = float(hash(str(k) + str(i)) % 1000) / 1000.0
-			_halme.multimesh.set_instance_custom_data(erste + i, Color(float(s[0]) * lerpf(0.88, 1.0, z) if float(s[0]) > 0.0 else float(s[0]), s[1], z * 0.9, 0.0))
+		_zeichnen(k)
+
+func _zeichnen(k: String) -> void:
+	var s: Array = _stand[k]
+	var erste: int = int(_platz[k]) * JE_FELD
+	var weg: int = int(_schnitt.get(k, 0))
+	for i in JE_FELD:
+		var z: float = float(hash(str(k) + str(i)) % 1000) / 1000.0
+		var g: float = float(s[0]) if i >= weg else -1.0
+		_halme.multimesh.set_instance_custom_data(erste + i, Color(g * lerpf(0.88, 1.0, z) if g > 0.0 else g, s[1], z * 0.9, 0.0))
+
+## Laufende Ernten: Kachel -> Anteil 0..1. Die Büschel fallen Reihe für Reihe.
+func schneiden(ernten: Dictionary) -> void:
+	var neu: Dictionary = {}
+	for p in ernten: neu["%d_%d" % [p.x, p.y]] = int(float(ernten[p]) * JE_FELD)
+	var alt: Dictionary = _schnitt; _schnitt = neu
+	for k in neu:
+		if int(alt.get(k, 0)) != int(neu[k]) and _stand.has(k): _zeichnen(k)
+	for k in alt:
+		if not neu.has(k) and _stand.has(k): _zeichnen(k)
 
 ## [Wachstum, Reife] eines Feldes; -1 = nichts gesät
 static func stand(f: Dictionary) -> Array:

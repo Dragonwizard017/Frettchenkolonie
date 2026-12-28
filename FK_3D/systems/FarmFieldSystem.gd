@@ -12,8 +12,8 @@
 ## nach Feldern absucht) - analog zum Bezirks-Register in DistrictSystem.gd.
 ## Das WACHSTUM läuft hier zentral für ALLE Felder (update(), unabhängig von
 ## Arbeitern - die Pflanze wächst auch, während gerade kein Frettchen auf dem
-## Acker ist). Das SÄEN/ERNTEN selbst übernimmt weiterhin die einzelne
-## BuildingEntity (siehe BuildingEntity._farmhouse()) - jeder Bauernhof mit
+## Acker ist). Das SÄEN/ERNTEN selbst übernimmt seit v16.34 das
+## einzelne Frettchen vor Ort (siehe FieldWork.gd) - jeder Bauernhof mit
 ## freien Arbeitern darf ein beliebiges EMPTY/READY-Feld SEINES Bezirks
 ## bearbeiten (kein Feld "gehört" einem bestimmten Bauernhof), genau wie in
 ## Timberborn mehrere Farmhäuser gemeinsam denselben Ackerpool bewirtschaften.
@@ -24,7 +24,7 @@ extends Node
 ## vom production_speed einzelner Bauernhöfe ab (ein Feld ist keinem
 ## bestimmten Gebäude zugeordnet) - Tech-Tree-Boni auf FARMHOUSE wirken
 ## stattdessen auf die Säe-/Ernte-Geschwindigkeit der Arbeiter (siehe
-## BuildingEntity._farmhouse()).
+## FieldWork.dauer()).
 const GROWTH_TIME: float = 200.0
 ## Bug-Fix (v14.6): Wasserkosten je Feld und SEKUNDE (vorher je Frame, also
 ## framerate-abhängig: bei 60 FPS ~1.2 Wasser/s pro Feld).
@@ -58,6 +58,13 @@ func register_field(tx: int, ty: int, district_id: int) -> bool:
 	if fields.has(k): return false
 	fields[k] = {"tile_x": tx, "tile_y": ty, "state": "EMPTY", "growth": 0.0, "district_id": district_id}
 	return true
+
+## Neuer Zustand mit Wachstum 0, z. B. nach Aussaat oder Ernte. geaendert = Darstellung sofort auffrischen
+var geaendert: bool = false
+func setze(tx: int, ty: int, state: String) -> void:
+	var f = get_field(tx, ty)
+	if f == null: return
+	f["state"] = state; f["growth"] = 0.0; geaendert = true
 
 func remove_field(tx: int, ty: int) -> void:
 	fields.erase(_key(tx, ty))
@@ -138,17 +145,6 @@ func update(dt: float) -> void:
 		f["growth"] = g
 		if g >= 1.0:
 			f["state"] = "READY"
-
-## Sucht ein bearbeitbares Feld im gegebenen Bezirk. want_state = "EMPTY"
-## (braucht Aussaat) oder "READY" (kann geerntet werden). Gibt die
-## Feld-Dictionary-Referenz zurück (Godot-Dictionaries sind Referenztypen -
-## Mutation über die Rückgabe wirkt direkt im Register) oder null.
-func find_field(district_id: int, want_state: String):
-	for k in fields:
-		var f: Dictionary = fields[k]
-		if int(f.get("district_id", 0)) == district_id and str(f.get("state", "")) == want_state:
-			return f
-	return null
 
 func serialize() -> Dictionary:
 	return {"fields": fields.duplicate(true)}

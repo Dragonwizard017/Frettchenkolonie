@@ -35,18 +35,8 @@ var input_resources: Array = []
 var recipes: Array = []
 var collects_resource: String = ""
 var collection_radius: int = 6
-# Bug-Fix (v10.14): "Försterei freigeschaltet, hat aber keine Funktion" -
-# planting_radius wurde aus BuildingData.gd gelesen, aber nie irgendwo
-# gespeichert/genutzt. Siehe _plant_trees() weiter unten.
-var planting_radius: int = 8
-var _plant_timer: float = 0.0
-## Feature (v14.5, Timberborn-Feld-System): Timer für den Bauernhof - siehe
-## _farmhouse() weiter unten, analog zu _plant_timer bei der Försterei.
-var _farmhouse_timer: float = 0.0
-## Verhindert Spam derselben "keine Felder zugewiesen"-Meldung jeden Tick -
-## siehe _farmhouse(). Wird zurückgesetzt, sobald wieder ein Feld im Bezirk
-## existiert.
-var _warned_no_fields: bool = false
+var planting_radius: int = 8            # Försterei, siehe waldplaetze()
+var _warned_no_fields: bool = false     # "keine Felder" nur einmal melden, siehe _farmhouse()
 var happiness_bonus: float = 0.0
 var happiness_radius: float = 8.0
 var boost_radius: float = 10.0
@@ -357,8 +347,7 @@ func update(dt: float, is_day: bool, world: Array) -> void:
 		"PROCESSOR":      _process(dt)
 		"MULTIPROCESSOR": _multi_process(dt)
 		"HUNTER":         _hunt(dt)
-		"FARMHOUSE":      _farmhouse(dt)
-		"FORESTER":       _plant_trees(dt, world)
+		"FARMHOUSE":      _farmhouse()
 		"EXPLORER":       _explore(dt)
 		# Feature (v11.11, Distrikt-System): ein Bezirkstor verbindet die
 		# Distrikte in seiner Reichweite, SOLANGE es mit mind. 1 Frettchen
@@ -378,38 +367,23 @@ func update(dt: float, is_day: bool, world: Array) -> void:
 ## 3D-Baum-Visualisierung entsteht automatisch über
 ## WorldRenderer3D.refresh_vegetation() (erkennt neue Resource-Nodes ohne
 ## Modell und spawnt nachträglich einen Baum).
-func _plant_trees(dt: float, world: Array) -> void:
-	if assigned_workers.is_empty(): return
-	_plant_timer += dt
-	var interval: float = 9.0 / maxf(1.0, float(assigned_workers.size()))
-	if _plant_timer < interval: return
-	_plant_timer = 0.0
-	var candidates: Array = freier_waldboden(world)
-	if candidates.is_empty(): return
-	baum_setzen(candidates[randi() % candidates.size()])
-
+## Seit v16.34 pflanzen die Frettchen selbst vor Ort, siehe FieldWork.gd.
 ## Waldkacheln im Pflanzradius, auf denen (fast) nichts mehr wächst. bis = Anteil der vollen Menge, unter dem ein Baum als kahl zählt.
 func freier_waldboden(world: Array, bis: float = 0.0) -> Array:
-	var r: int = planting_radius
-	var ww: int = world.size()
-	var candidates: Array = []
-	for dx in range(-r, r + 1):
-		var tx: int = tile_x + dx
-		if tx < 0 or tx >= ww: continue
+	return waldplaetze(world, bis).map(func(p): return (world[p.x] as Array)[p.y])
+
+func waldplaetze(world: Array, bis: float = 0.0) -> Array:
+	var aus: Array = []
+	for tx in range(maxi(0, tile_x - planting_radius), mini(world.size(), tile_x + planting_radius + 1)):
 		var col: Array = world[tx]
-		var hh: int = col.size()
-		for dy in range(-r, r + 1):
-			var ty: int = tile_y + dy
-			if ty < 0 or ty >= hh: continue
-			var tile: Dictionary = col[ty]
-			if str(tile.get("biome", "")) != "FOREST": continue
-			if tile.get("building") != null: continue
-			var node_data = tile.get("resource_node")
-			if node_data != null and (node_data is Dictionary):
-				if float((node_data as Dictionary).get("amount", 0.0)) > maxf(1.0, bis * float((node_data as Dictionary).get("max_amount", 0.0))):
-					continue  # hier wächst schon etwas
-			candidates.append(tile)
-	return candidates
+		for ty in range(maxi(0, tile_y - planting_radius), mini(col.size(), tile_y + planting_radius + 1)):
+			if waldboden_frei(col[ty], bis): aus.append(Vector2i(tx, ty))
+	return aus
+
+static func waldboden_frei(tile: Dictionary, bis: float = 0.0) -> bool:
+	if str(tile.get("biome", "")) != "FOREST" or tile.get("building") != null: return false
+	var nd = tile.get("resource_node")
+	return not (nd is Dictionary) or float((nd as Dictionary).get("amount", 0.0)) <= maxf(1.0, bis * float((nd as Dictionary).get("max_amount", 0.0)))
 
 func baum_setzen(tile: Dictionary) -> void:
 	var start_amount: float = randf_range(60.0, 140.0)
@@ -607,48 +581,15 @@ func _hunt(dt: float) -> void:
 	var rate: float = production_speed * dt * maxf(1.0, float(workers)) * 0.04 * get_worker_efficiency() * SeasonSys.yield_for("MEAT")
 	local_add("MEAT", rate)
 
-## Feature (v14.5, Timberborn-Feld-System): ersetzt die alte, rein
-## arbeiterzahl-basierte _farm()-Formel (früher CROP_FIELD/WHEAT_FARM).
-## Der Bauernhof selbst erzeugt KEIN WHEAT direkt - er lässt seine aktiven
-## Arbeiter EIN vom Spieler gesetztes Feld (FarmFieldSystem.gd) im eigenen
-## Bezirk bestellen: zuerst ein READY-Feld ernten (falls vorhanden und
-## lokales Lager nicht voll), sonst ein EMPTY-Feld besäen. Das eigentliche
-## Wachstum (GROWING -> READY) läuft unabhängig davon zentral in
-## FarmFieldSystem.update(). Mehr Arbeiter/höherer production_speed (Tech-
-## Tree) verkürzen das Intervall zwischen zwei Aktionen - analog zum
-## Intervall-Muster von _plant_trees() bei der Försterei.
-const FARMHOUSE_BASE_INTERVAL: float = 5.0
+## Weizen je geerntetem Feld
 const FARMHOUSE_HARVEST_YIELD: float = 12.0
 
-func _farmhouse(dt: float) -> void:
-	var workers: int = get_active_worker_count()
-	if workers == 0: return
-	_farmhouse_timer += dt
-	var interval: float = FARMHOUSE_BASE_INTERVAL / (float(workers) * production_speed * get_worker_efficiency())
-	if _farmhouse_timer < interval: return
-	_farmhouse_timer = 0.0
-	if FarmSys.count_in_district(district_id) == 0:
-		# Sichtbarkeit von Ursache/Wirkung (siehe Projektprinzipien): ohne
-		# zugewiesene Feld-Kacheln haben die Arbeiter schlicht nichts zu
-		# tun - das soll sich nicht wie ein stummer Bug anfühlen. Nur EINMAL
-		# melden, nicht jedes Intervall erneut.
-		if not _warned_no_fields:
-			_warned_no_fields = true
-			GameState.notify(name + ": keine Feld-Kacheln im Bezirk zugewiesen!", Color(0.55, 0.4, 0.1, 0.92))
-		return
-	_warned_no_fields = false
-	if not is_local_storage_full():
-		var ready_field = FarmSys.find_field(district_id, "READY")
-		if ready_field != null:
-			ready_field["state"] = "EMPTY"
-			ready_field["growth"] = 0.0
-			local_add(collects_resource if collects_resource != "" else "WHEAT",
-				FARMHOUSE_HARVEST_YIELD * (1.0 + get_worker_trait_bonus()))
-			return
-	var empty_field = FarmSys.find_field(district_id, "EMPTY")
-	if empty_field != null:
-		empty_field["state"] = "GROWING"
-		empty_field["growth"] = 0.0
+## v16.34: Säen und Ernten machen die Frettchen selbst auf dem Feld (FieldWork.gd), hier bleibt nur der Hinweis.
+func _farmhouse() -> void:
+	var leer: bool = FarmSys.count_in_district(district_id) == 0
+	if leer and not _warned_no_fields:      # nur einmal melden
+		GameState.notify(name + ": keine Feld-Kacheln im Bezirk zugewiesen!", Color(0.55, 0.4, 0.1, 0.92))
+	_warned_no_fields = leer
 
 func get_upgrade_costs() -> Dictionary:
 	if level >= 3: return {}
