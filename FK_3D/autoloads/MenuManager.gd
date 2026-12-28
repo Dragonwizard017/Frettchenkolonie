@@ -58,6 +58,12 @@ func close_all() -> void:
 			p.hide()
 	_suppress = false
 
+## Wie is_any_open(), aber ohne die kleinen Tafeln am Rand (Gebäude, Frettchen): Die verdecken nichts, dort bleiben die Touch-Knöpfe da.
+func is_big_open() -> bool:
+	for p in _panels:
+		if is_instance_valid(p) and p.visible and not p.has_meta("klein"): return true
+	return false
+
 ## True, sobald irgendein registriertes Menü gerade offen ist - genutzt vom
 ## TouchOverlay, um das virtuelle Gamepad auszublenden, solange ein Menü
 ## offen ist (verhindert, dass Touch-Buttons Menü-Buttons überlagern und

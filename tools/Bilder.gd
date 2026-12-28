@@ -55,7 +55,7 @@ func _ready() -> void:
 		get_window().content_scale_factor = 1.15; hud.open_group("KOLONIE"); await snap("m_gross", 6); hud.open_goods(true); await snap("m_gross_waren", 6)
 		get_window().content_scale_factor = 1.0; hud.close_popups(); bi._more_btn.button_pressed = false
 		GameState.building_deselected.emit(); gc.renderer.selected_building = null
-		TouchControlsSettings.enabled = true; ui.get_node("TouchOverlay").show(); ui.get_node("TouchOverlay")._gruppe = "KOLONIE"; await snap("m_touch", 6)
+		TouchControlsSettings.enabled = true; ui.get_node("TouchOverlay").show(); hud.open_group("KOLONIE"); await snap("m_touch", 6)
 		TouchControlsSettings.enabled = false; ui.get_node("TouchOverlay").hide()
 		GameState.toggle_pause(); var pm: Node = ui.get_node("PauseMenu"); pm._show_page("NavSettings")
 		for t in ["Ton", "Grafik", "Steuerung", "Spiel"]:

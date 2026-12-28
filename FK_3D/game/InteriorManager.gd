@@ -597,6 +597,7 @@ func _arbeit_ende() -> void:
 ## Maus, Finger und Tasten während der Arbeit. true = verbraucht.
 func eingabe(e: InputEvent) -> bool:
 	if spiel == null: return false
+	if e is InputEventMouseMotion and e.device == InputEvent.DEVICE_ID_EMULATION: return true      # zählt schon als ScreenDrag
 	if e is InputEventMouseMotion: _zeiger += (e as InputEventMouseMotion).relative * Vector2(1, -1) * 0.0032
 	elif e is InputEventScreenDrag: _zeiger += (e as InputEventScreenDrag).relative * Vector2(1, -1) * 0.0045
 	elif e is InputEventMouseButton:

@@ -718,6 +718,7 @@ func _toggle_fp_mode() -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		if _hud_node: _hud_node.visible = false
 		if _build_menu_node: _build_menu_node.visible = false
+		MenuManager.close_all(); _finger.clear()                      # eine offene Gebäude-Tafel hat hier nichts verloren
 		if _fp_hud: _fp_hud.show()
 		_fp_target_kind = ""; _fp_target_res = ""; _fp_target_site = null; _fp_target_ferret = null
 		if _fp_hud: _fp_hud.set_prompt("")
@@ -1073,6 +1074,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	# steuert die Maus ausschliesslich die Blickrichtung - die gesamte
 	# bestehende Iso-Kamera-Maussteuerung (Zoom, Rechtsklick-Drag,
 	# Linksklick-Tile-Auswahl/Pfad-Malen) wird dafür komplett übersprungen.
+	if event is InputEventScreenTouch or event is InputEventScreenDrag: _finger_eingabe(event); return
+	if event is InputEventMouse and event.device == InputEvent.DEVICE_ID_EMULATION: return      # kommt vom Finger, schon erledigt
 	if _fp_mode and not _is_minigame_active():
 		if event is InputEventMouseMotion:
 			player.apply_look((event as InputEventMouseMotion).relative)
@@ -1127,27 +1130,52 @@ func _unhandled_input(event: InputEvent) -> void:
 		else:
 			_update_ghost(mm.position)
 			if _path_dragging: _handle_drag_paint(mm.position)
-	if event is InputEventScreenDrag:
-		var sd := event as InputEventScreenDrag
-		var d0 := _raycast_plane(sd.position - sd.relative, 0.0)
-		var d1 := _raycast_plane(sd.position, 0.0)
-		var diff := d0 - d1; diff.y = 0.0
-		_cam_target += diff; _apply_camera(); _touch_moved = true
-	if event is InputEventScreenTouch:
-		if (event as InputEventScreenTouch).pressed:
-			_touch_moved = false
-		elif not _touch_moved:
-			# Feature (v12.5, Touch-Controls): wenn der Laufbefehl-Modus im
-			# TouchOverlay aktiv ist, leitet das Overlay den Tap als Walk-Ziel
-			# weiter statt ihn als normalen Klick zu behandeln.
-			var touch_ov: Node = get_node_or_null("GameUI/UIRoot/TouchOverlay")
-			if touch_ov != null and touch_ov.has_method("consume_walk_tap"):
-				if touch_ov.call("consume_walk_tap", (event as InputEventScreenTouch).position):
-					return
-			_handle_click((event as InputEventScreenTouch).position)
 	if event is InputEventMagnifyGesture:
 		_cam_zoom = clampf(_cam_zoom / (event as InputEventMagnifyGesture).factor, ZOOM_MIN, ZOOM_MAX)
 		_apply_camera()
+
+## Finger auf der Welt (Knöpfe wertet TouchOverlay vorher aus). Frettchen-Modus: wischen = umsehen.
+## Kolonie: tippen = anklicken, ein Finger verschiebt (oder malt Wege, Gleise und Felder), zwei Finger zoomen und verschieben.
+var _finger: Dictionary = {}          # Fingernummer -> Stelle auf dem Bildschirm
+func _finger_eingabe(e: InputEvent) -> void:
+	if e is InputEventScreenTouch:
+		var t := e as InputEventScreenTouch
+		if t.pressed:
+			if _finger.is_empty(): _touch_moved = false; _tipp_strecke = 0.0
+			else: _touch_moved = true                                   # zweiter Finger: das wird kein Tipp mehr
+			_finger[t.index] = t.position
+			if not _fp_mode: _update_ghost(t.position)
+			return
+		var war_da: bool = _finger.has(t.index); _finger.erase(t.index)
+		if not war_da or _touch_moved or _fp_mode or t.canceled: return
+		var ov: Node = get_node_or_null("GameUI/UIRoot/TouchOverlay")
+		if ov == null or not bool(ov.call("consume_walk_tap", t.position)): _handle_click(t.position)
+		return
+	var d := e as InputEventScreenDrag
+	if not _finger.has(d.index): return
+	var vorher: Vector2 = _finger[d.index]; _finger[d.index] = d.position
+	if _fp_mode:
+		if not _is_minigame_active(): player.apply_look(d.position - vorher)
+		return
+	if not _touch_moved and _finger.size() == 1 and _tipp_weg(d) < 10.0: return      # ein Finger zittert immer etwas
+	_touch_moved = true
+	if _finger.size() == 1 and GameState.placement_mode in ["PATH", "RAIL", "FIELD", "TERRAIN"]:
+		_update_ghost(d.position); _handle_drag_paint(d.position); return
+	if _finger.size() >= 2:
+		for nr in _finger:
+			if nr == d.index: continue
+			var fest: Vector2 = _finger[nr]
+			_cam_zoom = clampf(_cam_zoom * maxf(20.0, vorher.distance_to(fest)) / maxf(20.0, d.position.distance_to(fest)), ZOOM_MIN, ZOOM_MAX)
+			break
+	var weg: Vector3 = (_raycast_plane(vorher, 0.0) - _raycast_plane(d.position, 0.0)) / float(_finger.size()); weg.y = 0.0
+	_cam_target += weg; _apply_camera()
+
+var _tipp_strecke: float = 0.0
+## So weit ist der Finger seit dem Aufsetzen gewandert
+func _tipp_weg(d: InputEventScreenDrag) -> float:
+	if _touch_moved: return INF
+	_tipp_strecke += d.relative.length()
+	return _tipp_strecke
 
 # ══════════════════════════════════════════════════════════════════════════════
 # RAYCAST
