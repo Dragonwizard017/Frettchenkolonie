@@ -192,11 +192,12 @@ sind aber gültiges GDScript (von Godot selbst korrekt geparst):
   Klicks und Fenster ändern nie selbst etwas an den Systemen, sonst sieht es nur der Gast und niemand sonst. Allein oder als Gastgeber passiert es sofort,
   als Gast geht es als Wunsch an den Gastgeber. Neue Aktion: Eintrag in `ARTEN` und eine Funktion `_a_<art>`, die alle Angaben prüft.
   Meldungen während eines Wunsches gehen an den Gast (`GameState.umleiten`), Ton und Kamera nur ohne `Auftraege.fuer_gast`.
+- **Mitspieler in Räumen:** Ist jemand drinnen, schickt er die Kachel des Hauses mit (`haus`), und sein Ort zählt ab dem Raum. Gezeigt wird er nur, wenn derselbe Raum hier geladen ist (`_figuren_zeigen`).
 - **Spielerfarben:** `FerretLook.SPIELER`, je Spielernummer eine (0 = Gastgeber, blau). Auch das eigene Frettchen trägt sie im Raum (`FerretLook.spieler_nr`).
 - **Neue Daten übertragen:** Was im Spielstand steht, kommt beim Beitritt von selbst an. Was sich im Spiel ändert, braucht einen Eintrag in `_bloecke_pruefen()`
   und in `_neues_anwenden()`. Was sich ständig bewegt, gehört in `_takt_bauen()` und `_takt_anwenden()` (dort `WERTE` anpassen).
 - **Sicherheit:** Nur `bytes_to_var` (keine Objekte), nie `load()` mit empfangenen Pfaden, Größen und Zahlen immer prüfen. Vom Gast nimmt der Gastgeber nur
-  dessen Position (19 Bytes) und Wünsche an (höchstens 4 KB und 40 je Sekunde, `_wunsch_pruefen`). Der Vermittler hört ohne den Schalter für das Heimnetz nur auf 127.0.0.1.
+  dessen Position (`POS_BYTES`) und Wünsche an (höchstens 4 KB und 40 je Sekunde, `_wunsch_pruefen`). Der Vermittler hört ohne den Schalter für das Heimnetz nur auf 127.0.0.1.
 - **Eigener Server:** Die Adresse steht nur in `user://netz.cfg` auf dem Gerät (Schalter „Server über Tailscale“), nie im Repo.
 - Ändert sich das Format zwischen Gastgeber und Gast, `Mehrspieler.STAND` hochzählen. `Vermittler.FASSUNG` nur, wenn sich der Vermittler selbst ändert:
   Dann braucht auch der Server die neue Datei. Test: `tools/Netz.tscn` (Störer, Gastgeber, zwei Gäste, Vergleich der Welten).

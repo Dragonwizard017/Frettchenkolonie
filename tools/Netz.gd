@@ -165,8 +165,16 @@ func _tuer(bericht: Dictionary) -> void:
 	await bis(func(): return gc.innen.raum != null, 20.0); await ruhe(0.3)
 	Input.action_press("move_up"); await bis(func(): return gc.innen.drinnen, 8.0); await ruhe(0.4); Input.action_release("move_up")
 	bericht["hinein"] = gc.innen.drinnen; bericht["hinweis"] = gc.innen.hinweis(); gc._try_start_fp_interaction(); bericht["arbeitet"] = gc.innen.arbeitet()
+	# Der andere Gast steht im selben Haus und muss zu sehen sein
+	var andere: Mitspieler = netz._figuren[3 - netz.nr]; var hier := Vector2i(haus.tile_x, haus.tile_y)
+	await bis(func(): return netz.spieler[3 - netz.nr]["haus"] == hier, 25.0); await ruhe(0.6)
+	var ort: Vector3 = andere.global_position - gc.innen.raum.global_position
+	bericht["im_raum"] = andere.visible and ort.length() < 12.0 and (andere.find_child("Frettchen", true, false) as VisualInstance3D).layers == InteriorRoom.EBENE
+	await ruhe(1.0)
 	gc.player.rotation.y += PI; Input.action_press("move_up"); await bis(func(): return not gc.innen.drinnen, 8.0); await ruhe(0.4); Input.action_release("move_up")
 	bericht["hinaus"] = not gc.innen.drinnen
+	await bis(func(): return netz.spieler[3 - netz.nr]["haus"] == Mehrspieler.DRAUSSEN, 10.0); await ruhe(0.3)
+	bericht["wieder_da"] = andere.visible and andere.global_position.y > -50.0 and (andere.find_child("Frettchen", true, false) as VisualInstance3D).layers == 1
 
 ## Erst ohne, dann mit Erlaubnis des Gastgebers: alles nur über die Wünsche
 func _mitbauen(bericht: Dictionary) -> void:
@@ -283,9 +291,10 @@ func _gastgeber() -> void:
 	# Störer in der Rolle eines Gastes: nichts davon darf etwas bewirken
 	var vor: int = BuildingSys.buildings.size(); var alt: Dictionary = netz.spieler[1].duplicate()
 	for b in [PackedByteArray([1]), PackedByteArray([1, 1, 2, 3]), PackedByteArray([1, 6, 0]), PackedByteArray([9, 7]), Mehrspieler.packen(3, {"haeuser": {}})]: netz._vom_gast(b)
-	var boese := PackedByteArray(); boese.resize(19); boese[0] = 1; boese[1] = 6; boese.encode_float(2, NAN); boese.encode_float(6, INF); netz._vom_gast(boese)
+	var boese := PackedByteArray(); boese.resize(Mehrspieler.POS_BYTES + 1); boese.encode_s16(19, -1); boese.encode_s16(21, -1); boese[0] = 1; boese[1] = 6; boese.encode_float(2, NAN); boese.encode_float(6, INF); netz._vom_gast(boese)
 	ok((netz.spieler[1]["pos"] as Vector3).is_finite() and netz.spieler[1]["name"] == alt["name"] and BuildingSys.buildings.size() == vor, "Kaputte Nachrichten eines Gastes bleiben ohne Wirkung")
 	boese.encode_float(2, 1.0e9); boese.encode_float(6, 0.0); netz._vom_gast(boese); ok(netz.spieler[1]["pos"].x <= gc.renderer.world_w * WorldRenderer3D.TILE_SIZE, "Eine Position außerhalb der Karte wird begrenzt")
+	boese.encode_s16(19, 9999); boese.encode_s16(21, -7); netz._vom_gast(boese); ok(netz.spieler[1]["haus"] == Mehrspieler.DRAUSSEN, "Ein Haus, das es nicht gibt: verworfen")
 	ok(Mehrspieler.auspacken(2000000000, PackedByteArray([1, 2, 3, 4]), Mehrspieler.MAX_WELT).is_empty(), "Paket, das sich riesig macht: verworfen")
 	ok(not Mehrspieler.welt_gueltig({"world": {"size_w": 99999, "size_h": 99999, "tiles": []}}), "Unmögliche Welt: verworfen")
 	# Welt verändern, während die Gäste da sind
@@ -324,6 +333,7 @@ func _gastgeber() -> void:
 			ok(g["verkauft"] and (g["texte"] as Array).any(func(t): return "verkauft" in t), "Gast verkauft und bekommt die Meldung dazu")
 			ok((g["texte"] as Array).any(func(t): return "Rathaus" in t), "Das Rathaus kann er nicht verkaufen")
 		ok(g["hinein"] and g["hinaus"], "Gast %d geht durch die Tür hinein und wieder hinaus" % n)
+		ok(g["im_raum"] and g["wieder_da"], "Gast %d sieht den anderen im Raum und danach wieder draußen" % n)
 		ok(g["hinweis"] == "" and not g["arbeitet"], "Gast %d kann drinnen noch nicht arbeiten" % n)
 		ok(g["fp"] and g["bewegt"] > 1.0, "Gast %d läuft als Frettchen, die Kolonie bewegt sich (%.0f Kacheln, Bild %.1f ms)" % [n, g["bewegt"], g["bild_ms"]])
 		for k in ich:

@@ -8,7 +8,7 @@ extends Node
 ##   8 x je Sekunde    Uhrzeit, Frettchen, Züge, Mitspieler (_takt_bauen)
 ##   1 x je Sekunde    was sich geändert hat (_aenderungen): Lager, Forschung, Gebäude, Kacheln ...
 ##   sofort            was ein Auftrag verändert hat (eilig)
-## Vom Gast kommen nur seine eigene Position, 18 Bytes fest, und Wünsche (_wunsch_pruefen). Die prüft und führt Auftraege.gd aus.
+## Vom Gast kommen nur seine eigene Position, POS_BYTES fest, und Wünsche (_wunsch_pruefen). Die prüft und führt Auftraege.gd aus.
 ## Sicherheit: empfangen wird nur mit bytes_to_var (keine Objekte, kein Code). Größen sind begrenzt. Nie load() mit empfangenen Pfaden.
 
 signal geaendert                                  # Zustand oder Mitspieler, für die Anzeige
@@ -16,7 +16,8 @@ signal beendet(grund: String)                     # Verbindung ist weg
 signal welt_da(daten: Dictionary)                 # Gast: ganze Welt ist angekommen
 
 enum { P_WELT = 1, P_TAKT = 2, P_NEU = 3, P_ANTWORT = 4, P_POS = 6, P_BEREIT = 7, P_WUNSCH = 8 }
-const STAND: int = 2                              # Gastgeber und Gast brauchen denselben (der Vermittler prüft das nicht)
+const POS_BYTES: int = 22                         # Art, Ort, Blick, sichtbar, Kachel des Hauses
+const STAND: int = 3                              # Gastgeber und Gast brauchen denselben (der Vermittler prüft das nicht)
 const MAX_WUNSCH: int = 4000                      # Bytes je Nachricht
 const WUNSCH_TEMPO: float = 40.0                  # Wünsche je Sekunde und Gast, das Dreifache auf einmal
 const TAKT: float = 0.125
@@ -32,7 +33,9 @@ var stand: String = "aus"                         # aus | verbindet | laedt | dr
 var code: String = ""
 var nr: int = 0
 var mein_name: String = "Frettchen"
-var spieler: Dictionary = {}                      # Nr -> {"name", "pos", "yaw", "sichtbar", "bereit"}; 0 = Gastgeber
+var spieler: Dictionary = {}                      # Nr -> {"name", "pos", "yaw", "sichtbar", "bereit", "haus"}; 0 = Gastgeber. haus = Kachel des Gebäudes, in dem
+                                                  # er gerade ist, pos zählt dann ab der Tür des Raums. DRAUSSEN = nicht drinnen
+const DRAUSSEN := Vector2i(-1, -1)
 var gaeste_bauen: bool = false                    # Gastgeber: Gäste dürfen mitbauen
 var vermittler: Vermittler = null                 # nur wenn er in diesem Spiel läuft
 
@@ -187,7 +190,7 @@ func _faerben(n: int) -> void:
 	PlayerAccessories.equipment_changed.emit()          # Figur und Vorschaubild ziehen sich neu an
 
 static func _neuer_spieler(n: String) -> Dictionary:
-	return {"name": n, "pos": Vector3.ZERO, "yaw": 0.0, "sichtbar": false, "bereit": false, "guthaben": WUNSCH_TEMPO * 3.0}
+	return {"name": n, "pos": Vector3.ZERO, "yaw": 0.0, "sichtbar": false, "haus": DRAUSSEN, "bereit": false, "guthaben": WUNSCH_TEMPO * 3.0}
 
 # ── Packen ──────────────────────────────────────────────────────────────────
 
@@ -221,12 +224,19 @@ func _vom_gast(b: PackedByteArray) -> void:
 	var s: Dictionary = spieler[int(b[0])]
 	if b[1] == P_BEREIT and b.size() == 2: s["bereit"] = true; geaendert.emit(); return
 	if b[1] == P_WUNSCH: _wunsch_pruefen(int(b[0]), b.slice(2)); return
-	if b[1] != P_POS or b.size() != 19: return
+	if b[1] != P_POS or b.size() != POS_BYTES + 1: return
 	var p := Vector3(b.decode_float(2), b.decode_float(6), b.decode_float(10)); var y: float = b.decode_float(14)
 	if not p.is_finite() or not is_finite(y): return
 	var r: WorldRenderer3D = gc.get("renderer")
 	var rand := Vector3(r.world_w * WorldRenderer3D.TILE_SIZE, 100.0, r.world_h * WorldRenderer3D.TILE_SIZE)
-	s["pos"] = p.clamp(Vector3(0.0, -20.0, 0.0), rand); s["yaw"] = wrapf(y, -PI, PI); s["sichtbar"] = b[18] == 1
+	var haus := Vector2i(b.decode_s16(19), b.decode_s16(21))
+	if haus != DRAUSSEN and not haus_da(haus): return
+	s["haus"] = haus
+	s["pos"] = p.clamp(Vector3(0.0, -20.0, 0.0), rand) if haus == DRAUSSEN else p.clamp(Vector3(-40, -10, -40), Vector3(40, 20, 40)); s["yaw"] = wrapf(y, -PI, PI); s["sichtbar"] = b[18] == 1
+
+func haus_da(k: Vector2i) -> bool:
+	var world: Array = gc.get("world")
+	return k.x >= 0 and k.y >= 0 and k.x < world.size() and k.y < (world[k.x] as Array).size() and world[k.x][k.y].get("building") != null
 
 ## Wünsche eines Gastes: [Kolonie, [[Art, Angabe, ...], ...]]. Was nicht genau passt, wird verworfen, ohne etwas zu verändern.
 func _wunsch_pruefen(gast: int, b: PackedByteArray) -> void:
@@ -305,7 +315,10 @@ func _ich() -> Dictionary:
 	var p: PlayerController = gc.get("player")
 	var innen: InteriorManager = gc.get("innen")
 	if not p.movement_enabled and not p._external_walk_active and not innen.drinnen: p.auf_den_boden(gc.get("renderer"))      # ältere Spielstände
-	return {"pos": p.global_position, "yaw": p.rotation.y, "sichtbar": bool(gc.get("_player_pos_valid")) and not innen.drinnen and RailSys.riding == null}
+	var drin: bool = innen.drinnen and innen.raum != null and innen.gebaeude != null
+	return {"pos": p.global_position - innen.raum.global_position if drin else p.global_position, "yaw": p.rotation.y,
+		"haus": Vector2i(innen.gebaeude.tile_x, innen.gebaeude.tile_y) if drin else DRAUSSEN,
+		"sichtbar": bool(gc.get("_player_pos_valid")) and innen.drinnen == drin and RailSys.riding == null}
 
 func _welt_schicken(gast: int) -> void:
 	_aenderungen(true)                                           # ab hier zählen nur noch Änderungen nach diesem Stand
@@ -353,7 +366,7 @@ func _takt_bauen() -> Dictionary:
 	var sp: Dictionary = {}
 	for n in spieler:
 		var s: Dictionary = spieler[n]
-		sp[n] = [s["name"], s["pos"], s["yaw"], s["sichtbar"]]
+		sp[n] = [s["name"], s["pos"], s["yaw"], s["sichtbar"], s["haus"]]
 	return {"zeit": DayNight.time, "tag": DayNight.day_count, "tempo": GameState.game_speed if GameState.is_playing() else 0.0, "ids": ids, "z": z, "worte": PackedStringArray(worte.keys()), "zuege": zuege, "spieler": sp, "bauen": gaeste_bauen}
 
 func _kachel(t: Dictionary) -> Dictionary:
@@ -566,10 +579,11 @@ func _gast(dt: float) -> void:
 	_t_takt += dt
 	if _t_takt >= TAKT:
 		_t_takt = fmod(_t_takt, TAKT)
-		var b := PackedByteArray(); b.resize(18); b[0] = P_POS
+		var b := PackedByteArray(); b.resize(POS_BYTES); b[0] = P_POS
 		if stand == "drin":
 			var ich: Dictionary = _ich(); var p: Vector3 = ich["pos"]
 			b.encode_float(1, p.x); b.encode_float(5, p.y); b.encode_float(9, p.z); b.encode_float(13, ich["yaw"]); b[17] = 1 if ich["sichtbar"] else 0
+			b.encode_s16(18, (ich["haus"] as Vector2i).x); b.encode_s16(20, (ich["haus"] as Vector2i).y)
 			_ws.send(b)
 		elif stand == "laedt" and Time.get_ticks_msec() - _seit > 3000: _seit = Time.get_ticks_msec(); _ws.send(b)      # Lebenszeichen
 	if stand != "drin": return
@@ -659,10 +673,10 @@ func _zuege_anwenden(l: Array) -> void:
 func _spieler_anwenden(d: Dictionary) -> void:
 	var neu: Dictionary = {}
 	for n in d:
-		if not n is int or n < 0 or n > Vermittler.MAX_GAESTE or not d[n] is Array or (d[n] as Array).size() != 4: continue
+		if not n is int or n < 0 or n > Vermittler.MAX_GAESTE or not d[n] is Array or (d[n] as Array).size() != 5: continue
 		var s: Array = d[n]
-		if not (s[0] is String and s[1] is Vector3 and s[2] is float and s[3] is bool) or not (s[1] as Vector3).is_finite() or not is_finite(s[2]): continue
-		neu[n] = {"name": Vermittler.name_saeubern(s[0]), "pos": s[1], "yaw": s[2], "sichtbar": s[3], "bereit": true}
+		if not (s[0] is String and s[1] is Vector3 and s[2] is float and s[3] is bool and s[4] is Vector2i) or not (s[1] as Vector3).is_finite() or not is_finite(s[2]): continue
+		neu[n] = {"name": Vermittler.name_saeubern(s[0]), "pos": s[1], "yaw": s[2], "sichtbar": s[3], "haus": s[4], "bereit": true}
 	var anders: bool = neu.keys() != spieler.keys()
 	spieler = neu
 	for n in _figuren.keys():
@@ -759,11 +773,13 @@ func _wer_anwenden(n: int, d: Dictionary) -> void:
 # ── Mitspieler zeigen ───────────────────────────────────────────────────────
 
 func _figuren_zeigen(dt: float) -> void:
+	var innen: InteriorManager = gc.get("innen"); var raum: InteriorRoom = innen.raum          # nur ein Raum ist geladen, auch schon vor der offenen Tür
+	var im_raum: Vector2i = Vector2i(innen.gebaeude.tile_x, innen.gebaeude.tile_y) if raum != null and innen.gebaeude != null else Vector2i(-2, -2)
 	for n in spieler:
 		if n == nr: continue
 		if not _figuren.has(n):
 			var m := Mitspieler.new(); m.name = "Mitspieler%d" % n; gc.add_child(m); m.einrichten(str(spieler[n]["name"]), n); _figuren[n] = m
-		(_figuren[n] as Mitspieler).zeigen(spieler[n], dt)
+		(_figuren[n] as Mitspieler).zeigen(spieler[n], dt, raum if im_raum == spieler[n]["haus"] else null)
 
 func _figur_weg(n: int) -> void:
 	if _figuren.has(n): (_figuren[n] as Node).queue_free(); _figuren.erase(n)
