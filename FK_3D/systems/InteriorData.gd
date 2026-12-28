@@ -15,6 +15,8 @@ const RAUM: Dictionary = {
 	"FARMHOUSE": "farmhouse", "HUNTER_HUT": "hunter_hut", "TAVERN": "tavern", "BATHHOUSE": "bathhouse", "TOWN_HALL": "town_hall",
 	"LARGE_STORAGE": "large_storage", "FOOD_STORE": "food_store", "WATER_TOWER": "water_tower", "GARDEN_ADV": "garden_adv",
 	"EXPEDITION_CAMP": "expedition_camp", "CONSTRUCTION_YARD_2": "construction_yard_2", "DISTRICT_GATE": "district_gate",
+	# Eisen- und Eisenbahnzeit (tools/gen_innen_eisen.py)
+	"COAL_MINE": "coal_mine", "SMELTER": "smelter", "BLAST_FURNACE": "blast_furnace", "MACHINE_FACTORY": "machine_factory", "DYNAMITE_WORKSHOP": "dynamite_workshop",
 }
 ## Gebäude-ID -> Waren, die man dort im Minispiel herstellt. BUILD = Fortschritt auf einer Baustelle, Aufgaben ohne eigene Ware stehen in WorkRewards.AUFGABEN. Jede Ware hat im Raum die Anker Arbeit_<WARE> und Kamera_<WARE>.
 const WAREN: Dictionary = {
@@ -27,6 +29,7 @@ const WAREN: Dictionary = {
 	"FARMHOUSE": ["WHEAT"], "HUNTER_HUT": ["MEAT"], "GARDEN_ADV": ["BEETE"], "WATER_TOWER": ["PUMP"],
 	"TAVERN": ["DANCE"], "BATHHOUSE": ["BATH"], "TOWN_HALL": ["STAMP"], "EXPEDITION_CAMP": ["SCOUT"],
 	"LARGE_STORAGE": ["PACK"], "FOOD_STORE": ["PACK"], "DISTRICT_GATE": ["PACK"],
+	"COAL_MINE": ["COAL"], "SMELTER": ["IRON_BARS"], "BLAST_FURNACE": ["STEEL"], "MACHINE_FACTORY": ["MACHINES"], "DYNAMITE_WORKSHOP": ["DYNAMITE"],
 }
 
 ## Hier ergibt ein Innenraum keinen Sinn: Man arbeitet direkt am Gebäude. Der Brunnen benutzt seine echte Winde, sonst steht der Arbeitsplatz davor.

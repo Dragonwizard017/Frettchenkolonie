@@ -28,13 +28,34 @@ static func bauen(szene: PackedScene, b: BuildingEntity) -> InteriorRoom:
 	if ap != null:
 		for n in ap.get_animation_list():
 			if not str(n).ends_with("_Work"): continue
-			ap.get_animation(n).loop_mode = Animation.LOOP_LINEAR; ap.play(n)
+			gleichlaufend(ap.get_animation(n)); ap.play(n)
 	for m in modell.find_children("*", "MeshInstance3D", true, false): r._scheiben_suchen(m as MeshInstance3D)
 	r._himmel = DirectionalLight3D.new(); r._himmel.rotation_degrees = Vector3(-52.0, -38.0, 0.0)
 	r._himmel.light_cull_mask = EBENE; r._himmel.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY; r.add_child(r._himmel)
 	r._ebene_setzen(r)
 	r._arbeiter_stellen()
 	return r
+
+## Alle Bewegungen eines Raums stecken in einem Ablauf, sind aber verschieden lang. Kurze (Sägeblatt, Pendel) blieben sonst stehen, bis die längste
+## fertig ist. Darum wiederholt sich hier jede so oft, wie sie hineinpasst, ganz leicht gestreckt, damit der Anfang nahtlos ans Ende passt.
+static func gleichlaufend(a: Animation) -> void:
+	if a.loop_mode == Animation.LOOP_LINEAR: return                      # schon erledigt, das Modell wird geteilt
+	a.loop_mode = Animation.LOOP_LINEAR
+	for t in a.get_track_count():
+		var n: int = a.track_get_key_count(t)
+		if n < 2: continue
+		var zeiten: Array = []; var werte: Array = []
+		for k in n: zeiten.append(a.track_get_key_time(t, k)); werte.append(a.track_get_key_value(t, k))
+		var lang: float = zeiten[-1]
+		if lang < 0.05: continue
+		var mal: int = maxi(1, roundi(a.length / lang)); var takt: float = a.length / mal
+		if mal == 1 and absf(takt - lang) < 0.01: continue
+		for k in range(n - 1, -1, -1): a.track_remove_key(t, k)
+		for m in mal:
+			for k in n:
+				var z: float = m * takt + float(zeiten[k]) / lang * takt
+				if k == n - 1 and m < mal - 1: z -= 0.001                      # Förderbänder springen hier zurück an den Anfang
+				a.track_insert_key(t, z, werte[k])
 
 func _anker_lesen(modell: Node3D) -> void:
 	var koerper := StaticBody3D.new(); koerper.name = "Kollision"; koerper.collision_layer = 2; koerper.collision_mask = 0

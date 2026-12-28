@@ -550,7 +550,7 @@ func _tasten(dt: float) -> void:
 			var weiter: bool = neu != 0 or (vor >= 0.32 and floorf((vor - 0.32) / 0.14) != floorf((vor + dt - 0.32) / 0.14))
 			if weiter: _zeiger[achse] = clampf(roundf((_zeiger[achse] + 1.0) * 0.5 * (n - 1)) + r, 0.0, n - 1.0) / (n - 1.0) * 2.0 - 1.0
 		else:
-			_zeiger[achse] = clampf(_zeiger[achse] + r * ((0.05 if neu != 0 else 0.0) + dt * lerpf(1.4, 2.6, minf(1.0, vor / 0.4))), -1.0, 1.0)
+			_zeiger[achse] = clampf(_zeiger[achse] + r * spiel.tasten_tempo * ((0.05 if neu != 0 else 0.0) + dt * lerpf(1.4, 2.6, minf(1.0, vor / 0.4))), -1.0, 1.0)
 
 func _abrechnen() -> void:
 	var g: float = spiel.guete()

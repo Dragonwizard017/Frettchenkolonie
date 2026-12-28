@@ -20,7 +20,7 @@ ASSETS = os.path.join(ROOT, "FK_3D", "assets")
 # Eine Palette fuer alles. Dachfarbe = Gebaeudegruppe.
 PAL = {
     "M_Wand": "F0DDB4", "M_Balken": "8A5A38", "M_Holz": "B07B4A", "M_Hellholz": "DDB27C",
-    "M_Stein": "B5A999", "M_Dunkel": "4A3A33", "M_Metall": "C9CDD0",
+    "M_Stein": "B5A999", "M_Dunkel": "4A3A33", "M_Metall": "C9CDD0", "M_Eisen": "7F8A93",
     "M_DachWohnen": "C8593C", "M_DachWerk": "4F8A8B",
     "M_Tuer": "5E8C6A", "M_Fenster": "FFD98A", "M_Blatt": "6E9B4B", "M_Bluete": "E88C8C",
     # Dachfarbe je Gruppe: Wohnen rot, Werk petrol, Essen/Wasser honig, Rohstoffe kastanie, Lager/Bauen pflaume, Reisen blau

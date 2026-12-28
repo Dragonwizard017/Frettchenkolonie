@@ -69,13 +69,18 @@ func _ready() -> void:
 		for c in main.find_children("*", "CanvasLayer", true, false): (c as CanvasLayer).visible = false
 	DayNight.time = DayNight.day_length * 0.3
 	var ids: Array = InteriorData.RAUM.keys() if a.size() < 2 else [a[1]]
+	var teil: String = a[1] if a.size() > 1 and "/" in a[1] else ""            # "2/4" = nur das zweite Viertel, so laufen mehrere nebeneinander
+	if teil != "":
+		var n: int = int(teil.get_slice("/", 1)); var k: int = int(teil.get_slice("/", 0)) - 1; var alle: Array = InteriorData.RAUM.keys()
+		ids = range(alle.size()).filter(func(i): return i % n == k).map(func(i): return alle[i])
+	gc.innen.tueren_pruefen()                                              # damit haus() die Treppen der Nachbarn schon kennt
 	for id in ids:
-		if ordner == "" and id == ids[0]: await _pruefen(str(id), false)      # das vorhandene Haus steht auf einer Geländestufe
+		if ordner == "" and id == InteriorData.RAUM.keys()[0]: await _pruefen(str(id), false)      # das vorhandene Haus steht auf einer Geländestufe
 		await _pruefen(str(id), true)
 		if _zuletzt != null and _zuletzt.btype != "TOWN_HALL" and ids.size() > 1 and not gc.innen.drinnen:         # wieder abreißen, sonst wird auf der kleinen Karte der Platz knapp
 			var k := Vector2i(_zuletzt.tile_x, _zuletzt.tile_y); BuildingSys.sell(_zuletzt, gc.world); gc.renderer.remove_building(k.x, k.y); _zuletzt = null
 			for i in 3: await get_tree().process_frame
-	if ordner == "": await _sonderfaelle()
+	if ordner == "" and (teil == "" or teil.begins_with("1/")): await _sonderfaelle()
 	print("[TEST] FERTIG - %d Fehler" % fehler); get_tree().quit(1 if fehler > 0 else 0)
 
 func _pruefen(id: String, eben: bool) -> void:
@@ -100,6 +105,12 @@ func _pruefen(id: String, eben: bool) -> void:
 		if i == 60 and im.gebaeude != b: p.teleport_to(t.global_transform * Vector3(0.1, 0, 1.5), t.rotation.y); p.global_position.y -= 1.0   # Tür des Nachbarn war näher
 	ok(im.raum != null and im.gebaeude == b, "%s: Raum lädt beim Näherkommen" % id)
 	if im.raum == null: return
+	for ap in im.raum.find_children("*", "AnimationPlayer", true, false):      # keine Bewegung bleibt mittendrin stehen
+		var steht: int = 0; var anim: Animation = (ap as AnimationPlayer).get_animation((ap as AnimationPlayer).current_animation) if (ap as AnimationPlayer).is_playing() else null
+		if anim == null: continue
+		for s in anim.get_track_count():
+			if anim.track_get_key_count(s) > 1 and anim.track_get_key_time(s, anim.track_get_key_count(s) - 1) < anim.length - 0.05: steht += 1
+		ok(steht == 0 and anim.loop_mode == Animation.LOOP_LINEAR, "%s: alle %d Bewegungen laufen durch" % [id, anim.get_track_count()])
 	for w in InteriorData.WAREN[id]:
 		for n in ["Arbeit_" + str(w), "Kamera_" + str(w)]: ok(im.raum.anker.has(n), "%s: Anker %s" % [id, n])
 	for i in 8: await get_tree().process_frame
