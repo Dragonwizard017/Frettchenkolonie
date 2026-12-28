@@ -1,0 +1,64 @@
+# Vermittler für den Mehrspieler, siehe README.md. In CasaOS: + -> Install a customized app -> Import
+name: frettchen-vermittler
+services:
+  vermittler:
+    image: python:3.13-slim
+    container_name: frettchen-vermittler
+    restart: unless-stopped
+    # Nur auf dem Server selbst erreichbar. Ohne 127.0.0.1 wäre der Port an der Firewall vorbei offen!
+    ports:
+      - "127.0.0.1:8070:8070"
+    user: "10001:10001"
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp:size=300m,mode=1777,exec
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    deploy:                          # so versteht es auch CasaOS, mem_limit überschreibt es mit dem ganzen Speicher
+      resources:
+        limits:
+          memory: 768M
+    cpus: 1.0
+    pids_limit: 64
+    environment:
+      HOME: /tmp
+    command:
+      - python3
+      - -I
+      - -c
+      - |
+        import hashlib, io, os, urllib.request, zipfile
+        STAND = "33d528b0a389c9700d9178883fa7f7985b1c5c56"
+        REPO = "https://raw.githubusercontent.com/Dragonwizard017/Frettchenkolonie/" + STAND + "/"
+        DATEIEN = {
+          "project.godot": ("server/project.godot", "afc08a78bac015e34eaafe4fe46cd2a8cacb652f81db4594daca1f731c244867"),
+          "start.gd": ("server/start.gd", "255fc4af7bf89c951b973db65f609023dc0c3018ef46e30fa785d938c85afdb7"),
+          "start.tscn": ("server/start.tscn", "9f108734071ab645eeb05e76217864f855f367482ac590343c264af92ab0d4a9"),
+          "Vermittler.gd": ("FK_3D/systems/netz/Vermittler.gd", "61f656a6ebde77d5e488981bc1365c85f985e85e9d978c30b5ffea7c448a443c"),
+        }
+        GODOT = "Godot_v4.7.2-stable_linux.x86_64"
+        SUMME = "9aa00f7a605200940bce3027a567b782f49bd8e940dd06ae9e987bd65aee1b1467edd56ed84fcdcbdd44354bf613bdbb4e5d2913e925850368e150c59ed54c65"
+        def hole(url, art, summe):
+            b = urllib.request.urlopen(url, timeout=60).read()
+            if hashlib.new(art, b).hexdigest() != summe:
+                raise SystemExit("Pruefsumme stimmt nicht: " + url)
+            return b
+        os.makedirs("/tmp/app", exist_ok=True)
+        for name, (pfad, summe) in DATEIEN.items():
+            open("/tmp/app/" + name, "wb").write(hole(REPO + pfad, "sha256", summe))
+        zipfile.ZipFile(io.BytesIO(hole("https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/" + GODOT + ".zip", "sha512", SUMME))).extract(GODOT, "/tmp")
+        os.chmod("/tmp/" + GODOT, 0o755)
+        print("Alles geprueft, Vermittler startet", flush=True)
+        os.execv("/tmp/" + GODOT, ["godot", "--headless", "--path", "/tmp/app"])
+    logging:
+      driver: json-file
+      options:
+        max-size: 1m
+        max-file: "2"
+x-casaos:
+  main: vermittler
+  title:
+    en_us: Frettchen-Vermittler
