@@ -11,6 +11,12 @@ var _code: LineEdit = null
 var _los: Button = null
 var _hinweis: Label = null
 var _heimnetz: CheckButton = null
+var _server: CheckButton = null                   # an = über den eigenen Server, aus = Heimnetz
+var _server_box: VBoxContainer = null
+var _server_zeile: HBoxContainer = null
+var _server_text: Label = null
+var _server_feld: LineEdit = null
+var _direkt: Control = null                       # was nur ohne Server gebraucht wird
 var _vorher: VBoxContainer = null
 var _raum: VBoxContainer = null
 var _code_text: Label = null
@@ -27,11 +33,39 @@ func _text(vb: Container, t: String, art: String = "Muted") -> Label:
 	return l
 
 func _merken() -> void:
-	var c := ConfigFile.new(); c.set_value("netz", "name", _name.text.strip_edges()); c.set_value("netz", "adresse", _adresse.text.strip_edges()); c.save(DATEI)
+	var c := ConfigFile.new(); c.load(DATEI)
+	c.set_value("netz", "name", _name.text.strip_edges()); c.set_value("netz", "ueber_server", _server.button_pressed); c.set_value("netz", "server", kurz(_server_feld.text))
+	if _adresse != null: c.set_value("netz", "adresse", _adresse.text.strip_edges())
+	c.save(DATEI)
 
 func _vorbelegen() -> void:
 	var c := ConfigFile.new(); c.load(DATEI)
-	_name.text = str(c.get_value("netz", "name", "")).left(16); _adresse.text = str(c.get_value("netz", "adresse", "")).left(200)
+	var adr: String = str(c.get_value("netz", "adresse", "")).left(200); var server: String = str(c.get_value("netz", "server", "")).left(200)
+	if server == "" and adr.contains(".ts.net"): server = adr; adr = ""      # früher einmal von Hand eingetippt: ab jetzt reicht der Schalter
+	_name.text = str(c.get_value("netz", "name", "")).left(16); _server_feld.text = kurz(server)
+	if _adresse != null: _adresse.text = adr
+	_server.set_pressed_no_signal(bool(c.get_value("netz", "ueber_server", server != ""))); _server_zeigen()
+
+## "https://name.ts.net/raum" -> "name.ts.net", so steht sie auch da
+static func kurz(a: String) -> String:
+	return a.strip_edges().trim_prefix("https://").trim_prefix("wss://").trim_suffix("/").trim_suffix("/raum")
+
+## Schalter für den eigenen Server. Die Adresse steht nur auf diesem Gerät, nie im Spiel: Das Projekt ist öffentlich.
+func _server_bauen(vb: Container) -> void:
+	_server = CheckButton.new(); _server.name = "UeberServer"; _server.text = "Server über Tailscale"; _server.custom_minimum_size = Vector2(0, 44)
+	_server.tooltip_text = "An: über den eigenen Server spielen, auch von unterwegs. Tailscale muss auf beiden Geräten an sein.\nAus: nur im Heimnetz oder auf diesem Computer."
+	_server.toggled.connect(func(_an): _server_zeigen()); vb.add_child(_server)
+	_server_zeile = HBoxContainer.new(); vb.add_child(_server_zeile)
+	_server_text = UITheme.lbl("", "Muted"); _server_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL; _server_text.clip_text = true; _server_zeile.add_child(_server_text)
+	var aendern := UITheme.btn("Ändern", "GhostButton", Vector2(0, 40)); aendern.name = "ServerAendern"; _server_zeile.add_child(aendern)
+	aendern.pressed.connect(func(): _server_zeile.hide(); _server_box.show(); _server_feld.grab_focus())
+	_server_box = VBoxContainer.new(); vb.add_child(_server_box)
+	_server_feld = _feld(_server_box, "Adresse des Servers (nur einmal nötig)", "name.ts.net", 200)
+
+func _server_zeigen() -> void:
+	var an: bool = _server.button_pressed; var da: bool = kurz(_server_feld.text) != ""
+	_server_text.text = kurz(_server_feld.text); _server_zeile.visible = an and da; _server_box.visible = an and not da
+	if _direkt != null: _direkt.visible = not an
 
 # ── Beitreten (Hauptmenü) ───────────────────────────────────────────────────
 
@@ -45,7 +79,9 @@ func beitritt_bauen(netz: Mehrspieler) -> void:
 	_text(vb, "Dein Freund öffnet in seiner Welt das Pausenmenü und dort „Mit Freunden spielen“. Den Raumcode gibst du hier ein.")
 	_name = _feld(vb, "Dein Name", "Frettchen", 16)
 	_code = _feld(vb, "Raumcode", "ABCD-EFGH", 12)
-	_adresse = _feld(vb, "Adresse", "", 200)
+	_server_bauen(vb)
+	var dv := VBoxContainer.new(); vb.add_child(dv); _direkt = dv
+	_adresse = _feld(dv, "Adresse", "", 200)
 	_adresse.placeholder_text = "wie diese Webseite" if OS.has_feature("web") else "zum Beispiel 192.168.1.5"
 	_hinweis = _text(vb, "", "Chip")
 	_los = UITheme.btn("Beitreten", "PrimaryButton", Vector2(0, 50)); _los.name = "BeitretenBtn"; vb.add_child(_los)
@@ -54,7 +90,7 @@ func beitritt_bauen(netz: Mehrspieler) -> void:
 	_netz.geaendert.connect(_beitritt_zeigen)
 
 func oeffnen(meldung: String = "") -> void:
-	show(); move_to_front(); _beitritt_zeigen(); _hinweis.text = meldung
+	show(); move_to_front(); _vorbelegen(); _beitritt_zeigen(); _hinweis.text = meldung
 
 func _schliessen() -> void:
 	if _netz.aktiv(): _netz.verlassen()
@@ -69,10 +105,11 @@ static func web_adresse() -> String:
 func _beitreten() -> void:
 	if _netz.aktiv(): _netz.verlassen(); return
 	if Vermittler.code_saeubern(_code.text) == "": _hinweis.text = "Der Raumcode hat 8 Zeichen."; return
-	var adr: String = _adresse.text.strip_edges()
+	var adr: String = kurz(_server_feld.text) if _server.button_pressed else _adresse.text.strip_edges()
+	if _server.button_pressed and adr == "": _hinweis.text = "Trage einmal die Adresse des Servers ein."; return
 	if adr == "": adr = web_adresse()
 	if adr == "": _hinweis.text = "Trage die Adresse ein. Dein Freund sieht sie bei sich."; return
-	_merken()
+	_merken(); _server_zeigen()
 	if not _netz.beitreten(_name.text, adr, _code.text): _hinweis.text = "Diese Adresse geht nicht."
 
 func _beitritt_zeigen() -> void:
@@ -89,10 +126,10 @@ func raum_bauen() -> void:
 	_vorher = VBoxContainer.new(); _vorher.name = "Vorher"; _vorher.add_theme_constant_override("separation", 8); alles.add_child(_vorher)
 	_text(_vorher, "Bis zu drei Freunde sehen deine Welt live und laufen als Frettchen mit. Bauen können sie noch nicht.")
 	_name = _feld(_vorher, "Dein Name", "Frettchen", 16)
+	_server_bauen(_vorher)
 	_heimnetz = CheckButton.new(); _heimnetz.name = "Heimnetz"; _heimnetz.text = "Geräte im Heimnetz dürfen herein"; _heimnetz.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_heimnetz.tooltip_text = "Aus: Nur dieser Computer selbst kann verbinden, zum Beispiel über Tailscale."
-	_vorher.add_child(_heimnetz)
-	_adresse = _feld(_vorher, "Eigener Server (sonst leer lassen)", "", 200)
+	_vorher.add_child(_heimnetz); _direkt = _heimnetz
 	_los = UITheme.btn("Raum eröffnen", "PrimaryButton", Vector2(0, 48)); _los.name = "EroeffnenBtn"; _los.pressed.connect(_eroeffnen); _vorher.add_child(_los)
 	_raum = VBoxContainer.new(); _raum.name = "Raum"; _raum.add_theme_constant_override("separation", 8); alles.add_child(_raum)
 	_raum.add_child(UITheme.lbl("Raumcode", "Muted"))
@@ -109,12 +146,13 @@ func _notification(was: int) -> void:
 		_netz = get_tree().root.find_child("Mehrspieler", true, false) as Mehrspieler
 		if _netz == null: return
 		_netz.geaendert.connect(_raum_zeigen); _netz.beendet.connect(func(g: String): _hinweis.text = g)
+	if not _netz.aktiv(): _vorbelegen()
 	_raum_zeigen()
 
 func _eroeffnen() -> void:
-	var adr: String = _adresse.text.strip_edges()
-	if adr == "" and OS.has_feature("web"): adr = web_adresse()
-	_merken()
+	var adr: String = kurz(_server_feld.text) if _server.button_pressed else web_adresse()
+	if _server.button_pressed and adr == "": _hinweis.text = "Trage einmal die Adresse des Servers ein."; return
+	_merken(); _server_zeigen()
 	if not _netz.eroeffnen(_name.text, adr, _heimnetz.button_pressed): _hinweis.text = "Das hat nicht geklappt. Läuft auf diesem Computer schon ein Raum?"
 
 static func heim_adressen() -> PackedStringArray:

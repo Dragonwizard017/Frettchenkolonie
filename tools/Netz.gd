@@ -26,7 +26,7 @@ func _ready() -> void:
 	var a: PackedStringArray = OS.get_cmdline_user_args()
 	if a.size() >= 3 and a[0] == "gast": await _gast(a[1], int(a[2])); return
 	var nur: String = a[1] if a.size() > 1 else ""                # "vermittler" oder "spiel", sonst beides
-	if nur != "spiel": await _vermittler_pruefen()
+	if nur != "spiel": _fenster_pruefen(); await _vermittler_pruefen()
 	if nur != "vermittler": await _spiel(); await _gastgeber()
 	print("[TEST] FERTIG - %d Fehler" % fehler); get_tree().quit(1 if fehler > 0 else 0)
 
@@ -34,6 +34,20 @@ func _spiel() -> void:
 	main = (load("res://scenes/Main.tscn") as PackedScene).instantiate(); add_child(main)
 	await ruhe(0.3); main.get("_intro").skip(); await ruhe(0.3)
 	gc = main.get("_game_ctrl"); netz = gc.netz
+
+## Schalter "Server über Tailscale": einmal eingetippt, danach reicht der Schalter
+func _fenster_pruefen() -> void:
+	var c := ConfigFile.new(); c.set_value("netz", "name", "Mia"); c.set_value("netz", "adresse", "https://spiel.beispiel.ts.net/raum"); c.save(NetzPanel.DATEI)
+	var netz_: Mehrspieler = Mehrspieler.new(); var p := NetzPanel.new(); add_child(p); p.beitritt_bauen(netz_)
+	ok(p._server.button_pressed and p._server_text.text == "spiel.beispiel.ts.net" and not p._server_box.visible and not p._direkt.visible, "Früher eingetippte Adresse: Der Schalter ist an, nichts mehr abzutippen")
+	p._server.button_pressed = false; ok(p._direkt.visible and not p._server_zeile.visible, "Schalter aus: Feld für das Heimnetz")
+	p._merken(); var q := NetzPanel.new(); add_child(q); q.raum_bauen()
+	ok(not q._server.button_pressed and q._heimnetz.visible, "Der Schalter merkt sich seine Stellung"); q._server.button_pressed = true
+	ok(q._server_text.text == "spiel.beispiel.ts.net" and not q._heimnetz.visible, "Und die Adresse gilt auch beim Eröffnen")
+	ok(Mehrspieler.adresse_bauen(q.kurz(q._server_feld.text)) == "wss://spiel.beispiel.ts.net/raum", "Verschlüsselte Adresse")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(NetzPanel.DATEI)); q._server_feld.text = ""; q._server.button_pressed = false; q._server.button_pressed = true
+	ok(q._server_box.visible, "Ohne Adresse fragt das Spiel einmal danach")
+	p.queue_free(); q.queue_free(); netz_.queue_free()
 
 # ── Vermittler allein ───────────────────────────────────────────────────────
 
@@ -117,6 +131,7 @@ func _gast(code: String, nummer: int) -> void:
 	var bericht: Dictionary = {"platz": GameState.placement_mode, "gespeichert": SaveSys.save("netztest_gast", gc), "erfolge": AchievementSys.unlocked.size() - vorher}
 	gc._toggle_fp_mode(); await ruhe(0.5)
 	bericht["fp"] = gc._fp_mode
+	await _tuer(bericht)
 	var dauer: Array = []; var ab: int = Time.get_ticks_msec(); var bewegt: float = 0.0; var letzte: Dictionary = {}
 	while Time.get_ticks_msec() - ab < 5000:
 		var t: int = Time.get_ticks_usec(); await get_tree().process_frame; dauer.append((Time.get_ticks_usec() - t) / 1000.0)
@@ -138,6 +153,18 @@ func _gast(code: String, nummer: int) -> void:
 	GameState.set_game_speed(2.0); var tag: float = DayNight.time; await ruhe(1.0)
 	d = FileAccess.open((DATEI % nummer) + "3", FileAccess.WRITE); d.store_var({"frei": leiste.visible and GameState.game_speed == 2.0 and DayNight.time != tag and gc.innen.process_mode != Node.PROCESS_MODE_DISABLED}); d.close()
 	get_tree().quit(0)
+
+## Durch die Tür des Rathauses hinein und wieder hinaus, mit den Tasten
+func _tuer(bericht: Dictionary) -> void:
+	var haus: BuildingEntity = null
+	for b in BuildingSys.buildings:
+		if haus == null and InteriorData.betretbar(b) and not (b as BuildingEntity).is_under_construction and gc.innen.hat_tuer(b): haus = b
+	gc.innen.hinlaufen(haus)
+	await bis(func(): return gc.innen.raum != null, 20.0); await ruhe(0.3)
+	Input.action_press("move_up"); await bis(func(): return gc.innen.drinnen, 8.0); await ruhe(0.4); Input.action_release("move_up")
+	bericht["hinein"] = gc.innen.drinnen; bericht["hinweis"] = gc.innen.hinweis(); gc._try_start_fp_interaction(); bericht["arbeitet"] = gc.innen.arbeitet()
+	gc.player.rotation.y += PI; Input.action_press("move_up"); await bis(func(): return not gc.innen.drinnen, 8.0); await ruhe(0.4); Input.action_release("move_up")
+	bericht["hinaus"] = not gc.innen.drinnen
 
 func _starte(code: String, nummer: int) -> int:
 	return OS.create_process(OS.get_executable_path(), ["--headless", "--audio-driver", "Dummy", "--path", ProjectSettings.globalize_path("res://"), "res://_t/Netz.tscn", "--", "gast", code, str(nummer)])
@@ -184,6 +211,8 @@ func _gastgeber() -> void:
 		if g.is_empty(): ok(false, "Gast %d hat keinen Bericht geschickt" % n); continue
 		ok(g["fehler"] == 0 and g["mitspieler"] == 3 and g["figuren"] == 2, "Gast %d sieht die beiden anderen" % n)
 		ok(g["platz"] == "" and not g["gespeichert"] and g["erfolge"] == 0, "Gast %d kann nicht bauen, speichern oder Erfolge holen" % n)
+		ok(g["hinein"] and g["hinaus"], "Gast %d geht durch die Tür hinein und wieder hinaus" % n)
+		ok(g["hinweis"] == "" and not g["arbeitet"], "Gast %d kann drinnen noch nicht arbeiten" % n)
 		ok(g["fp"] and g["bewegt"] > 1.0, "Gast %d läuft als Frettchen, die Kolonie bewegt sich (%.0f Kacheln, Bild %.1f ms)" % [n, g["bewegt"], g["bild_ms"]])
 		for k in ich:
 			var gleich: bool = g["abbild"][k] == ich[k] if k != "frettchen" else _nah(ich[k], g["abbild"][k])
