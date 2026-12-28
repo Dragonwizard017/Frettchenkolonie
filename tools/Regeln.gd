@@ -297,6 +297,9 @@ func _balance() -> void:
 				var w2: Array = WorldGenerator.new().generate(groesse, "start0")
 				ok(var_to_str(w2) == var_to_str(w), "%s: gleicher Name, gleiche Karte" % groesse)
 		ok(arm == 0, "%s: Wasser, Holz, Stein und Beeren liegen immer in Startnähe" % groesse)
+	var karte: Array = gc.world; var innen = gc.get("innen"); innen.tueren_pruefen(); var tueren: int = innen._tueren.size()
+	gc.world = []; innen.tueren_pruefen(); gc.world = karte
+	ok(tueren > 0 and innen._tueren.size() == tueren, "Türen warten, solange eine andere Karte lädt (%d Türen)" % tueren)
 	gc.call("start_new_game", "MEDIUM", "karte1", "QA")
 	for i in 600: WaterSys.update(0.6, gc.world)
 	var nass: int = 0

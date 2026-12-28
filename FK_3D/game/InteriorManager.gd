@@ -66,6 +66,8 @@ func freie_seite(b: BuildingEntity) -> Vector2i:
 
 ## Stellt Türen auf bzw. weg. Läuft alle halbe Sekunde, Kosten: eine Liste durchgehen.
 func tueren_pruefen() -> void:
+	var r: WorldRenderer3D = gc.get("renderer") as WorldRenderer3D
+	if r == null or (gc.get("world") as Array).size() != r.world_w: return      # mitten im Laden: Karte und Häuser passen noch nicht zusammen
 	var da: Dictionary = {}
 	for e in BuildingSys.buildings:
 		var b: BuildingEntity = e as BuildingEntity
