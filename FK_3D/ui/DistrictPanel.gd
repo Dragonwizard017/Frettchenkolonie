@@ -20,7 +20,7 @@ func open() -> void:
 func _player_district_count() -> int:
 	var n: int = 0
 	for d in DistrictSys.districts:
-		if not ColonySys.is_npc(DistrictSys.district_colony(int(d))): n += 1
+		if not ColonySys.is_npc(DistrictSys.district_colony(int(d))) and not ColonySys.fremd(DistrictSys.district_colony(int(d))): n += 1
 	return n
 
 func _refresh() -> void:
@@ -40,7 +40,7 @@ func _refresh() -> void:
 	ids.sort()
 	for did_v in ids:
 		var did: int = int(did_v)
-		if ColonySys.is_npc(DistrictSys.district_colony(did)): continue   # v16.7: Dörfer der Nachbarn nicht auflisten
+		if ColonySys.is_npc(DistrictSys.district_colony(did)) or ColonySys.fremd(DistrictSys.district_colony(did)): continue   # v16.7: Dörfer der Nachbarn nicht auflisten
 		var ddata: Dictionary = DistrictSys.districts[did] as Dictionary
 		var col: Array = ddata.get("color", [0.7, 0.7, 0.7]) as Array
 		var district_color := Color(float(col[0]), float(col[1]), float(col[2]))

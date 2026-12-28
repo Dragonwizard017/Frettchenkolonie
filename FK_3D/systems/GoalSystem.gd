@@ -79,14 +79,43 @@ func _ready() -> void:
 	_timer.wait_time = 1.0
 	_timer.one_shot = false
 	add_child(_timer)
-	_timer.timeout.connect(_check_all)
+	_timer.timeout.connect(func(): _check_all(); _fuer_andere(_check_all))
 	GameState.state_changed.connect(_on_state_changed)
 	GameState.season_changed.connect(_on_season_changed)
-	GameState.drought_ended.connect(func(): droughts_survived += 1; _check_all())
+	GameState.drought_ended.connect(func(): droughts_survived += 1; _check_all(); _fuer_andere(func(): droughts_survived += 1))
 	if GameState.current_state == GameState.State.PLAYING:
 		_timer.start()
 
+## Mehrspieler, Stufe 4: Jedes Team hat seine eigenen Aufträge. Die Felder oben sind immer der Stand von `team`: beim Gastgeber
+## seiner, beim Gast der seiner Kolonie. Die anderen liegen in _staende.
+const FELDER: Array = ["completed", "chapter", "finished", "winters_survived", "droughts_survived"]
+var team: int = 0
+var _staende: Dictionary = {}
+
+func use_team(t: int) -> void:
+	if t == team: return
+	_staende[team] = _stand(); team = t
+	var s: Dictionary = _staende.get(t, {"completed": {}, "chapter": 0, "finished": false, "winters_survived": 0, "droughts_survived": 0})
+	for f in FELDER: set(f, s[f])
+
+func _stand() -> Dictionary:
+	var s: Dictionary = {}
+	for f in FELDER: s[f] = get(f)
+	return s
+
+## f für jeden Freund mit eigener Kolonie, der gerade da ist, im Rahmen seiner Kolonie
+func _fuer_andere(f: Callable) -> void:
+	if GameState.gast or ColonySys.wach.is_empty(): return
+	var vorher: int = ColonySys.active_id; var still: bool = _catch_up_pending; _catch_up_pending = false
+	for t in ColonySys.wach:
+		var cids: Array = ColonySys.team_ids(t)
+		if cids.is_empty(): continue
+		use_team(t); ColonySys.active_id = cids[0]; ResourceSys.use_colony(cids[0])
+		f.call()
+	use_team(0); ColonySys.active_id = vorher; ResourceSys.use_colony(vorher); _catch_up_pending = still
+
 func init() -> void:
+	team = 0; _staende = {}
 	completed = {}
 	chapter = 0
 	finished = false
@@ -104,7 +133,7 @@ func _on_state_changed(state: GameState.State) -> void:
 func _on_season_changed(_name: String) -> void:
 	# Winter -> Frühling heißt: überstanden.
 	if _season_seen == SeasonSys.WINTER and SeasonSys.current_season == 0 and not PopMgr.ferrets.is_empty():
-		winters_survived += 1
+		winters_survived += 1; _fuer_andere(func(): winters_survived += 1)
 	_season_seen = SeasonSys.current_season
 	_check_all()
 
@@ -163,16 +192,17 @@ func _check_all(silent: bool = false) -> void:
 				continue
 			completed[id] = true
 			if not silent: GameState.notify("✅ " + str(gd.get("title", id)), Color(0.35, 0.65, 0.35))
-			goal_completed.emit(id)
+			if team == 0: goal_completed.emit(id)
 		if not all_done: return
 		if chapter == CHAPTERS.size() - 1:
 			if silent: return      # das Finale soll man erleben, nicht verpassen
 			finished = true
-			finale_reached.emit()
+			if team == 0: finale_reached.emit()
+			else: GameState.notify("🎉 Alle Aufträge geschafft! Ab jetzt baust du, was dir Spaß macht.", Color(0.9, 0.66, 0.25))
 			return
 		if not silent: _give_reward(CHAPTERS[chapter] as Dictionary)
 		chapter += 1
-		if not silent: chapter_started.emit(chapter)
+		if not silent and team == 0: chapter_started.emit(chapter)
 
 func _give_reward(ch: Dictionary) -> void:
 	var parts: PackedStringArray = []
@@ -193,12 +223,12 @@ func _progress(g: Dictionary) -> float:
 			var want: String = str(g.get("target", ""))
 			for b in BuildingSys.buildings:
 				var be: BuildingEntity = b
-				if ColonySys.is_npc(be.colony_id) or be.is_under_construction: continue
+				if ColonySys.is_npc(be.colony_id) or ColonySys.fremd(be.colony_id) or be.is_under_construction: continue
 				if be.id == want or be.id == want + "_ADV": return 1.0
 		"population": return float(PopMgr.get_count(ColonySys.active_id))
-		"population_all": return float(PopMgr.get_count())
+		"population_all": return float(PopMgr.ferrets.filter(func(f): return not ColonySys.fremd((f as FerretEntity).colony_id)).size())
 		"epoch": return float(TechTreeSys.get_epoch())
-		"fields": return float(FarmSys.fields.size())
+		"fields": return float(FarmSys.fields.values().filter(func(f): return not ColonySys.fremd(DistrictSys.district_colony(int((f as Dictionary).get("district_id", 0))))).size())
 		"food":
 			var sum: float = 0.0
 			for r in FOODS: sum += float(ResourceSys.resources.get(r, 0.0))
@@ -218,12 +248,12 @@ func _progress(g: Dictionary) -> float:
 				if NeighborSys.rep_of(int(cid2)) >= 50.0 or bool((NeighborSys.neighbors[cid2] as Dictionary).get("annexed", false)): f += 1
 			return float(f)
 		"freight": return freight_total()
-		"happiness": return PopMgr.total_happiness
+		"happiness": return float(PopMgr.colony_happiness.get(ColonySys.active_id, PopMgr.total_happiness))
 	return 0.0
 
 func freight_total() -> float:
 	var t: float = 0.0
-	for lid in RailSys.lines: t += float((RailSys.lines[lid] as Dictionary).get("delivered", 0.0))
+	for lid in RailSys.meine_linien(): t += float((RailSys.lines[lid] as Dictionary).get("delivered", 0.0))
 	return t
 
 ## Weltzustand still übernehmen (Laden alter Stände, Testwelt).
@@ -233,8 +263,16 @@ func catch_up() -> void:
 
 # ── Speichern / Laden ─────────────────────────────────────────────────────────
 func serialize() -> Dictionary:
-	return {"version": 2, "completed": completed.duplicate(), "chapter": chapter, "finished": finished,
-		"winters": winters_survived, "droughts": droughts_survived}
+	_staende[team] = _stand()
+	var aus: Dictionary = {"version": 2}; var andere: Dictionary = {}
+	for t in _staende:
+		var s: Dictionary = _staende[t]
+		var d: Dictionary = {"completed": (s["completed"] as Dictionary).duplicate(), "chapter": s["chapter"], "finished": s["finished"],
+			"winters": s["winters_survived"], "droughts": s["droughts_survived"]}
+		if t == 0: aus.merge(d)
+		else: andere[str(t)] = d
+	aus["teams"] = andere
+	return aus
 
 func deserialize(data) -> void:
 	init()
@@ -243,6 +281,10 @@ func deserialize(data) -> void:
 	for id in saved:
 		if bool(saved[id]): completed[str(id)] = true
 	_season_seen = SeasonSys.current_season
+	for t in (d.get("teams", {}) as Dictionary):
+		var s: Dictionary = d["teams"][t]
+		_staende[int(t)] = {"completed": (s.get("completed", {}) as Dictionary).duplicate(), "chapter": clampi(int(s.get("chapter", 0)), 0, CHAPTERS.size() - 1),
+			"finished": bool(s.get("finished", false)), "winters_survived": int(s.get("winters", 0)), "droughts_survived": int(s.get("droughts", 0))}
 	if int(d.get("version", 1)) >= 2:
 		chapter = clampi(int(d.get("chapter", 0)), 0, CHAPTERS.size() - 1)
 		finished = bool(d.get("finished", false))

@@ -512,6 +512,7 @@ func _process(delta: float) -> void:
 		# v16.0: Dürre-Verbrauch je Kolonie aus deren eigenem Wassertank.
 		for cid_v in ColonySys.ids():
 			var cid: int = int(cid_v)
+			if ColonySys.ruht(cid): continue
 			ResourceSys.use_colony(cid)
 			var extra: float = float(PopMgr.get_count(cid)) * 0.03 * dt
 			ResourceSys.remove_water(extra)
@@ -645,7 +646,6 @@ func _process_construction(dt: float) -> void:
 	const WORKER_RATE: float = 0.7   # zusätzlich je Frettchen, das GERADE HIER baut
 	# Feature (Tech Tree): globaler Bautempo-Bonus aus dem Themenbereich
 	# "Bauwesen & Logistik" (siehe TechTree.gd, Keys "construction_speed_bonus").
-	var speed_mult: float = 1.0 + TechTreeSys.get_global_bonus("construction_speed_bonus")
 	var presence: Dictionary = {}    # Baustelle (instance_id) -> Anzahl Frettchen vor Ort
 	for f in PopMgr.ferrets:
 		var fe: FerretEntity = f
@@ -660,7 +660,9 @@ func _process_construction(dt: float) -> void:
 		# wurde - vorher gab es BASE_RATE-Fortschritt völlig unabhängig
 		# davon, ob überhaupt Ressourcen vorhanden waren. Siehe
 		# FerretEntity._update_builder_work() für die Anlieferungslogik.
-		if not s.is_fully_supplied(): continue
+		if not s.is_fully_supplied() or ColonySys.ruht(s.colony_id): continue
+		ResourceSys.use_colony(s.colony_id)                      # Bautempo und Meldung gehören dem, der baut
+		var speed_mult: float = 1.0 + TechTreeSys.get_global_bonus("construction_speed_bonus")
 		var here: int = int(presence.get(s.get_instance_id(), 0))
 		var rate: float = (BASE_RATE + float(here) * WORKER_RATE) * speed_mult
 		s.construction_progress = minf(s.construction_work_needed, s.construction_progress + rate * dt)
@@ -671,14 +673,15 @@ func _process_construction(dt: float) -> void:
 			if s.is_rebuild:
 				var new_name: String = str(BuildingData.BUILDINGS.get(s.rebuild_target_id, {}).get("name", s.name))
 				s.finish_rebuild()
-				SoundSys.play_notify()
+				if ResourceSys.team == 0: SoundSys.play_notify()
 				GameState.notify("Umbau abgeschlossen: %s!" % new_name)
 			else:
 				s.is_under_construction = false
 				# Bug6-Fix: assigned_builder ist BuildingEntity – kein current_construction_site-Feld
 				s.assigned_builder = null
-				SoundSys.play_notify()
+				if ResourceSys.team == 0: SoundSys.play_notify()
 				GameState.notify("%s fertig gebaut!" % s.name)
+	ResourceSys.use_colony(ColonySys.active_id)
 
 # ══════════════════════════════════════════════════════════════════════════════
 # KAMERA
@@ -1250,6 +1253,7 @@ func _start_player_walk_to_screen(screen_pos: Vector2) -> void:
 	_player_pos_valid = true
 
 func _update_ghost(screen_pos: Vector2) -> void:
+	if GameState.gast_gruendet: return
 	if GameState.placement_mode == "BUILDING" and not GameState.placement_sub.is_empty():
 		var tv := _screen_to_tile(screen_pos)
 		renderer.update_ghost(tv.x, tv.y, GameState.placement_sub)
@@ -1259,6 +1263,10 @@ func _update_ghost(screen_pos: Vector2) -> void:
 # SPIELAKTIONEN
 # ══════════════════════════════════════════════════════════════════════════════
 func _handle_click(screen_pos: Vector2) -> void:
+	if GameState.gast_gruendet:                                   # Platz für die eigene Kolonie aussuchen
+		var ort := _screen_to_tile(screen_pos)
+		if world_gen != null and ort.x >= 0 and ort.y >= 0 and ort.x < world_gen.w and ort.y < world_gen.h: get_tree().call_group("gruenden", "waehlen", ort)
+		return
 	if GameState.gast and not GameState.gast_baut: return
 	_mal_letzte = ""
 	# Feature (v11.9, Frettchen-Klick-Interaktion): nur außerhalb eines
@@ -1335,6 +1343,8 @@ func _place_building(tx: int, ty: int, building_id: String) -> void:
 			GameState.notify("Außerhalb eines Kolonie-Gebiets! Baue innerhalb des Rathaus-Radius oder gründe mit einem Rathaus eine neue Kolonie.", Color(0.85, 0.55, 0.15)); return
 		if ColonySys.is_npc(owner_id):
 			GameState.notify("Dieses Gebiet gehört der Nachbarkolonie '%s' - bau außerhalb ihres Gebiets." % ColonySys.get_name_of(owner_id), Color(0.85, 0.55, 0.15)); return
+		if ColonySys.fremd(owner_id):
+			GameState.notify("Hier wohnt '%s'. Bauen darf da nur, wem die Kolonie gehört." % ColonySys.get_name_of(owner_id), Color(0.85, 0.55, 0.15)); return
 		if owner_id != ColonySys.active_id:
 			GameState.notify("Dieses Gebiet gehört zu '%s' - wechsle über das Kolonien-Panel (🏛️) dorthin." % ColonySys.get_name_of(owner_id), Color(0.85, 0.55, 0.15)); return
 	if not GameState.dev_all_buildings and not BuildingSys.can_build(building_id):
@@ -1391,6 +1401,60 @@ func _found_colony(tx: int, ty: int) -> void:
 	var moved: int = PopMgr.transfer_ferrets(from_id, new_id, ColonySys.SETTLERS, Vector2(float(tx), float(ty)))
 	if not Auftraege.fuer_gast: gebaut(); focus_colony(new_id)
 	GameState.notify("🏛️ Kolonie '%s' gegründet! %d Siedler sind eingezogen." % [ColonySys.get_name_of(new_id), moved], Color(0.45, 0.85, 0.5))
+
+# ── Mehrspieler: eigene Kolonie eines Freundes ──────────────────────────────
+
+## Leer = hier darf das Rathaus eines Freundes stehen, sonst der Grund. Der Nebel stört nicht, die Gründung deckt ihn auf.
+func platz_gruenden(tx: int, ty: int) -> String:
+	if world_gen == null or tx < 4 or ty < 4 or tx >= world_gen.w - 4 or ty >= world_gen.h - 4: return "Zu nah am Rand der Karte."
+	var k: Dictionary = (world[tx] as Array)[ty]
+	if k.get("building") != null or FarmSys.has_field(tx, ty) or RailSys.has_rail(tx, ty): return "Hier steht schon etwas."
+	if str(k.get("biome", "")) in ["WATER", "MOUNTAIN"]: return "Ein Rathaus braucht festen, flachen Boden."
+	if ColonySys.colony_of_tile(tx, ty) >= 0: return "Dieses Gebiet gehört schon zu einer Kolonie."
+	return "" if ColonySys.can_found_at(tx, ty) == "" else "Zu nah am nächsten Dorf. Es müssen %d Felder dazwischen liegen." % int(ColonySys.MIN_HALL_DISTANCE)
+
+## Bester freier Platz: viel Land, Holz, Stein, Beeren und Wasser in der Nähe. ohne = schon gezeigte Plätze
+func guter_platz(ohne: Array) -> Vector2i:
+	var best := Vector2i(-1, -1); var best_w: float = -1e9; var schritt: int = 1 if world_gen.w <= 40 else 2      # kleine Karten haben nur in den Ecken Platz
+	for x in range(4, world_gen.w - 4, schritt):
+		for y in range(4, world_gen.h - 4, schritt):
+			if ohne.any(func(o): return Vector2(o).distance_to(Vector2(x, y)) < 9.0) or platz_gruenden(x, y) != "": continue
+			var land: int = 0; var da: Dictionary = {}; var h0: float = float(world[x][y].get("height", 0.0))
+			for dx in range(-8, 9, 2):
+				for dy in range(-8, 9, 2):
+					if x + dx < 0 or y + dy < 0 or x + dx >= world_gen.w or y + dy >= world_gen.h: continue
+					var k: Dictionary = world[x + dx][y + dy]
+					if k["biome"] == "WATER": da["WATER"] = int(da.get("WATER", 0)) + 1; continue
+					if k["biome"] != "MOUNTAIN" and absf(float(k.get("height", 0.0)) - h0) < 1.5: land += 1
+					if k.get("resource_node") is Dictionary: da[str(k["resource_node"].get("type", ""))] = int(da.get(str(k["resource_node"].get("type", "")), 0)) + 1
+			var w: float = float(land)
+			for art in ["WATER", "WOOD", "STONE", "BERRIES"]: w += minf(3.0, float(da.get(art, 0))) * 5.0
+			if land >= 30 and w > best_w: best_w = w; best = Vector2i(x, y)
+	return best
+
+func hinschauen(k: Vector2i) -> void:
+	_cam_target = renderer.tile_to_world3d(k.x, k.y); _apply_camera()
+
+## Rathaus, Bauhof, Lager, 5 Frettchen und derselbe Startvorrat wie in einer neuen Welt. Gibt die Kolonie zurück, -1 = geht nicht.
+func gruenden_fuer(team: int, name_: String, tx: int, ty: int) -> int:
+	if team < 1 or not ColonySys.team_ids(team).is_empty() or platz_gruenden(tx, ty) != "": return -1
+	if ExploreSys.enabled: ExploreSys.reveal_circle(tx, ty, ColonySys.TERRITORY_RADIUS)
+	var id: int = ColonySys.register_colony(name_, tx, ty, DayNight.day_count, false, team)
+	ResourceSys.create_pool(id, {"WOOD": 50.0, "STONE": 30.0, "BERRIES": 20.0})
+	ResourceSys.use_colony(id)
+	var hall: BuildingEntity = BuildingSys.build_free("TOWN_HALL", tx, ty, world, id)
+	hall.placed_day = DayNight.day_count; renderer.add_building(hall)
+	for art in ["CONSTRUCTION_YARD_1", "STORAGE"]:
+		var k: Vector2i = _find_free_tile_ring(tx, ty, world, 2, 6)
+		if k.x < 0: continue
+		var b: BuildingEntity = BuildingSys.build_free(art, k.x, k.y, world, id)
+		if b != null: b.placed_day = DayNight.day_count; renderer.add_building(b)
+	for i in 5:
+		var f: FerretEntity = FerretEntity.create_random(); f.colony_id = id
+		f.pos = Vector2(tx, ty) + Vector2(randf_range(-2.0, 2.0), randf_range(-2.0, 2.0)); f.target_pos = f.pos
+		PopMgr.ferrets.append(f)
+	ResourceSys.use_colony(ColonySys.active_id)
+	return id
 
 # ══════════════════════════════════════════════════════════════════════════════
 # DEV-WERKZEUGE (v16.5) - werden vom DevToolsPanel aufgerufen (nur im Dev-Modus sichtbar)

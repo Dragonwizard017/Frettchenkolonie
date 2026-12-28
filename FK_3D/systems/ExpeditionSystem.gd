@@ -103,6 +103,7 @@ func update(dt: float) -> void:
 	var returned: Array = []
 	for expd in active_expeditions:
 		var e: Expedition = expd
+		if ColonySys.ruht(e.colony_id): continue
 		if e.update(dt): returned.append(e)
 	for expd in returned:
 		active_expeditions.erase(expd)
@@ -117,7 +118,6 @@ func _finish_expedition(expd: Expedition) -> void:
 	ResourceSys.use_colony(expd.colony_id if ColonySys.has_colony(expd.colony_id) else 0)
 	for res in rewards:
 		ResourceSys.force_add(str(res), float(rewards[res]))
-	ResourceSys.use_colony(prev_colony)
 	_scout(expd)
 	if expd.days_total >= 2.0 and randf() < 0.15 * expd.days_total:
 		var stray: FerretEntity = FerretEntity.create_random()
@@ -128,6 +128,7 @@ func _finish_expedition(expd: Expedition) -> void:
 		GameState.notify("🐾 %s hat sich der Expedition angeschlossen und zieht bei euch ein!" % stray.ferret_name, Color(0.9, 0.66, 0.25))
 	GameState.expedition_returned.emit(rewards)
 	GameState.notify("%s zurück! Beute erhalten!" % expd.exp_name)
+	ResourceSys.use_colony(prev_colony)
 	GameState.hud_update_requested.emit()
 
 ## v16.23: Auf der Entdeckerkarte kundschaften Expeditionen einen Weg in den Nebel aus. Lange Reisen

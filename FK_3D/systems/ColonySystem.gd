@@ -39,12 +39,17 @@ var next_id: int = 1
 ## true, wenn ein Spielstand ohne Kolonie-Daten (vor v16.0) geladen wurde - der
 ## GameController legt dann nachträglich ein Rathaus für Kolonie 0 an.
 var needs_migration: bool = false
+## Mehrspieler, Stufe 4: Jede Kolonie trägt ein "team". 0 = Gastgeber (und alle, die bei ihm mitspielen), ab 1 je ein Freund mit eigener Kolonie.
+## Forschung, Wissen und Ziele gehören dem Team (TechTree, ResourceSystem, GoalSystem), Bauen und Verkaufen darf nur das eigene.
+## wach = Teams, deren Spieler gerade da ist. Die Kolonien der anderen ruhen, damit dort niemand verhungert, solange keiner aufpasst.
+var wach: Dictionary = {}
 
 func init() -> void:
 	colonies = {0: _make_colony("Hauptkolonie", -1, -1, 0, 0)}
 	active_id = 0
 	next_id = 1
 	needs_migration = false
+	wach = {}
 
 func _make_colony(cname: String, hx: int, hy: int, day: int, color_idx: int) -> Dictionary:
 	return {
@@ -54,6 +59,29 @@ func _make_colony(cname: String, hx: int, hy: int, day: int, color_idx: int) -> 
 		"radius": TERRITORY_RADIUS,
 		"founded_day": day,
 	}
+
+func team_von(id: int) -> int:
+	return int((colonies.get(id, {}) as Dictionary).get("team", 0))
+
+func mein_team() -> int:
+	return team_von(active_id)
+
+## Gehört sie einem anderen Spieler? Nachbardörfer zählen nicht dazu (is_npc).
+func fremd(id: int) -> bool:
+	return colonies.has(id) and not is_npc(id) and team_von(id) != mein_team()
+
+func ruht(id: int) -> bool:
+	return team_von(id) != 0 and not wach.has(team_von(id))
+
+func team_ids(t: int) -> Array:
+	return ids().filter(func(id): return not is_npc(id) and team_von(id) == t)
+
+## Alle Teams mit Kolonie, 0 immer zuerst
+func teams() -> Array:
+	var aus: Dictionary = {0: true}
+	for id in ids():
+		if not is_npc(id): aus[team_von(id)] = true
+	return aus.keys()
 
 func ids() -> Array:
 	var r: Array = colonies.keys()
@@ -97,10 +125,12 @@ func rename(id: int, new_name: String) -> void:
 
 ## Legt eine neue Kolonie an und gibt ihre ID zurück (Pool/Gebäude/Frettchen
 ## legt der Aufrufer an, siehe GameController._found_colony()).
-func register_colony(cname: String, hx: int, hy: int, day: int, npc: bool = false) -> int:
+func register_colony(cname: String, hx: int, hy: int, day: int, npc: bool = false, team: int = -1) -> int:
 	var id: int = next_id
+	if team < 0: team = 0 if npc else mein_team()
 	next_id += 1
 	colonies[id] = _make_colony(cname, hx, hy, day, id)
+	if team > 0: (colonies[id] as Dictionary)["team"] = team
 	if npc:
 		# Feature (v16.7, Nachbarn): fremde Kolonie - kleineres Gebiet, graublaue Farbe, wird nicht vom Spieler gesteuert
 		(colonies[id] as Dictionary)["npc"] = true
@@ -117,14 +147,15 @@ func set_npc(id: int, v: bool) -> void:
 	if not colonies.has(id): return
 	(colonies[id] as Dictionary)["npc"] = v
 	if not v:
+		if mein_team() > 0: (colonies[id] as Dictionary)["team"] = mein_team()
 		(colonies[id] as Dictionary)["radius"] = TERRITORY_RADIUS
 		(colonies[id] as Dictionary)["color"] = (COLONY_COLORS[id % COLONY_COLORS.size()] as Array).duplicate()
 
-## Nur die Kolonien des Spielers (für Umschalter, Kolonien-Fenster, Zähler).
+## Nur die eigenen Kolonien (für Umschalter, Kolonien-Fenster, Zähler).
 func player_ids() -> Array:
 	var r: Array = []
 	for id in ids():
-		if not is_npc(int(id)): r.append(int(id))
+		if not is_npc(int(id)) and team_von(id) == mein_team(): r.append(int(id))
 	return r
 
 func player_count() -> int:
@@ -139,8 +170,8 @@ func pick_new_name() -> String:
 	return "Kolonie %d" % (colonies.size() + 1)
 
 ## Wechselt die Kolonie, die der Spieler gerade ansieht/für die er baut.
-func set_active(id: int) -> void:
-	if not colonies.has(id) or id == active_id or is_npc(id): return
+func set_active(id: int, anderes_team: bool = false) -> void:
+	if not colonies.has(id) or id == active_id or is_npc(id) or (fremd(id) and not anderes_team): return
 	active_id = id
 	ResourceSys.use_colony(id)
 	active_changed.emit(id)
@@ -193,6 +224,7 @@ func deserialize(data) -> void:
 		c["radius"] = float(c.get("radius", TERRITORY_RADIUS))
 		c["founded_day"] = int(c.get("founded_day", 0))
 		c["npc"] = bool(c.get("npc", false))
+		if c.has("team"): c["team"] = maxi(0, int(c["team"]))
 		colonies[int(k)] = c
 	if colonies.is_empty():
 		init(); needs_migration = true; return

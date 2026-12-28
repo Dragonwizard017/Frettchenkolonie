@@ -34,7 +34,7 @@ func update(dt: float, is_day: bool, world: Array) -> void:
 	for cid_v in ColonySys.ids():
 		var cid: int = int(cid_v)
 		ResourceSys.use_colony(cid)
-		if ColonySys.is_npc(cid):
+		if ColonySys.is_npc(cid) or ColonySys.ruht(cid):
 			# v16.7: Nachbarkolonien werden nicht simuliert (ihre Wirtschaft macht NeighborSys); nur das Lager-Limit zählt
 			ResourceSys.update_capacity(get_colony_buildings(cid))
 			continue
@@ -46,7 +46,7 @@ func update(dt: float, is_day: bool, world: Array) -> void:
 		_warn_timer = 0.0
 		for cid_v in ColonySys.ids():
 			var cid2: int = int(cid_v)
-			if ColonySys.is_npc(cid2): continue
+			if ColonySys.is_npc(cid2) or ColonySys.ruht(cid2): continue
 			ResourceSys.use_colony(cid2)
 			var pct: float = ResourceSys.get_total_stored() / maxf(1.0, ResourceSys.storage_capacity)
 			var was_full: bool = bool(_warn_full.get(cid2, false))
@@ -186,6 +186,7 @@ func build(building_id: String, tx: int, ty: int, world: Array, free: bool = fal
 	else:
 		var tile_colony: int = ColonySys.colony_of_tile(tx, ty)
 		b.colony_id = tile_colony if tile_colony >= 0 else ColonySys.active_id
+	if b.colony_id != 0: TechTreeSys.apply_building_bonuses(b)      # erst jetzt steht fest, wessen Forschung gilt
 	buildings.append(b)
 	# Feature (v11.11, Distrikt-System): Zuweisung NACH dem Anhängen an
 	# "buildings", da assign_district() bei Bauhof-Gebäuden die restliche
@@ -226,7 +227,7 @@ func sell(b: BuildingEntity, world: Array) -> void:
 	if b.btype == "TOWN_HALL":
 		GameState.notify("Das Rathaus kann nicht verkauft werden.", Color(0.8, 0.3, 0.1))
 		return
-	if ColonySys.is_npc(b.colony_id):
+	if ColonySys.is_npc(b.colony_id) or ColonySys.fremd(b.colony_id):
 		GameState.notify("Das gehört einer fremden Kolonie.", Color(0.8, 0.3, 0.1))
 		return
 	b.remove_all_workers()

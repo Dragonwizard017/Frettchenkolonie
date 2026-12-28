@@ -75,6 +75,8 @@ func _process(_dt: float) -> void:
 
 func _refresh() -> void:
 	if _building == null: return
+	for k in [_upgrade_btn, _sell_btn, _more_btn]:
+		if k != null: (k as Control).visible = true
 	if _more: _more.visible = _mehr
 	if _more_btn:
 		_more_btn.set_pressed_no_signal(_mehr)
@@ -225,6 +227,14 @@ func _refresh() -> void:
 		if col.size() == 3:
 			_district_label.add_theme_color_override("font_color", Color(float(col[0]), float(col[1]), float(col[2])))
 		_district_label.visible = true
+	_fremd_pruefen()
+
+## Gebäude eines anderen Spielers: ansehen ja, bedienen nein
+func _fremd_pruefen() -> void:
+	if _building == null or not ColonySys.fremd(_building.colony_id): return
+	for k in [_upgrade_btn, _sell_btn, _rebuild_btn, _worker_minus_btn, _worker_plus_btn, _priority_slider, _priority_label, _filter_row, _more_btn, _more]:
+		if k != null: (k as Control).visible = false
+	if _title_lbl: _title_lbl.text = "%s %s · %s" % [_building.icon, _building.name, ColonySys.get_name_of(_building.colony_id)]
 
 func _costs_str(costs: Dictionary) -> String:
 	var parts: Array = []
