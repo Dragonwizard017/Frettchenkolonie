@@ -43,6 +43,7 @@ const EVAP_RATE_WET:      float = 0.0022 # Verdunstung/Sek. in der nassen Phase
 const EVAP_RATE_DROUGHT:  float = 0.05   # Verdunstung/Sek. während einer Dürre
 const SOURCE_RATE_WET:    float = 0.6    # Zufluss/Sek. je Quell-Tile in der nassen Phase
 const SOURCE_RATE_DROUGHT: float = 0.05  # Zufluss/Sek. je Quell-Tile während einer Dürre
+const POND_LEVEL:         float = 1.0    # Wasserstand, bis zu dem ein Teich im Gelände nachläuft
 const MAX_DEPTH:          float = 4.0    # Kappung, damit Quellen nicht endlos aufstauen
 const DAM_RETENTION:      float = 0.85   # Dämme reduzieren ausgehenden Fluss um diesen Faktor
 const STEP:               float = 0.15   # feste Simulationsschrittweite (Stabilität, unabhängig von Framerate)
@@ -107,8 +108,9 @@ func _simulate_step(step: float) -> void:
 		var x: int = idx / h
 		var y: int = idx % h
 		var tile: Dictionary = (world_ref[x] as Array)[y]
-		if tile.get("is_water_source", false): _delta[idx] += source_rate * step
 		var lvl: float = float(tile.get("water_level", 0.0))
+		# Teiche im Gelände (Bett über 0, siehe WorldGenerator._teich) füllen sich nur bis zum Rand, sonst liefen sie über.
+		if tile.get("is_water_source", false) and (lvl < POND_LEVEL or float(tile.get("height", 0.0)) <= 0.0): _delta[idx] += source_rate * step
 		if lvl <= MIN_FLOW: continue
 		var surface: float = float(tile.get("height", 0.0)) + lvl
 		var retention: float = (DAM_RETENTION - TechTreeSys.get_global_bonus("dam_retention_bonus")) if _has_dam(tile) else 1.0

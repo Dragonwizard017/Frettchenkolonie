@@ -441,6 +441,8 @@ func get_problem() -> Dictionary:
 		return {"icon": "👥", "text": "Keine Arbeiter"}
 	if is_local_storage_full() and not has_hauler():
 		return {"icon": "📦", "text": "Zwischenlager voll"}
+	if collects_resource == "BERRIES" and not assigned_workers.is_empty() and PopMgr.has_plenty_food(colony_id):
+		return {"icon": "😋", "text": "Pause: Essen für %d Tage im Lager" % int(PopMgr.PLENTY_FOOD_DAYS)}
 	if btype == "PROCESSOR" and needs_input and not assigned_workers.is_empty():
 		var chain: Dictionary = BuildingData.PRODUCTION_CHAINS.get(produces, {}) as Dictionary
 		var missing: PackedStringArray = []
@@ -457,13 +459,20 @@ const MOOD_RANGE: float = 0.4
 func get_worker_mood() -> float:
 	if assigned_workers.is_empty(): return 1.0
 	var total: float = 0.0
+	var thirst: float = 0.0
 	for w in assigned_workers:
 		total += float((w as FerretEntity).needs.get("happiness", 50.0))
-	return MOOD_MIN + MOOD_RANGE * total / float(assigned_workers.size()) / 100.0
+		thirst += (w as FerretEntity).thirst_tempo()
+	var n: float = float(assigned_workers.size())
+	if collects_resource == "WATER": thirst = n   # wer Wasser holt, trinkt zuerst - sonst käme man aus dem Durst nie heraus
+	return (MOOD_MIN + MOOD_RANGE * total / n / 100.0) * thirst / n
 
 ## Gemeinsamer Leistungsfaktor der Belegschaft (Eigenschaften und Laune) für alle Produktionsformeln.
 func get_worker_efficiency() -> float:
 	return (1.0 + get_worker_trait_bonus()) * get_worker_mood() * (1.0 + PopMgr.fest_tempo(colony_id))
+
+## Anteil, den ein Brunnen auch weit weg von Seen fördert (Grundwasser)
+const WELL_GROUNDWATER: float = 0.35
 
 @warning_ignore("unused_parameter")
 func _collect(dt: float, world: Array) -> void:
@@ -491,13 +500,13 @@ func _collect(dt: float, world: Array) -> void:
 		# avg_level exakt 0.0 und der Brunnen produzierte für immer NULL
 		# Wasser, ohne dass das irgendwo sichtbar war (kein Warnhinweis, kein
 		# Fehler - er stand einfach nur permanent bei 0/Kapazität). Jetzt
-		# gibt es einen kleinen garantierten Sockel (0.22 statt 0.0 als
+		# gibt es einen kleinen garantierten Sockel (WELL_GROUNDWATER statt 0.0 als
 		# Minimum) - ein Brunnen fördert immer wenigstens ein bisschen
 		# Grundwasser, auch fernab von sichtbarem Oberflächenwasser. Nähe zu
 		# einem See/Fluss bleibt weiterhin deutlich effizienter, und eine
 		# Dürre senkt die Förderung immer noch stark (siehe DroughtSystem) -
 		# nur eben nie mehr auf hart Null für immer.
-		var level_factor: float = clampf(0.22 + avg_level / 1.0, 0.22, 1.5)
+		var level_factor: float = WELL_GROUNDWATER + avg_level
 		ResourceSys.add_water(base_rate * level_factor * (1.0 + level_bonus + waterwheel_boost))
 	elif collects_resource == "SCIENCE":
 		# Feature (Tech Tree): Wissenspunkte fliessen wie Wasser direkt in
@@ -510,6 +519,7 @@ func _collect(dt: float, world: Array) -> void:
 		# wieder Platz hat (siehe Anfrage: "Produktion stoppt immer, wenn das
 		# interne Lager voll ist").
 		if is_local_storage_full(): return
+		if collects_resource == "BERRIES" and PopMgr.has_plenty_food(colony_id): return
 		var rate: float = base_rate * (1.0 + waterwheel_boost + level_bonus)
 		# Feature (v10.10): die Fördermenge hängt jetzt auch davon ab, ob
 		# überhaupt eine erntbare Quelle (WOOD/STONE/BERRIES/IRON) in

@@ -403,7 +403,7 @@ const EPOCHS: Dictionary = {
 		"unlocks": ["BLAST_FURNACE", "MACHINE_FACTORY", "STATION", "DEPOT", "OBSERVATORY"]
 	},
 	"EPOCH_5": {
-		"name": "Goldene Zeit", "epoch": 5, "cost": 700, "requires": ["EPOCH_4"],
+		"name": "Goldene Zeit", "epoch": 5, "cost": 1200, "requires": ["EPOCH_4"],
 		"unlocks": ["CONSTRUCTION_OFFICE", "STATUE"]
 	},
 }

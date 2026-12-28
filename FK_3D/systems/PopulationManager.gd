@@ -33,7 +33,7 @@ func init(start_pop: int = 5, center: Vector2i = Vector2i(30, 30)) -> void:
 	growth_timer = 0.0
 	_death_count = 0
 	_last_death_count = 0
-	colony_happiness = {}; feste = {}
+	colony_happiness = {}; feste = {}; _plenty = {}
 	_last_bed_hint_day = {}
 	_last_growth_block_hint_day = {}
 	for _i in start_pop:
@@ -187,6 +187,7 @@ func _update_colony(cid: int, cf: Array, dt: float, is_day: bool) -> void:
 		if float(_balance_in[cid]) <= 0.0:
 			_balance_in[cid] = 1.0
 			_balance_staff(cid, cf)
+			_plenty[cid] = food_days(cid) >= PLENTY_FOOD_DAYS
 			_warn_food(cid, cf)
 			_warn_water(cid, cf)
 	_assign_homes(cid, cf)
@@ -354,6 +355,11 @@ const EAT_OPTIONS: Array = [
 const GROW_FOOD_DAYS: float = 0.25
 const GROW_FOOD_DAYS_WINTER: float = 2.0
 var _food_warn_day: Dictionary = {}
+## Reicht das Essen so lange, legen Beerensammler und Gärten eine Pause ein (der Winter dauert 8 Tage mit kleinerem Appetit).
+const PLENTY_FOOD_DAYS: float = 6.0
+var _plenty: Dictionary = {}            # colony_id -> genug Vorrat? (jede Spielsekunde neu)
+
+func has_plenty_food(cid: int) -> bool: return bool(_plenty.get(cid, false))
 
 ## Für wie viele Tage reicht der Essensvorrat der Kolonie, wenn nichts dazukommt? (Pool-Kontext gesetzt)
 func food_days(cid: int) -> float:
@@ -380,7 +386,7 @@ func _warn_water(cid: int, cf: Array) -> void:
 	for f in cf: if float((f as FerretEntity).needs["water"]) < 35.0: thirsty += 1
 	if thirsty * 3 < cf.size() or ResourceSys.water > float(cf.size()): return
 	_water_warn_day[cid] = DayNight.day_count
-	GameState.notify("💧 Deine Frettchen haben Durst! Baue mehr Brunnen, am besten direkt neben einem See oder Fluss.", Color(0.85, 0.4, 0.2))
+	GameState.notify("💧 Deine Frettchen haben Durst! Sie arbeiten langsamer und bekommen keinen Nachwuchs. Baue mehr Brunnen, am besten nah am Wasser.", Color(0.85, 0.4, 0.2))
 
 func _try_grow(cid: int) -> void:
 	var free_beds: int = BuildingSys.get_total_beds(cid) - BuildingSys.get_occupied_beds(cid)
@@ -402,6 +408,14 @@ func _try_grow(cid: int) -> void:
 		if DayNight.day_count != int(_last_growth_block_hint_day.get(cid, -1)):
 			_last_growth_block_hint_day[cid] = DayNight.day_count
 			GameState.notify("Kein Nachwuchs%s möglich: zu wenig Nahrung im Lager." % who)
+		return
+	var water_sum: float = 0.0
+	var members: Array = ferrets_of(cid)
+	for m in members: water_sum += float((m as FerretEntity).needs["water"])
+	if DayNight.day_count >= FerretEntity.THIRST_GRACE_DAYS and not members.is_empty() and water_sum / float(members.size()) < FerretEntity.THIRST_LIMIT:
+		if DayNight.day_count != int(_last_growth_block_hint_day.get(cid, -1)):
+			_last_growth_block_hint_day[cid] = DayNight.day_count
+			GameState.notify("Kein Nachwuchs%s möglich: zu wenig Wasser." % who)
 		return
 	# Feature (Tech Tree): "Familienplanung" (BREEDING) senkt die nötige
 	# Glückschwelle für Nachwuchs; "Meister der Zucht" beschleunigt das
