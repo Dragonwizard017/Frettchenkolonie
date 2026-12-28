@@ -20,7 +20,7 @@ func liste() -> Array: return [
 	{"text": "Der Gast erforscht etwas: Beim Gastgeber ist es auch erforscht."},
 	{"text": "Der Gastgeber schaltet das Mitbauen aus: Beim Gast verschwindet die Bauleiste."},
 	{"text": "Jeder hat seine Farbe (Gastgeber blau, erster Gast gelb), auf beiden Geräten gleich. Im selben Raum seht ihr euch, auch schon durch die offene Tür.", "wo": "saege", "frettchen": true},
-	{"text": "iPhone: als Gast mitbauen. Lässt es sich gut treffen und bedienen?"},
+	{"text": "iPhone: als Gast mitbauen, über „Menü“ rechts ins Pausenmenü und zurück. Lässt es sich gut treffen und bedienen?"},
 ]
 
 func welt() -> void:

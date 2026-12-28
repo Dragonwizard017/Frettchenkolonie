@@ -140,6 +140,13 @@ func _gast(code: String, nummer: int) -> void:
 			if letzte.has(i): bewegt += (letzte[i] as Vector2).distance_to(e.pos)
 			letzte[i] = e.pos
 	if nummer == 1: await _mitbauen(bericht)
+	else:
+		# Ohne Tastatur: über den Knopf ins Menü und zurück, die Kolonie läuft weiter
+		if gc._fp_mode: gc._toggle_fp_mode()
+		await ruhe(0.3); var knopf: Button = gc.find_child("GastMenueBtn", true, false); var da: bool = knopf.is_visible_in_tree()
+		knopf.pressed.emit(); await ruhe(0.3); var uhr: float = DayNight.time; var auf: bool = GameState.current_state == GameState.State.PAUSED
+		await ruhe(1.0); var lief: bool = DayNight.time != uhr
+		GameState.toggle_pause(); bericht["menue"] = [da, auf, lief, GameState.is_playing()]
 	dauer.sort(); bericht["bild_ms"] = dauer[dauer.size() * 95 / 100]; bericht["bewegt"] = bewegt
 	bericht["farben"] = _alle_farben()
 	bericht["mitspieler"] = netz.spieler.size(); bericht["figuren"] = netz._figuren.size()
@@ -332,6 +339,7 @@ func _gastgeber() -> void:
 			ok(g["namen"] == ["Gästebahn", "Zusammen"], "Gast legt eine Linie an und benennt um %s" % [g["namen"]])
 			ok(g["verkauft"] and (g["texte"] as Array).any(func(t): return "verkauft" in t), "Gast verkauft und bekommt die Meldung dazu")
 			ok((g["texte"] as Array).any(func(t): return "Rathaus" in t), "Das Rathaus kann er nicht verkaufen")
+		if n == 2: ok(g["menue"] == [true, true, true, true], "Gast kommt mit dem Knopf ins Menü und zurück, die Zeit läuft weiter %s" % [g["menue"]])
 		ok(g["hinein"] and g["hinaus"], "Gast %d geht durch die Tür hinein und wieder hinaus" % n)
 		ok(g["im_raum"] and g["wieder_da"], "Gast %d sieht den anderen im Raum und danach wieder draußen" % n)
 		ok(g["hinweis"] == "" and not g["arbeitet"], "Gast %d kann drinnen noch nicht arbeiten" % n)
