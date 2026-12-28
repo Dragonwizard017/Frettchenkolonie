@@ -25,7 +25,7 @@ var _wort: String = "Kurbeln!"
 func _init() -> void:
 	blickpunkt = Vector3(0.0, 0.74, 0.0); feld_kamera = Vector3(0.0, 1.30, 1.55)
 
-func hilfe() -> String: return "Maus hoch oder ▲: schneller kurbeln. Bei jedem roten Knoten an der Winde langsam werden"
+func hilfe() -> String: return "Maus hoch oder Pfeil nach oben: schneller kurbeln. Bei jedem roten Knoten an der Winde langsam werden"
 func meldung() -> String: return "%s   Eimer %d von %d, %d %% voll" % [_wort, mini(_nr + 1, anzahl), anzahl, roundi(fuell * 100.0)]
 func verlauf() -> float: return maxf(zeit / dauer, float(_nr) / anzahl)
 func guete() -> float: return clampf(geliefert / anzahl, 0.0, 1.0)

@@ -15,7 +15,12 @@ const VORBILD: Dictionary = {"WOOD": "LUMBERJACK", "STONE": "QUARRY", "BERRIES":
 const FEST: Dictionary = {"WHEAT": 40.0}         # hängt sonst an den Feldern
 ## Aufgaben ohne eigene Ware: welche Ware, Name und Zeichen dazu gehören
 const AUFGABEN: Dictionary = {"PUMP": ["WATER", "Wasser", "💧"], "PACK": ["", "Waren", "📦"], "DANCE": ["LAUNE", "Laune", "🎵"], "BATH": ["LAUNE", "Laune", "🛁"],
-	"STAMP": ["LAUNE", "Laune", "📜"], "BEETE": ["BERRIES", "Beeren", "🌱"], "SCOUT": ["", "", "🔭"]}
+	"STAMP": ["LAUNE", "Laune", "📜"], "BEETE": ["BERRIES", "Beeren", "🌱"], "SCOUT": ["", "", "🔭"],
+	"HIDE": ["LAUNE", "Laune", "🧦"], "CRADLE": ["LAUNE", "Laune", "🧸"], "SPOT": ["LAUNE", "Laune", "🎭"], "RINGS": ["LAUNE", "Laune", "🎯"], "CANDLE": ["LAUNE", "Laune", "🕯️"], "POLISH": ["LAUNE", "Laune", "🧽"],
+	"SLUICE": ["WATER", "Wasser", "💧"], "SHUNT": ["", "Waren", "🚃"], "STARS": ["", "", "✨"], "PLAN": ["", "Baufortschritt", "📐"], "SEED": ["", "Bäume", "🌲"]}
+## Eigenes Spiel, aber dieselbe Wirkung wie eine andere Aufgabe
+const WIRKT_WIE: Dictionary = {"SLUICE": "PUMP", "SHUNT": "PACK", "STARS": "SCOUT", "PLAN": "BUILD", "BEETE": "BERRIES"}
+const BAEUME: float = 8.0                       # so viele Bäume pflanzt eine perfekte Runde in der Försterei
 const LAUNE_RUNDE: float = 15.0                 # so viel Laune bekommt jedes Frettchen der Kolonie höchstens
 const FEST_DAUER: float = 120.0                 # so lange hält die Feststimmung danach an (Spielsekunden)
 const FEST_TEMPO: float = 0.15                  # so viel schneller arbeitet die Kolonie dabei höchstens
@@ -28,11 +33,12 @@ const JAEGER_TAKT: float = 0.04                 # wie BuildingEntity._hunt()
 
 ## Höchster Ertrag einer Runde, noch ohne Blick auf Rohstoffe und Platz.
 static func hoechstens(b: BuildingEntity, ware: String) -> float:
+	if ist_laune(ware): return LAUNE_RUNDE
+	ware = _echt(ware)
+	if ware == "SEED": return minf(BAEUME, pflanzstellen(b).size())
 	if ware == "BUILD":
 		var s: BuildingEntity = baustelle(b)
 		return bau_menge(s) if s != null else minf(FERTIGTEILE_RUNDE, FERTIGTEILE_MAX - b.fertigteile)
-	if ist_laune(ware): return LAUNE_RUNDE
-	ware = _echt(ware)
 	if ware == "SCOUT": return KUNDSCHAFT_WISSEN if _nebel_ziel(b).x < 0 else roundf(PI * KUNDSCHAFT_RADIUS * KUNDSCHAFT_RADIUS)
 	if ware == "PACK":
 		var da: float = abzuholen(b.colony_id)
@@ -56,12 +62,12 @@ static func _begrenzt(ware: String, m: float, kolonie: int) -> float:
 	return minf(m, float(ResourceSys.pool_info(kolonie).get("water_capacity" if ware == "WATER" else "capacity", 100.0)) * LAGER_ANTEIL)
 
 static func name_von(ware: String) -> String:
-	if ware == "SCOUT": return "Felder im Nebel" if ExploreSys.enabled and ExploreSys.fraction() < 1.0 else BuildingData.res_name("SCIENCE")
+	if _echt(ware) == "SCOUT": return "Felder im Nebel" if ExploreSys.enabled and ExploreSys.fraction() < 1.0 else BuildingData.res_name("SCIENCE")
 	if AUFGABEN.has(ware): return str(AUFGABEN[ware][1])
 	return "Baufortschritt" if ware == "BUILD" else BuildingData.res_name(ware)
 
-## Beete pflegen bringt Beeren. Alles andere behält seinen Namen.
-static func _echt(ware: String) -> String: return "BERRIES" if ware == "BEETE" else ware
+## Was die Aufgabe bewirkt: Beete pflegen bringt Beeren, Sternbilder decken Nebel auf ... Alles andere behält seinen Namen.
+static func _echt(ware: String) -> String: return str(WIRKT_WIE.get(ware, ware))
 
 static func ist_laune(ware: String) -> bool: return AUFGABEN.has(ware) and AUFGABEN[ware][0] == "LAUNE"
 
@@ -80,7 +86,8 @@ static func kosten(ware: String, menge: float) -> Dictionary:
 ## Wie viel geht mit den Rohstoffen im Lager? {"menge": x, "fehlt": [Namen]}
 static func moeglich(b: BuildingEntity, ware: String) -> Dictionary:
 	var menge: float = hoechstens(b, ware); var fehlt: Array = []
-	if ware == "BUILD" and menge <= 0.0: return {"menge": 0.0, "fehlt": ["eine Baustelle, alle Fertigteile sind schon gebaut"]}
+	if _echt(ware) == "BUILD" and menge <= 0.0: return {"menge": 0.0, "fehlt": ["eine Baustelle, alle Fertigteile sind schon gebaut"]}
+	if ware == "SEED" and menge <= 0.0: return {"menge": 0.0, "fehlt": ["freier Waldboden in der Nähe, hier wächst schon überall etwas"]}
 	var je: Dictionary = kosten(ware, 1.0)
 	for r in je:
 		var da: float = _bestand(b.colony_id, str(r))
@@ -97,8 +104,9 @@ static func _bestand(kolonie: int, r: String) -> float:
 
 ## Freier Platz im Lager der Kolonie; Rohstoffe, die dabei verbraucht werden, zählen als frei.
 static func platz(b: BuildingEntity, ware: String) -> float:
-	if ware in ["SCIENCE", "BUILD", "SCOUT"] or ist_laune(ware): return INF
-	ware = "WATER" if ware == "PUMP" else _echt(ware)
+	ware = _echt(ware)
+	if ware in ["SCIENCE", "BUILD", "SCOUT", "SEED"] or ist_laune(ware): return INF
+	if ware == "PUMP": ware = "WATER"
 	var i: Dictionary = ResourceSys.pool_info(b.colony_id)
 	if ware == "WATER": return maxf(0.0, float(i["water_capacity"]) - float(i["water"]))
 	var frei: float = maxf(0.0, float(i["capacity"]) - float(i["stored"]))
@@ -108,17 +116,19 @@ static func platz(b: BuildingEntity, ware: String) -> float:
 
 ## Runde abrechnen. guete = Können 0..1, grenze = moeglich()["menge"] beim Start. Gibt {"menge": wirklich eingelagert, "voll": Lager war voll} zurück.
 static func abrechnen(b: BuildingEntity, ware: String, guete: float, grenze: float) -> Dictionary:
+	if ist_laune(ware): return _laune(b, _mit_bonus(_nach_koennen(guete, grenze)), guete)
+	ware = _echt(ware)
+	if ware == "SEED": return _pflanzen(b, _mit_bonus(_nach_koennen(guete, grenze)))
 	if ware == "BUILD":
 		var s: BuildingEntity = baustelle(b)
 		if s != null: return bauen(s, guete, grenze)
 		var m: float = minf(_mit_bonus(_nach_koennen(guete, grenze)), FERTIGTEILE_MAX - b.fertigteile)
 		b.fertigteile += m
 		return {"menge": m, "voll": false}
-	if ist_laune(ware): return _laune(b, _mit_bonus(_nach_koennen(guete, grenze)), guete)
 	if ware == "SCOUT" and _nebel_ziel(b).x >= 0: return _aufdecken(b, guete)
 	if ware == "PACK": return _abholen(b, _mit_bonus(_nach_koennen(guete, grenze)))
 	if ware == "SCOUT": ware = "SCIENCE"
-	ware = "WATER" if ware == "PUMP" else _echt(ware)
+	if ware == "PUMP": ware = "WATER"
 	var alt: int = ResourceSys.current_colony
 	ResourceSys.use_colony(b.colony_id)
 	var menge: float = _nach_koennen(guete, grenze)
@@ -176,12 +186,12 @@ static func _laune(b: BuildingEntity, m: float, guete: float) -> Dictionary:
 	var von: float = vorher / maxf(1.0, n); var plus: float = summe / maxf(1.0, n)
 	var tempo: float = FEST_TEMPO * (MITMACHEN + (1.0 - MITMACHEN) * clampf(guete, 0.0, 1.0))
 	PopMgr.fest_feiern(b.colony_id, tempo, FEST_DAUER)
-	return {"menge": roundf(plus), "voll": false, "von": von, "auf": von + plus, "tempo": tempo}
+	return {"menge": roundf(plus), "voll": false, "von": von, "auf": von + plus, "tempo": tempo, "still": b.id == "GRAVEYARD"}
 
 static func fest_text(e: Dictionary) -> String:
 	var von: int = roundi(float(e["von"])); var auf: int = roundi(float(e["auf"]))
-	return "%s  ·  %d Minuten Feststimmung: alle arbeiten %d %% schneller" % ["Laune %d %% ➜ %d %%" % [von, auf] if auf > von else "Laune bleibt bei %d %%" % auf,
-		roundi(FEST_DAUER / 60.0), roundi(float(e["tempo"]) * 100.0)]
+	return "%s  ·  %d Minuten %s: alle arbeiten %d %% schneller" % ["Laune %d %% ➜ %d %%" % [von, auf] if auf > von else "Laune bleibt bei %d %%" % auf,
+		roundi(FEST_DAUER / 60.0), "Zuversicht" if bool(e.get("still", false)) else "Feststimmung", roundi(float(e["tempo"]) * 100.0)]
 
 ## Fertige Ware, die in den Betrieben der Kolonie auf Abholung wartet
 static func abzuholen(kolonie: int) -> float:
@@ -229,6 +239,15 @@ static func _aufdecken(b: BuildingEntity, guete: float) -> Dictionary:
 	var r: float = KUNDSCHAFT_RADIUS * sqrt(MITMACHEN + (1.0 - MITMACHEN) * clampf(guete, 0.0, 1.0))
 	var hin: Vector2 = Vector2(z.x - b.tile_x, z.y - b.tile_y).normalized() * r * 0.6      # der Kreis soll möglichst weit in den Nebel reichen
 	return {"menge": float(ExploreSys.reveal_circle(roundi(z.x + hin.x), roundi(z.y + hin.y), r)), "voll": false}
+
+## Waldboden im Pflanzradius der Försterei, auf dem nichts oder nur noch ein halber Baum wächst.
+static func pflanzstellen(b: BuildingEntity) -> Array: return b.freier_waldboden(RailSys.world, 0.6)
+
+## Gepflanzte Bäume tragen gleich Holz, wie die der Försterei selbst.
+static func _pflanzen(b: BuildingEntity, m: float) -> Dictionary:
+	var frei: Array = pflanzstellen(b); frei.shuffle(); var n: int = mini(roundi(m), frei.size())
+	for i in n: b.baum_setzen(frei[i])
+	return {"menge": float(n), "voll": false}
 
 # ── Baustellen ──────────────────────────────────────────────────────────────
 

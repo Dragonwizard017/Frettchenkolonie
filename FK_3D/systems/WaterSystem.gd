@@ -65,6 +65,7 @@ func init(world: Array, world_w: int, world_h: int) -> void:
 	w = world_w
 	h = world_h
 	_accum = 0.0
+	_suche = 0
 	_delta.resize(w * h)
 	_delta.fill(0.0)
 
@@ -94,42 +95,52 @@ func _simulate_step(step: float) -> void:
 		evap *= 1.0 - clampf(TechTreeSys.get_global_bonus("drought_evaporation_reduction"), 0.0, 0.8)
 	var source_rate: float = SOURCE_RATE_DROUGHT if drought else SOURCE_RATE_WET
 
-	_delta.fill(0.0)
+	# Nur nasse Kacheln und Quellen rechnen, sonst kostet die Entdeckerkarte (14400 Kacheln) spürbar Zeit.
+	# Alle paar Schritte wird die Liste neu gesucht, falls das Gelände von außen geändert wurde.
+	_suche -= 1
+	if _suche <= 0 or _ist_nass.size() != w * h: _nasse_suchen()
 
-	# 1) Quellen speisen ein
-	for x in w:
-		var col: Array = world_ref[x]
-		for y in h:
-			var tile: Dictionary = col[y]
-			if bool(tile.get("is_water_source", false)):
-				_delta[x * h + y] += source_rate * step
-
-	# 2) Fluss zu Nachbarn mit niedrigerer Oberfläche
-	for x in w:
-		var col: Array = world_ref[x]
-		for y in h:
-			var tile: Dictionary = col[y]
-			var lvl: float = float(tile.get("water_level", 0.0))
-			if lvl <= MIN_FLOW: continue
-			var bed: float = float(tile.get("height", 0.0))
-			var surface: float = bed + lvl
-			var retention: float = (DAM_RETENTION - TechTreeSys.get_global_bonus("dam_retention_bonus")) if _has_dam(tile) else 1.0
-			retention = clampf(retention, 0.05, 1.0)
-			var idx: int = x * h + y
-			for d in NEIGHBORS:
-				_flow_to(x, y, x + d.x, y + d.y, lvl, surface, retention, step, idx)
+	# 1) Quellen speisen ein, 2) Fluss zu Nachbarn mit niedrigerer Oberfläche
+	for i in _nass.size():                        # wächst unterwegs, die neuen Kacheln sind noch trocken
+		var idx: int = _nass[i]
+		@warning_ignore("integer_division")
+		var x: int = idx / h
+		var y: int = idx % h
+		var tile: Dictionary = (world_ref[x] as Array)[y]
+		if tile.get("is_water_source", false): _delta[idx] += source_rate * step
+		var lvl: float = float(tile.get("water_level", 0.0))
+		if lvl <= MIN_FLOW: continue
+		var surface: float = float(tile.get("height", 0.0)) + lvl
+		var retention: float = (DAM_RETENTION - TechTreeSys.get_global_bonus("dam_retention_bonus")) if _has_dam(tile) else 1.0
+		retention = clampf(retention, 0.05, 1.0)
+		for d in NEIGHBORS:
+			_flow_to(x, y, x + d.x, y + d.y, lvl, surface, retention, step, idx)
 
 	# 3) Delta anwenden + Verdunstung
+	for idx in _nass:
+		@warning_ignore("integer_division")
+		var tile: Dictionary = (world_ref[idx / h] as Array)[idx % h]
+		var lvl: float = clampf(float(tile.get("water_level", 0.0)) + _delta[idx], 0.0, MAX_DEPTH)
+		if lvl > 0.0:
+			lvl = maxf(0.0, lvl - evap * step)
+		tile["water_level"] = lvl
+		_delta[idx] = 0.0
+
+var _nass: PackedInt32Array = PackedInt32Array()       # x * h + y aller Kacheln mit Wasser oder Quelle
+var _ist_nass: PackedByteArray = PackedByteArray()
+var _suche: int = 0
+
+func _nasse_suchen() -> void:
+	_suche = 12
+	_nass.clear(); _ist_nass.resize(w * h); _ist_nass.fill(0); _delta.fill(0.0)
 	for x in w:
 		var col: Array = world_ref[x]
 		for y in h:
 			var tile: Dictionary = col[y]
-			var idx: int = x * h + y
-			var lvl: float = float(tile.get("water_level", 0.0)) + _delta[idx]
-			lvl = clampf(lvl, 0.0, MAX_DEPTH)
-			if lvl > 0.0:
-				lvl = maxf(0.0, lvl - evap * step)
-			tile["water_level"] = lvl
+			if float(tile.get("water_level", 0.0)) > 0.0 or tile.get("is_water_source", false): _nass_dazu(x * h + y)
+
+func _nass_dazu(idx: int) -> void:
+	if _ist_nass[idx] == 0: _ist_nass[idx] = 1; _nass.append(idx)
 
 func _flow_to(x: int, y: int, nx: int, ny: int, lvl: float, surface: float, retention: float, step: float, idx: int) -> void:
 	if nx < 0 or ny < 0 or nx >= w or ny >= h:
@@ -148,6 +159,7 @@ func _flow_to(x: int, y: int, nx: int, ny: int, lvl: float, surface: float, rete
 	if amt <= MIN_FLOW: return
 	_delta[idx] -= amt
 	_delta[nx * h + ny] += amt
+	_nass_dazu(nx * h + ny)
 
 func _has_dam(tile: Dictionary) -> bool:
 	var b = tile.get("building")

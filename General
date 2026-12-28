@@ -54,7 +54,7 @@ Hinweise weiter unten zu ZIP-Packen, Lock oder Push sind veraltet, wenn sie `AGE
 - **Ebenen:** 11 = Innenraum, 12 = Eingang und Gebäude vor der Nase, 13 = Durchblick-Flächen (nie für die Durchblick-Kamera sichtbar machen, sonst Streifen). Neue Lichter in der Kolonie dürfen Ebene 11 nicht beleuchten (`light_cull_mask`).
 - **Türseite:** `InteriorManager.freie_seite()`: ohne Gebäude und Wasser, gleich hoch oder eine Stufe tiefer (dann mit Treppe). Rundum zugebaut = keine Tür.
 - **Vorbauten:** Jedes betretbare Gebäude hat `assets/innen/eingang_<id>.glb` aus `tools/gen_innen_eingang.py`, mit Wand und Dach des Hauses. Ein neuer Raum braucht dort eine Funktion `eingang_<id>()`, das Türblatt steht in `DoorPortal.BLATT`. Ansehen mit `tools/Tuerbild.tscn`.
-- **Ohne Raum:** Gebäude in `InteriorData.AM_HAUS` haben keine Tür. Gespielt wird direkt am Gebäude (`InteriorManager.arbeit_am_haus()`). Am Brunnen ist sein bewegliches Teil `Winde` solange unsichtbar, bei Garten, Pumpe, Reservoir, Wasserrad und Schleuse steht der Arbeitsplatz davor.
+- **Ohne Raum:** Gebäude in `InteriorData.AM_HAUS` haben keine Tür. Gespielt wird direkt am Gebäude (`InteriorManager.arbeit_am_haus()`). Am Brunnen ist sein bewegliches Teil `Winde` solange unsichtbar, bei allen anderen (Garten, Pumpe, Damm, Versammlungsplatz, Gedenkstätte, Statue ...) steht der Arbeitsplatz davor.
 - **Tasten:** `InteriorManager._tasten()`. Auswahlspiele geben in `felder()` ihre Felderzahl an, dann springt jeder Druck genau ein Feld. Ohne `felder()` gleitet der Zeiger.
 - **Bauhof:** `WorkRewards.baustelle()` nimmt belieferte Baustellen zuerst, sonst unbelieferte. Ohne Baustelle entstehen Fertigteile (`BuildingEntity.fertigteile`), die `fertigteile_liefern()` weitergibt.
 - **Siedlerzeit-Räume** stehen in `tools/gen_innen_siedler.py` (benutzt Hülle und Einrichtung aus `gen_innen.py`). Teile unter `Weg_<WARE>` verschwinden,
@@ -63,6 +63,11 @@ Hinweise weiter unten zu ZIP-Packen, Lock oder Push sind veraltet, wenn sie `AGE
   (Regalware, Pflanzen), mit `stempel()` bauen, sonst dauert ein Raum Minuten.
 - **Räume der Eisen- und Eisenbahnzeit** stehen in `tools/gen_innen_eisen.py`, dazu `requisiten_eisen.glb`. `gen_innen.stollen()` ist die gemeinsame Hülle für Räume unter Tage.
   Zahnräder, die wirklich ineinandergreifen, baut `rad()` (Zähne = Teilkreis-Radius × 80). `GearGame._drehen()` rechnet den passenden Winkel dazu.
+- **Alle übrigen Räume** (Wohnhäuser, Lager, Försterei, Bahn, Büros, Theater, Kinderstube) stehen in `tools/gen_innen_abschluss.py`, dazu `requisiten_abschluss.glb`.
+  Steht der Blickfang mitten an der Rückwand, `huelle(..., binder=4)` nehmen, sonst läuft ein Pfosten hindurch. Schräge Stäbe mit `zwischen(r, a, b, m)` bauen.
+- **Eigenes Spiel, gleiche Wirkung:** `WorkRewards.WIRKT_WIE` (Rangieren wirkt wie Kisten packen, Rohrplan wie Mitbauen ...). `SEED` pflanzt echte Bäume auf `BuildingEntity.freier_waldboden()`.
+- **Punkte zählen im Spiel, nicht im Tween:** Rückrufe von `werfen()` laufen im Test ohne Bild nicht. Zähler deshalb in `schritt()` führen (Beispiel `RingsGame._flug`).
+- **Erfolge:** `AchievementSys.report_player_room()` und `report_player_minigame(..., job)`. `ui/AchievementToast.gd` zeigt Meldungen nacheinander und wartet, solange ein Minispiel läuft.
 - **Bewegte Teile im Raum:** Alle stecken in einem Clip `<ID>_Work`, sind aber verschieden lang. `InteriorRoom.gleichlaufend()` wiederholt jede Spur bis zum Ende des Clips.
   Sonst steht zum Beispiel ein Sägeblatt still, bis die langsamste Bewegung fertig ist.
 - **Zeiger bremsen:** `WorkGame.tasten_tempo` unter 1 lässt den Zeiger mit den Tasten langsamer gleiten (Pulver tragen).
@@ -77,7 +82,7 @@ Hinweise weiter unten zu ZIP-Packen, Lock oder Push sind veraltet, wenn sie `AGE
 - **Tanzmusik:** `tools/gen_tanzmusik.py` erzeugt `assets/sfx/tanz_polka.wav` und `game/work/DanceTakt.gd` zusammen. Nie nur eines davon ändern.
 - **Draußen arbeiten:** `InteriorManager.arbeit_draussen()` stellt dasselbe Minispiel neben Baum, Fels, Busch, Ufer oder Baustelle (`_feldplatz` sucht den
   Platz, im Wasser zählt die Oberfläche). Kamera und Höhe dafür: `feld_kamera`, `feld_hoehe` im Spiel. Ertrag: `WorkRewards.DRAUSSEN` (halb so viel wie im
-  Gebäude), begrenzt durch das Vorkommen. `ui/MinigameOverlay.gd` wird nicht mehr gestartet.
+  Gebäude), begrenzt durch das Vorkommen. Das alte Fenster `ui/MinigameOverlay.gd` gibt es seit v16.30 nicht mehr.
 - **Mitbauen** (`BUILD`): höchstens die halbe Baustelle je Runde (`WorkRewards.BAU_ANTEIL`). Fertig wird das Haus im normalen Baubetrieb.
 - **Neues Minispiel:** Datei in `game/work/`, erbt von `WorkGame`, Eintrag in `WorkGame.SPIELE` und `TAETIGKEIT`. Eingaben kommen nur über `spielen()`.
 - **Ertrag:** nur in `systems/WorkRewards.gd` und immer aus `BuildingData` berechnet (1 Minute Produktion, halbe Rohstoffe, höchstens ein Drittel des Lagers).
@@ -332,6 +337,9 @@ Leitidee: eine Karte, mehrere Kolonien; spaeter Logistik (Zuege) zwischen ihnen.
 - Epoche 5 "Eisenbahnzeit" (`EPOCH_5` in `TechTree.EPOCHS`) schaltet STATION, DEPOT, OBSERVATORY frei (nicht mehr Epoche 4).
 - Weltkarte: `ui/WorldMapPanel.gd` (Knopf `WorldMapBtn`), Klick -> `GameController.focus_tile()`.
   Cache-Schluessel mit `int(ExploreSys.enabled)` bauen (`%d` akzeptiert kein bool).
+- **Umfärben statt neu bauen:** Ändert sich nur die Farbe einer Kachel (Weg, Feld, Wachstum), `renderer.recolor_tile(x, y)` bzw. `refresh_fields()` nehmen.
+  `refresh_terrain()` (0,3 bis 1,7 s!) nur bei neuer Höhe oder neuem Biom. Die Wasserrechnung läuft nur über nasse Kacheln (`WaterSystem._nass`).
+- Während einer Zugfahrt sind alle Türen aus (`InteriorManager`, `player.is_riding()`), weil der Zug durch die Bahnhofskachel fährt.
 - Performance-Leitplanken (Karten ab 80x80): nichts, das JEDEN Frame ueber ALLE Kacheln laeuft (siehe `tick_resource_nodes` mit Streifen), Wasser-Mesh nur bei
   Aenderung (`_water_sig`). Messen mit `tools/Perf.tscn` (Zeit je Teilsystem fuer MEDIUM/LARGE/HUGE).
 - Tests: `tools/Fog.tscn` (headless; im Dummy-Renderer gibt es keine globalen Shader-Parameter, der Test prueft sie dann nicht), `tools/FogShot.tscn` (Screenshots unter xvfb).
@@ -569,7 +577,7 @@ Ausgangspunkt gelten soll (letzteres ist die Annahme dieser Session).
   Frettchen (50-Tage-Schwelle)
 - Bezirkssystem, radialer Tech-Baum (6 Sektionen, 3 Epochen)
 - Zelluläres Automaten-Wasser-System + Dürre-System + DAM-Gebäude
-- First-Person-Frettchenmodus: 5 Ressourcen-Minispiele + Bauen-Minispiel +
+- First-Person-Frettchenmodus: begehbare Gebäude und ein 3D-Minispiel je Arbeit (`game/work/`) +
   Streichel-Interaktion mit Kolonie-Frettchen
 - Timberborn-artiges Feld-/Landwirtschaftssystem (NEU, v14.5)
 - Speichersystem mit benannten Slots, inkl. Spielerposition (v11.25)
@@ -583,7 +591,7 @@ Ausgangspunkt gelten soll (letzteres ist die Annahme dieser Session).
 ├── rendering/           WorldRenderer3D.gd, animations/
 ├── scenes/              Main.gd/.tscn
 ├── systems/             Alle Gameplay-Systeme (inkl. FarmFieldSystem.gd, NEU)
-├── ui/                  UI-Panels, HUD, MinigameOverlay.gd
+├── ui/                  UI-Panels, HUD, WorkHud.gd (Minispiele)
 ├── world/               WorldGenerator.gd
 └── project.godot        ✅ Vorhanden und verifiziert (config/features: "4.7")
 

@@ -49,7 +49,6 @@ var _day_prev:       int     = -1
 # ── Feature (v11.2, First-Person-Modus) ─────────────────────────────────────
 var player: PlayerController = null
 var _fp_hud:  Control = null
-var _minigame: Control = null   # MinigameOverlay.gd
 var _fp_mode: bool = false
 var innen: InteriorManager = null   # v16.26: Innenräume
 var _nacht_jetzt: float = 0.0
@@ -67,15 +66,6 @@ var _build_menu_node: Control = null
 # Flag noch false ist.
 var _player_pos_valid: bool = false
 const INTERACT_RANGE: float = 2.6   # Welteinheiten (~1.3 Tiles)
-# Ressourcentyp -> max. Belohnung pro Minispiel-Durchlauf
-# Feature (v13.6, Bauen als Minispiel): "BUILD" ist kein Rohstoff, sondern
-# der max. Baufortschritt (in denselben Einheiten wie
-# BuildingEntity.construction_work_needed), den ein Durchlauf "Mitbauen"
-# geben kann.
-const MINIGAME_MAX_REWARD: Dictionary = {
-	"WOOD": 18.0, "STONE": 14.0, "BERRIES": 16.0, "IRON": 12.0, "WATER": 20.0,
-	"BUILD": 24.0,
-}
 # aktuell anvisiertes Ziel während des First-Person-Umherlaufens, siehe
 # _update_fp_interaction(). "" type = kein Ziel in Reichweite.
 var _fp_target_kind: String = ""   # "NODE" | "WATER" | "BUILD"
@@ -106,18 +96,17 @@ func _ready() -> void:
 	_realism = RealismFX.new(); _realism.name = "RealismFX"
 	add_child(_realism); _realism.setup(_world_env, _sun_light, _fill_light, get_viewport(), _season_vis)
 	_fp_hud = get_node_or_null("GameUI/UIRoot/FPHud") as Control
-	_minigame = get_node_or_null("GameUI/UIRoot/MinigameOverlay") as Control
 	_hud_node = get_node_or_null("GameUI/UIRoot/HUD") as Control
 	_build_menu_node = get_node_or_null("GameUI/UIRoot/BuildMenu") as Control
-	if _minigame and not _minigame.minigame_finished.is_connected(_on_minigame_finished):
-		_minigame.minigame_finished.connect(_on_minigame_finished)
 	_connect_signals()
 	if player != null:
 		innen = InteriorManager.new(); innen.name = "InteriorManager"; add_child(innen); innen.setup(self, player)
-		innen.fertig_gearbeitet.connect(func(_w: String, menge: float, guete: float):
-			AchievementSys.report_player_minigame(menge, guete > 0.9, SeasonSys.get_season_name() == "Winter")
+		innen.fertig_gearbeitet.connect(func(w: String, menge: float, guete: float):
+			AchievementSys.report_player_minigame(menge, guete > 0.9, SeasonSys.get_season_name() == "Winter", w)
 			_on_hud_update())
 		innen.vorkommen_leer.connect(func(): AchievementSys.report_player_node_depleted())
+		innen.gewechselt.connect(func(drinnen: bool):
+			if drinnen and innen.gebaeude != null: AchievementSys.report_player_room(innen.gebaeude.id))
 
 func _connect_signals() -> void:
 	# Bug7-Fix: Guard gegen doppelte Verbindungen beim Neu-Starten.
@@ -541,7 +530,7 @@ func _process(delta: float) -> void:
 	# ca. 3x/Sekunde reicht aus, um Fluss/Verdunstung sichtbar zu machen.
 	if Engine.get_process_frames() % maxi(20, int(20.0 * area_factor)) == 0: renderer.refresh_water(world)
 	if Engine.get_process_frames() % 30 == 0:
-		renderer.refresh_vegetation()
+		renderer.refresh_vegetation(false)
 		renderer.refresh_storage_labels(BuildingSys.buildings)
 		renderer.refresh_building_anims(BuildingSys.buildings)
 		renderer.refresh_haul_lines(PopMgr.ferrets)
@@ -557,17 +546,11 @@ func _process(delta: float) -> void:
 	if not is_equal_approx(GameState.game_speed, _anim_speed_seen):
 		_anim_speed_seen = GameState.game_speed
 		renderer.refresh_building_anims(BuildingSys.buildings)
-	# Feature (v14.5, Timberborn-Feld-System): Feld-Einfärbung (Wachstums-
-	# Fortschritt) nur gelegentlich neu aufbauen, nicht jeden Frame - ein
-	# refresh_terrain() baut das GESAMTE Terrain-Mesh neu (siehe
-	# WorldRenderer3D._build_terrain_mesh()), das ist bei 200s Wachstumszeit
-	# völlig ausreichend granular. Übersprungen, wenn gerade gar nichts
-	# wächst (spart die Kosten komplett, solange niemand Landwirtschaft
-	# betreibt).
+	# Felder nach Wachstum färben (nur die Feld-Kacheln, siehe WorldRenderer3D.recolor_tile)
 	_field_visual_timer += dt
-	if _field_visual_timer >= 4.0:
+	if _field_visual_timer >= 2.0:
 		_field_visual_timer = 0.0
-		if FarmSys.has_growing_fields(): renderer.refresh_terrain()
+		renderer.refresh_fields()
 	if Engine.get_process_frames() % 60 == 0:
 		_on_hud_update()
 		# Bug-Fix (v10.14): "kann nach Verbrauch der Startressourcen nichts
@@ -692,7 +675,7 @@ func _handle_camera_keys(delta: float) -> void:
 # FIRST-PERSON-MODUS (v11.2)
 # ══════════════════════════════════════════════════════════════════════════════
 func _is_minigame_active() -> bool:
-	return (_minigame != null and bool(_minigame.is_active())) or (innen != null and innen.arbeitet())
+	return innen != null and innen.arbeitet()
 
 ## Schaltet zwischen isometrischer Kolonie-Ansicht und First-Person-Steuerung
 ## des Spieler-Frettchens um. Die Kolonie-Simulation (BuildingSys.update(),
@@ -708,7 +691,7 @@ func _toggle_fp_mode() -> void:
 		return
 	# Nur wenn Minigame läuft oder in Platzierungs-Modus: blockieren
 	if _is_minigame_active() or not GameState.placement_mode.is_empty():
-		GameState.notify("Kann nicht während Minigame/Platzierung", Color(0.8, 0.6, 0.2))
+		GameState.notify("Das geht nicht, solange du arbeitest oder etwas platzierst.", Color(0.8, 0.6, 0.2))
 		return
 	_fp_mode = not _fp_mode
 	if _fp_mode:
@@ -1037,86 +1020,6 @@ func _try_start_fp_interaction() -> void:
 		return
 	if innen.arbeit_draussen(_fp_target_res, _fp_target_tile, _fp_target_site) and _fp_hud: _fp_hud.set_prompt("")
 
-## Feature (v11.2): Belohnung landet direkt im globalen Lagerpool (Nutzer-
-## entscheidung: "Landen direkt im globalen Lager", keine eigene Inventar-
-## Mechanik fürs Spieler-Frettchen). Bei den vier knotenbasierten Ressourcen
-## (WOOD/STONE/BERRIES/IRON) wird zusätzlich der "resource_node" an Ort und
-## Stelle um den geernteten Betrag reduziert (gleiche Erschöpfungs-/Regenerations-
-## Logik wie bei NPC-Frettchen, siehe WorldGenerator.tick_resource_nodes()) -
-## das Minispiel ersetzt die NPC-Ernte nicht, es ist eine zusätzliche,
-## physisch am selben Knoten ansetzende Erntemöglichkeit.
-##
-## Feature (v13.6, Bauen als Minispiel): resource == "BUILD" ist ein
-## Sonderfall - hier landet die Belohnung NICHT im Ressourcen-Lager, sondern
-## direkt als construction_progress auf der zuvor anvisierten Baustelle
-## (_fp_target_site). So kann der Spieler eine Baustelle durch aktives
-## "Mitbauen" spürbar beschleunigen, zusätzlich zu den normalen
-## Bauhof-Arbeitern (siehe _process_construction()).
-func _on_minigame_finished(resource: String, reward: float) -> void:
-	player.movement_enabled = _fp_mode
-	# Feature (v12.2, Phase 4): "perfekt" wird VOR den Boosts anhand des
-	# rohen Minispiel-Ergebnisses bestimmt (Boosts sollen nicht künstlich
-	# "perfekte" Ergebnisse erzeugen, die der Spieler eigentlich nicht
-	# geschafft hat - der PLAYER_PERFECT_20-Erfolg soll echtes
-	# Spielergeschick wiederspiegeln).
-	var max_reward: float = float(MINIGAME_MAX_REWARD.get(resource, 10.0))
-	var is_perfect: bool = reward >= max_reward - 0.5
-	# Zauberhut- (%) und Medaille- (flat) Boost - NUR auf tatsächliche
-	# Beute (reward > 0), kein Bonus auf ein "Nichts erbeutet"-Ergebnis.
-	if reward > 0.0:
-		reward *= PlayerAccessories.get_boost_mult("minigame_reward_mult")
-		reward += PlayerAccessories.get_boost_flat("minigame_flat_bonus")
-	var node_just_depleted: bool = false
-	if resource == "BUILD":
-		if reward > 0.0 and _fp_target_site != null and is_instance_valid(_fp_target_site) \
-				and _fp_target_site.is_under_construction:
-			var site: BuildingEntity = _fp_target_site
-			var applied: float = minf(reward, site.construction_work_needed - site.construction_progress)
-			applied = maxf(0.0, applied)
-			site.construction_progress += applied
-			if site.construction_progress >= site.construction_work_needed:
-				site.is_under_construction = false
-				site.assigned_builder = null
-				SoundSys.play_notify()
-				GameState.notify("%s fertig gebaut!" % site.name)
-			reward = applied
-		else:
-			reward = 0.0
-		_fp_target_site = null
-	elif reward > 0.0:
-		if resource == "WATER":
-			ResourceSys.add_water(reward)
-		else:
-			if _fp_target_tile.x >= 0 and _fp_target_tile.x < renderer.world_w and _fp_target_tile.y < renderer.world_h:
-				var tile: Dictionary = (world[_fp_target_tile.x] as Array)[_fp_target_tile.y] as Dictionary
-				var nd = tile.get("resource_node")
-				if nd != null:
-					var ndd: Dictionary = nd
-					var taken: float = minf(reward, float(ndd.get("amount", 0.0)))
-					ndd["amount"] = float(ndd["amount"]) - taken
-					if float(ndd["amount"]) <= 0.5:
-						if not bool(ndd.get("depleted", false)): node_just_depleted = true
-						ndd["depleted"] = true; ndd["regen_timer"] = 0.0
-					reward = taken
-			ResourceSys.add(resource, reward)
-		_on_hud_update()
-	# Feature (v12.2, Phase 4): Frettchen-Ich-Fortschritt melden.
-	AchievementSys.report_player_minigame(reward, is_perfect, SeasonSys.get_season_name() == "Winter")
-	if node_just_depleted: AchievementSys.report_player_node_depleted()
-	if _fp_hud:
-		if resource == "BUILD":
-			if reward > 0.5:
-				_fp_hud.show_floaty("🔨 +%d Baufortschritt" % int(round(reward)), true)
-			else:
-				_fp_hud.show_floaty("Nichts bewirkt...", false)
-		else:
-			var icon: String = str(BuildingData.RESOURCE_ICONS.get(resource, "?"))
-			if reward > 0.5:
-				_fp_hud.show_floaty("+%d %s" % [int(round(reward)), icon], true)
-			else:
-				_fp_hud.show_floaty("Nichts erbeutet...", false)
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if _fp_mode else Input.MOUSE_MODE_VISIBLE
-
 # ══════════════════════════════════════════════════════════════════════════════
 # INPUT
 # ══════════════════════════════════════════════════════════════════════════════
@@ -1140,12 +1043,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and (event as InputEventKey).pressed:
 		match (event as InputEventKey).keycode:
 			KEY_ESCAPE:
-				# Feature (v11.2, First-Person-Modus): Priorität - läuft ein
-				# Minispiel, bricht ESC nur dieses ab; im First-Person-Umherlaufen
-				# (ohne Minispiel) verlässt ESC den Modus zurück zur Kolonie-
-				# Ansicht; sonst unverändertes altes Verhalten.
-				if _is_minigame_active(): _minigame.cancel()
-				elif _fp_mode: _toggle_fp_mode()
+				# Ein laufendes Minispiel hat ESC oben schon abgefangen (innen.eingabe).
+				if _fp_mode: _toggle_fp_mode()
 				elif not GameState.placement_mode.is_empty(): GameState.cancel_placement()
 				# Bug-Fix (v13.7): früher rief ESC eine eigene, lokale
 				# _toggle_pause()-Kopie auf, die (anders als GameState.toggle_pause(),
@@ -1917,7 +1816,7 @@ func _place_path(tx: int, ty: int, path_type: String, silent: bool = false) -> v
 		return
 	if not GameState.dev_all_buildings: ResourceSys.spend(costs)
 	tile["path"] = {"type": path_type}
-	renderer.refresh_terrain(); _on_hud_update()
+	renderer.recolor_tile(tx, ty); _on_hud_update()
 
 ## Feature (v16.2, Schiene): Gleis-Werkzeug, analog zu _place_path() (Drag-Malen über
 ## _handle_drag_paint()). sub == "PLACE" legt ein Gleis an (kostet RAIL_COSTS aus dem
@@ -1939,7 +1838,7 @@ func _place_rail(tx: int, ty: int, sub: String, silent: bool = false) -> void:
 	if not GameState.dev_all_buildings: ResourceSys.spend(costs)
 	var had_path: bool = ((world[tx] as Array)[ty] as Dictionary).get("path") != null
 	RailSys.place_rail(tx, ty)
-	if had_path: renderer.refresh_terrain()   # Weg-Färbung der Kachel wegnehmen
+	if had_path: renderer.recolor_tile(tx, ty)   # Weg-Färbung der Kachel wegnehmen
 	_on_hud_update()
 
 ## Feature (v14.5, Timberborn-Feld-System): Feld-Werkzeug, analog im Aufbau
@@ -1955,7 +1854,7 @@ func _place_field(tx: int, ty: int, sub: String, silent: bool = false) -> void:
 	if _fog_blocks(tx, ty, silent): return
 	if sub == "CLEAR":
 		FarmSys.remove_field(tx, ty)
-		renderer.refresh_terrain()
+		renderer.recolor_tile(tx, ty)
 		return
 	var tile: Dictionary = (world[tx] as Array)[ty] as Dictionary
 	if FarmSys.has_field(tx, ty): return
@@ -1969,7 +1868,7 @@ func _place_field(tx: int, ty: int, sub: String, silent: bool = false) -> void:
 		return
 	var did: int = DistrictSys.get_district_for_tile(tx, ty)
 	if FarmSys.register_field(tx, ty, did):
-		renderer.refresh_terrain()
+		renderer.recolor_tile(tx, ty)
 
 func _select_tile(tx: int, ty: int) -> void:
 	renderer.set_selection(tx, ty)

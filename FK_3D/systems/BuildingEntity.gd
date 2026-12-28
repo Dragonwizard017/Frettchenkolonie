@@ -383,6 +383,12 @@ func _plant_trees(dt: float, world: Array) -> void:
 	var interval: float = 9.0 / maxf(1.0, float(assigned_workers.size()))
 	if _plant_timer < interval: return
 	_plant_timer = 0.0
+	var candidates: Array = freier_waldboden(world)
+	if candidates.is_empty(): return
+	baum_setzen(candidates[randi() % candidates.size()])
+
+## Waldkacheln im Pflanzradius, auf denen (fast) nichts mehr wächst. bis = Anteil der vollen Menge, unter dem ein Baum als kahl zählt.
+func freier_waldboden(world: Array, bis: float = 0.0) -> Array:
 	var r: int = planting_radius
 	var ww: int = world.size()
 	var candidates: Array = []
@@ -399,11 +405,12 @@ func _plant_trees(dt: float, world: Array) -> void:
 			if tile.get("building") != null: continue
 			var node_data = tile.get("resource_node")
 			if node_data != null and (node_data is Dictionary):
-				if float((node_data as Dictionary).get("amount", 0.0)) > 1.0:
+				if float((node_data as Dictionary).get("amount", 0.0)) > maxf(1.0, bis * float((node_data as Dictionary).get("max_amount", 0.0))):
 					continue  # hier wächst schon etwas
 			candidates.append(tile)
-	if candidates.is_empty(): return
-	var tile: Dictionary = candidates[randi() % candidates.size()]
+	return candidates
+
+func baum_setzen(tile: Dictionary) -> void:
 	var start_amount: float = randf_range(60.0, 140.0)
 	tile["resource_node"] = {
 		"type": "WOOD", "amount": start_amount, "max_amount": start_amount,

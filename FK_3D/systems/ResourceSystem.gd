@@ -109,8 +109,9 @@ func init() -> void:
 	science = 0.0
 
 func add_science(amount: float) -> void:
+	var vorher: int = int(science)
 	science = maxf(0.0, science + amount)
-	GameState.hud_update_requested.emit()
+	if int(science) != vorher: GameState.hud_update_requested.emit()   # nicht in jedem Bild die ganze Leiste neu schreiben
 
 func spend_science(amount: float) -> bool:
 	if science < amount: return false

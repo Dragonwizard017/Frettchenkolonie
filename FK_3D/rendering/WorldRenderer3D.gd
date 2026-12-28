@@ -576,13 +576,19 @@ func _place_ore_deposits() -> void:
 ## verschwinden.
 const _MIN_VEGETATION_SCALE: float = 0.22
 
-func refresh_vegetation() -> void:
+## alles = false: sparsam für den laufenden Betrieb, neue Pflanzen werden reihum in einem Viertel der Karte gesucht.
+var _veg_teil: int = 0
+func refresh_vegetation(alles: bool = true) -> void:
 	_refresh_vegetation_dict(_tree_nodes)
 	_refresh_vegetation_dict(_bush_nodes)
 	_refresh_vegetation_dict(_rock_nodes)
 	_refresh_vegetation_dict(_ore_nodes)
-	_spawn_missing_vegetation()
-	apply_fog()
+	var vorher: int = _tree_nodes.size() + _bush_nodes.size() + _rock_nodes.size() + _ore_nodes.size()
+	_veg_teil = (_veg_teil + 1) % 4
+	var teil: int = ceili(world_w / 4.0)
+	if alles: _spawn_missing_vegetation(0, world_w)
+	else: _spawn_missing_vegetation(_veg_teil * teil, mini(world_w, (_veg_teil + 1) * teil))
+	if alles or _tree_nodes.size() + _bush_nodes.size() + _rock_nodes.size() + _ore_nodes.size() != vorher: apply_fog()
 
 ## Feature (v16.6, Erkundung): Bäume/Büsche/Felsen/Erz im Nebel verstecken (das Terrain verwirft der Shader).
 ## Billig genug für gelegentliche Aufrufe (bei jeder Aufdeck-Änderung); ohne Nebel passiert nichts.
@@ -641,8 +647,8 @@ func _update_fog_plane() -> void:
 ## Bäume abholzen. Erkennt solche Fälle und spawnt nachträglich das
 ## passende Modell (klein startend, wächst dann über die normale
 ## amount/max_amount-Skalierung in _refresh_vegetation_dict() nach).
-func _spawn_missing_vegetation() -> void:
-	for x in world_w:
+func _spawn_missing_vegetation(von: int, bis: int) -> void:
+	for x in range(von, bis):
 		var col: Array = world[x] as Array
 		for y in world_h:
 			var tile: Dictionary = col[y] as Dictionary
@@ -692,16 +698,18 @@ func _refresh_vegetation_dict(nodes: Dictionary) -> void:
 		var entry: Dictionary = nodes[key] as Dictionary
 		var node: Node3D = entry.get("node") as Node3D
 		if node == null or not is_instance_valid(node): continue
-		var coords: PackedStringArray = (key as String).split(",")
-		var tx: int = int(coords[0])
-		var ty: int = int(coords[1])
-		if tx < 0 or tx >= world_w or ty < 0 or ty >= world_h: continue
-		var tile: Dictionary = (world[tx] as Array)[ty] as Dictionary
-		var node_data = tile.get("resource_node")
+		if not entry.has("tile"):
+			var coords: PackedStringArray = (key as String).split(",")
+			var tx: int = int(coords[0]); var ty: int = int(coords[1])
+			if tx < 0 or tx >= world_w or ty < 0 or ty >= world_h: continue
+			entry["tile"] = (world[tx] as Array)[ty]
+		var node_data = (entry["tile"] as Dictionary).get("resource_node")
 		if node_data == null or not (node_data is Dictionary): continue
 		var nd: Dictionary = node_data
 		var max_amount: float = maxf(1.0, float(nd.get("max_amount", 100.0)))
 		var frac: float = clampf(float(nd.get("amount", max_amount)) / max_amount, 0.0, 1.0)
+		if absf(frac - float(entry.get("frac", -1.0))) < 0.004: continue
+		entry["frac"] = frac
 		var base_scale: float = float(entry.get("base_scale", 1.0))
 		var scale_mult: float = lerpf(_MIN_VEGETATION_SCALE, 1.0, frac)
 		var s: float = base_scale * scale_mult
@@ -805,6 +813,49 @@ func _get_side_material(biome: String) -> Material:
 	_side_materials[biome] = mat
 	return mat
 
+## Farbe einer Kachel-Oberseite. Ändert nur sie sich (Feld, Weg), genügt recolor_tile() statt eines Neubaus.
+func _top_color(tile: Dictionary, x: int, z: int, biome: String) -> Color:
+	var top_c: Color = Color.WHITE
+	if biome == "WATER":
+		var wlvl: float = float(tile.get("water_level", 1.0))
+		if wlvl < 0.4: top_c = top_c.lerp(Color(0.42, 0.36, 0.24), 1.0 - clampf(wlvl / 0.4, 0.0, 1.0))
+	if is_drought and biome in ["PLAINS", "FOREST", "BEACH"]: top_c = top_c.lerp(Color(0.72, 0.60, 0.28), 0.35)
+	if tile.get("path") != null: top_c = top_c.lerp(Color(0.55, 0.50, 0.40), 0.45)
+	# v14.5: Felder nach Zustand einfärben - Erde (EMPTY), Erde zu Grün (GROWING), reifes Gold (READY)
+	var field = FarmSys.get_field(x, z)
+	if field != null:
+		var soil: Color = Color(0.42, 0.32, 0.19)
+		match str(field.get("state", "EMPTY")):
+			"READY": top_c = top_c.lerp(Color(0.87, 0.71, 0.18), 0.65)
+			"GROWING": top_c = top_c.lerp(soil.lerp(Color(0.40, 0.62, 0.22), float(field.get("growth", 0.0))), 0.60)
+			_: top_c = top_c.lerp(soil, 0.60)
+	return top_c
+
+## Kachel (tz * world_w + tx) -> [Biom, erster Eckpunkt, Anzahl, Farbe]; Biom -> Oberfläche im Mesh
+var _top_spans: Dictionary = {}
+var _top_surfaces: Dictionary = {}
+
+## Färbt eine Kachel um. Früher wurde dafür das ganze Gelände neu gebaut (bis zu 1,7 s auf der Entdeckerkarte).
+func recolor_tile(tx: int, tz: int) -> void:
+	if _terrain_node == null or not _top_spans.has(tz * world_w + tx): return
+	var span: Array = _top_spans[tz * world_w + tx]
+	var c: Color = _top_color((world[tx] as Array)[tz] as Dictionary, tx, tz, span[0])
+	if c.to_rgba32() == (span[3] as Color).to_rgba32(): return
+	span[3] = c
+	var mesh: ArrayMesh = _terrain_node.mesh
+	var surf: int = _top_surfaces[span[0]]
+	var fmt: int = mesh.surface_get_format(surf); var anzahl: int = mesh.surface_get_array_len(surf)
+	var schritt: int = RenderingServer.mesh_surface_get_format_attribute_stride(fmt, anzahl)
+	var ab: int = RenderingServer.mesh_surface_get_format_offset(fmt, anzahl, Mesh.ARRAY_COLOR)
+	var bytes := PackedByteArray([c.r8, c.g8, c.b8, c.a8])
+	for i in int(span[2]): mesh.surface_update_attribute_region(surf, (int(span[1]) + i) * schritt + ab, bytes)
+
+## Wachsende Felder nachfärben
+func refresh_fields() -> void:
+	for k in FarmSys.fields:
+		var f: Dictionary = FarmSys.fields[k]
+		recolor_tile(int(f["tile_x"]), int(f["tile_y"]))
+
 ## Nord, Süd, West, Ost (Reihenfolge von exposed/floors in _build_terrain_mesh).
 const TERRAIN_SIDES: Array[Vector2i] = [Vector2i(0, -1), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(1, 0)]
 
@@ -837,6 +888,7 @@ func _build_terrain_mesh() -> void:
 		side_tools[biome] = st_s
 		top_counts[biome]  = 0
 		side_counts[biome] = 0
+	_top_spans.clear(); _top_surfaces.clear()
 
 	for x in world_w:
 		for z in world_h:
@@ -845,7 +897,7 @@ func _build_terrain_mesh() -> void:
 			if not top_tools.has(biome): biome = "PLAINS"
 			var h: float         = float(tile.get("height", 0.0)) * HEIGHT_SCALE
 
-			var top_c:  Color = Color.WHITE
+			var top_c:  Color = _top_color(tile, x, z, biome)
 			var side_c: Color = Color.WHITE
 
 			if biome == "WATER":
@@ -853,33 +905,10 @@ func _build_terrain_mesh() -> void:
 				if wlvl < 0.4:
 					var mud: Color = Color(0.42, 0.36, 0.24)
 					var dry_t: float = 1.0 - clampf(wlvl / 0.4, 0.0, 1.0)
-					top_c  = top_c.lerp(mud, dry_t)
 					side_c = side_c.lerp(mud.darkened(0.18), dry_t)
 
 			if is_drought and biome in ["PLAINS", "FOREST", "BEACH"]:
-				top_c  = top_c.lerp(Color(0.72, 0.60, 0.28), 0.35)
 				side_c = side_c.lerp(Color(0.60, 0.48, 0.20), 0.30)
-
-			if tile.get("path") != null:
-				top_c = top_c.lerp(Color(0.55, 0.50, 0.40), 0.45)
-
-			# Feature (v14.5, Timberborn-Feld-System): vom Spieler gesetzte
-			# Feld-Kacheln werden farblich nach Wachstumszustand eingefärbt -
-			# frisch gepflügte Erde (EMPTY), die von Erde zu Grün übergehende
-			# Saat (GROWING, siehe growth-Anteil) und reifes Gold (READY).
-			# Macht den Feldzustand auf einen Blick sichtbar, ohne eine
-			# eigene Vegetations-Mesh-Schicht für Getreide zu brauchen.
-			var field = FarmSys.get_field(x, z)
-			if field != null:
-				var fstate: String = str(field.get("state", "EMPTY"))
-				var soil: Color = Color(0.42, 0.32, 0.19)
-				if fstate == "READY":
-					top_c = top_c.lerp(Color(0.87, 0.71, 0.18), 0.65)
-				elif fstate == "GROWING":
-					var g: float = float(field.get("growth", 0.0))
-					top_c = top_c.lerp(soil.lerp(Color(0.40, 0.62, 0.22), g), 0.60)
-				else:
-					top_c = top_c.lerp(soil, 0.60)
 
 			var exposed: Array = [false, false, false, false]
 			var floors: Array = [h, h, h, h]
@@ -888,8 +917,9 @@ func _build_terrain_mesh() -> void:
 				exposed[i] = h - nh > LIP_DROP
 				# Mit Nebel fehlen unbekannte Nachbarn, dann muss die Wand bis ganz nach unten reichen.
 				floors[i] = 0.0 if ExploreSys.enabled else minf(h, nh)
-			_add_top_quad(top_tools[biome] as SurfaceTool, x, z, h, top_c, exposed)
-			top_counts[biome] = int(top_counts[biome]) + 1
+			var ecken: int = _add_top_quad(top_tools[biome] as SurfaceTool, x, z, h, top_c, exposed)
+			_top_spans[z * world_w + x] = [biome, int(top_counts[biome]), ecken, top_c]
+			top_counts[biome] = int(top_counts[biome]) + ecken
 			if _add_side_quads(side_tools[biome] as SurfaceTool, x, z, h, side_c, exposed, floors):
 				side_counts[biome] = int(side_counts[biome]) + 1
 
@@ -898,6 +928,7 @@ func _build_terrain_mesh() -> void:
 	for biome in top_tools.keys():
 		if int(top_counts[biome]) == 0: continue
 		var st_t: SurfaceTool = top_tools[biome]
+		_top_surfaces[biome] = mesh.get_surface_count()
 		mesh = st_t.commit(mesh)
 	# Bug-Fix (v11.3): Side-SurfaceTools bekommen KEIN generate_normals() mehr.
 	# generate_normals() würde die manuell gesetzten Normals (set_normal())
@@ -924,7 +955,9 @@ func _build_terrain_mesh() -> void:
 const LIP_INSET: float = 0.16
 const LIP_DROP: float = 0.14
 
-func _add_top_quad(st: SurfaceTool, tx: int, tz: int, h: float, color: Color, exposed: Array) -> void:
+## Gibt die Zahl der Eckpunkte zurück (für recolor_tile).
+func _add_top_quad(st: SurfaceTool, tx: int, tz: int, h: float, color: Color, exposed: Array) -> int:
+	var ecken: int = 6
 	var x0: float = float(tx) * TILE_SIZE
 	var x1: float = x0 + TILE_SIZE
 	var z0: float = float(tz) * TILE_SIZE
@@ -951,11 +984,14 @@ func _add_top_quad(st: SurfaceTool, tx: int, tz: int, h: float, color: Color, ex
 		var xo: float = x0 if side == 0 else x1
 		var xi: float = xa if side == 0 else xb
 		if exposed[side]:
-			if not exposed[2]: _lip_cap(st, Vector3(x0, h, zi), Vector3(x0, h, zo), Vector3(x0, low, zo))
-			if not exposed[3]: _lip_cap(st, Vector3(x1, h, zi), Vector3(x1, h, zo), Vector3(x1, low, zo))
+			ecken += 6
+			if not exposed[2]: _lip_cap(st, Vector3(x0, h, zi), Vector3(x0, h, zo), Vector3(x0, low, zo)); ecken += 3
+			if not exposed[3]: _lip_cap(st, Vector3(x1, h, zi), Vector3(x1, h, zo), Vector3(x1, low, zo)); ecken += 3
 		if exposed[side + 2]:
-			if not exposed[0]: _lip_cap(st, Vector3(xi, h, z0), Vector3(xo, h, z0), Vector3(xo, low, z0))
-			if not exposed[1]: _lip_cap(st, Vector3(xi, h, z1), Vector3(xo, h, z1), Vector3(xo, low, z1))
+			ecken += 6
+			if not exposed[0]: _lip_cap(st, Vector3(xi, h, z0), Vector3(xo, h, z0), Vector3(xo, low, z0)); ecken += 3
+			if not exposed[1]: _lip_cap(st, Vector3(xi, h, z1), Vector3(xo, h, z1), Vector3(xo, low, z1)); ecken += 3
+	return ecken
 
 ## Viereck aus 4 Punkten; die ersten beiden bekommen n_low, die letzten beiden n_high. UV = Weltposition je Kachel.
 func _top_face(st: SurfaceTool, p: Array, n_low: Vector3, n_high: Vector3) -> void:

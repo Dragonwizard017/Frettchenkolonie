@@ -9,7 +9,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gen_innen as gi  # noqa: E402
 from gen_innen import TUER_H, TUER_R, bogen_punkte, bogen_ring, gross  # noqa: E402
-from gen_gebaeude import B, K, L, R, V, W, bogen, busch, fass, fels, kiste, korb, laterne, stamm  # noqa: E402
+from gen_gebaeude import B, K, L, R, V, W, bogen, busch, fass, fels, kiste, korb, laterne, sack, stamm, zahnrad  # noqa: E402
 from gen_modelle import ball, box, finish, gable, lathe, mesh, rod, roof  # noqa: E402
 
 BR, HOCH, TIEF = 0.40, 0.70, 0.86        # halbe Breite, Wandhoehe, Laenge bis in die Hauswand
@@ -470,6 +470,137 @@ def blatt_holz():
 
 def blatt_eisen():
     tuerblatt("M_Holz", "M_Dunkel", True)
+
+
+def blumenkasten(s, m="M_Bluete"):
+    """Kuebel neben der Tuer"""
+    box((0.17, 0.12, 0.13), (s * 0.49, 0.06, 0.07), "M_Holz", 0.02, 1)
+    for i in range(4):
+        ball(0.042, (s * 0.49 + 0.045 * (-1) ** i, 0.145 + 0.02 * (i // 2), 0.045 + 0.05 * (i // 2)), (m, "M_Blatt")[i % 2], 0.9, 7)
+
+
+def eingang_house():
+    vorbau("M_Wand", W)
+    blumenkasten(-1)
+    ball(0.034, (-0.030, 0.895, 0.015), "M_Rot", 0.9, 9)                # Herz im Giebel
+    ball(0.034, (0.030, 0.895, 0.015), "M_Rot", 0.9, 9)
+    lathe([(0, -0.075), (0.050, -0.012), (0, 0.0)], (0, 0.895, 0.015), "M_Rot", 9)
+
+
+def eingang_house_adv():
+    vorbau("M_Creme", W)
+    blumenkasten(-1)
+    blumenkasten(1, "M_Gelb")
+    rod(0.062, 0.03, (0, 0.89, 0.005), "M_Hellholz", "z", 15, 0.006)    # rundes Fensterchen
+    rod(0.046, 0.036, (0, 0.89, 0.006), "M_Fenster", "z", 13, 0)
+    for r in (0, 90):
+        box((0.012, 0.095, 0.01), (0, 0.89, 0.028), "M_Hellholz", 0, 1, rot=(0, 0, r))
+
+
+def eingang_storage():
+    vorbau("M_Holz", L)
+    for i, x in enumerate((-0.045, 0.045)):                             # zwei Saecke als Zeichen
+        lathe([(0.030, 0), (0.044, 0.035), (0.030, 0.075), (0.012, 0.085), (0.022, 0.105), (0, 0.105)], (x, 0.82, 0.02), "M_Sack", 10)
+    sack(-0.49, 0, 0.08, 0.11)
+
+
+def eingang_storage_adv():
+    vorbau("M_Creme", L)
+    fass(-0.49, 0, 0.08, 0.075, 0.18)
+    box((0.11, 0.10, 0.03), (0, 0.86, 0.0), "M_Hellholz", 0.010, 1)
+    box((0.08, 0.07, 0.03), (0.01, 0.945, 0.0), "M_Holz", 0.010, 1)
+
+
+def eingang_warehouse():
+    ziegelbau(L, lambda: (box((0.17, 0.14, 0.03), (0, 0.88, 0.0), "M_Hellholz", 0.012, 1), box((0.18, 0.025, 0.036), (0, 0.88, 0.0), "M_Rot", 0, 1), box((0.025, 0.15, 0.036), (0, 0.88, 0.0), "M_Rot", 0, 1)))
+    kiste(-0.50, 0, 0.09, 0.17, 10)
+    kiste(-0.49, 0.17, 0.09, 0.12, -14)
+
+
+def eingang_forester():
+    vorbau("M_Wand", R)
+    for i in range(3):                                                  # Tanne im Giebel
+        lathe([(0.072 - 0.014 * i, 0), (0, 0.080)], (0, 0.82 + 0.048 * i, 0.02), "M_Busch", 7)
+    for s in (-1, 1):
+        lathe([(0.055, 0), (0.070, 0.09), (0, 0.085)], (s * 0.49, 0, 0.08), "M_Ton", 11)
+        for i in range(3):
+            lathe([(0.085 - 0.018 * i, 0), (0, 0.10)], (s * 0.49, 0.10 + 0.06 * i, 0.08), "M_Busch", 8)
+
+
+def eingang_station():
+    vorbau("M_Wand", V)
+    rod(0.088, 0.03, (0, 0.90, 0.005), "M_Dunkel", "z", 18, 0.006)      # Bahnhofsuhr
+    rod(0.072, 0.036, (0, 0.90, 0.006), "M_Creme", "z", 16, 0)
+    box((0.010, 0.050, 0.008), (0, 0.920, 0.028), "M_Dunkel", 0, 1)
+    box((0.036, 0.010, 0.008), (0.014, 0.90, 0.028), "M_Dunkel", 0, 1)
+    box((0.20, 0.12, 0.10), (-0.49, 0.06, 0.07), "M_DachRoh", 0.02, 1)  # Koffer
+    box((0.035, 0.125, 0.105), (-0.54, 0.06, 0.07), "M_Balken", 0.004, 1)
+    box((0.035, 0.125, 0.105), (-0.44, 0.06, 0.07), "M_Balken", 0.004, 1)
+
+
+def eingang_depot():
+    vorbau("M_Wand", V)
+    zahnrad(0, 0.89, 0.01, 0.075, m="M_Blau", zaehne=8, dicke=0.03)
+    for s in (-1, 1):
+        rod(0.070, 0.035, (s * 0.50, 0.075, 0.05), "M_Rot", "z", 15, 0.006)
+        rod(0.024, 0.05, (s * 0.50, 0.075, 0.05), "M_Dunkel", "z", 9, 0.004)
+
+
+def eingang_observatory():
+    vorbau("M_Holz", V)
+    for r in (0, 45):                                                   # Stern
+        box((0.085, 0.085, 0.025), (0, 0.89, 0.01), "M_Gelb", 0.006, 1, rot=(0, 0, r))
+    lathe([(0.030, -0.13), (0.034, 0.02), (0.045, 0.03), (0.045, 0.11), (0, 0.11)], (-0.49, 0.30, 0.06), "M_Gelb", 11, rot=(58, 28, 0))
+    for a in (0, 120, 240):
+        rod(0.010, 0.27, (-0.49 + 0.04 * math.cos(math.radians(a)), 0.13, 0.06 + 0.04 * math.sin(math.radians(a))), "M_Balken", "y", 6, 0)
+
+
+def eingang_engineers_guild():
+    vorbau("M_Wand", L)
+    zahnrad(-0.035, 0.875, 0.01, 0.062, m="M_Gelb", zaehne=8, dicke=0.03)
+    zahnrad(0.058, 0.925, 0.01, 0.042, m="M_Metall", zaehne=7, dicke=0.03)
+    lathe([(0.055, 0), (0.060, 0.15), (0.050, 0.15), (0, 0.13)], (-0.49, 0, 0.07), "M_Holz", 11)      # Planrollen im Eimer
+    for i in range(3):
+        rod(0.016, 0.24, (-0.49 + 0.022 * (i - 1), 0.21 + 0.02 * i, 0.07 + 0.015 * (-1) ** i), ("M_Creme", "M_Blau", "M_Creme")[i], "y", 8, 0)
+
+
+def eingang_construction_office():
+    vorbau("M_Wand", L)
+    box((0.20, 0.14, 0.025), (0, 0.885, 0.005), "M_Blau", 0.008, 1)     # Bauplan
+    box((0.075, 0.055, 0.03), (0, 0.868, 0.006), "M_Creme", 0, 1)
+    for s in (-1, 1):
+        box((0.062, 0.010, 0.03), (s * 0.022, 0.912, 0.006), "M_Creme", 0, 1, rot=(0, 0, -s * 38))
+    blumenkasten(-1)
+
+
+def eingang_theater():
+    vorbau("M_WandRot", W, pfosten="M_Gelb", first=1.18)
+    for i in range(5):                                                  # Samtbogen
+        lathe([(0.045, -0.055), (0.060, 0.0), (0.048, 0.045)], (-0.22 + 0.11 * i, HOCH + 0.01, 0.055), "M_Rot", 8)
+    for s, m in ((-1, "M_Creme"), (1, "M_Gelb")):
+        lathe([(0, -0.015), (0.058, -0.010), (0.054, 0.014), (0, 0.022)], (s * 0.062, 0.90, 0.015), m, 13, rot=(90, 0, 0))
+        for q in (-1, 1):
+            ball(0.011, (s * 0.062 + q * 0.021, 0.912, 0.036), "M_Dunkel", n=6)
+        box((0.040, 0.010, 0.010), (s * 0.062, 0.876, 0.036), "M_Dunkel", 0.002, 1)
+    for s in (-1, 1):
+        rod(0.022, 0.30, (s * 0.50, 0.15, 0.10), "M_Gelb", "y", 9, 0.004)
+        ball(0.034, (s * 0.50, 0.32, 0.10), "M_Gelb", 1.0, 9)
+
+
+def eingang_nursery():
+    vorbau("M_WandRosa", W, pfosten="M_Creme")
+    for i, m in enumerate(("M_Rot", "M_Gelb", "M_Blau")):               # Kloetze
+        box((0.085, 0.085, 0.085), (-0.49 + 0.012 * (-1) ** i, 0.043 + 0.086 * i, 0.08), m, 0.012, 1, rot=(0, 14 * i, 0))
+    ball(0.075, (0.49, 0.075, 0.08), "M_Bluete", 1.0, 13)
+    ball(0.058, (0, 0.885, 0.0), "M_DachRoh", 0.9, 12)                  # Teddy im Giebel
+    for q in (-1, 1):
+        ball(0.022, (q * 0.044, 0.930, 0.0), "M_DachRoh", 0.9, 8)
+        ball(0.008, (q * 0.020, 0.895, 0.052), "M_Dunkel", n=6)
+    ball(0.022, (0, 0.872, 0.046), "M_Creme", 0.8, 8)
+
+
+def blatt_lila():
+    tuerblatt("M_DachLager")
 
 
 NAMEN = [n for n in list(globals()) if n.startswith(("eingang_", "blatt_"))]

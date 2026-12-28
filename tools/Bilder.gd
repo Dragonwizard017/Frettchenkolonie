@@ -70,8 +70,6 @@ func _ready() -> void:
 		ui.get_node(p).call("open"); await snap(p, 5); (ui.get_node(p) as Control).hide()
 	if on.call("profil"):
 		GameState.ferret_selected.emit(PopMgr.ferrets[1]); await snap("profil"); (ui.get_node("FerretProfilePanel") as Control).hide()
-	if on.call("minispiel"):
-		ui.get_node("MinigameOverlay").call("start_wood", 10.0); await snap("minispiel"); ui.get_node("MinigameOverlay").call("hide")
 	if on.call("leben"):
 		var h: Vector2i = ColonySys.get_hall_tile(0)
 		gc.set("_cam_zoom", 9.0); gc.set("_cam_target", gc.renderer.tile_to_world3d(h.x, h.y)); gc.call("_apply_camera")

@@ -523,7 +523,6 @@ func _build_game_screen() -> void:
 	_build_world_map_panel(ui_root)
 	_build_neighbor_panel(ui_root)
 	_build_fp_hud(ui_root)
-	_build_minigame_overlay(ui_root)
 	# Feature (v12.5, Touch-Controls): virtuelles Gamepad – zuletzt hinzufügen,
 	# damit es ÜBER allen anderen UI-Elementen liegt.
 	_build_touch_overlay(ui_root)
@@ -834,16 +833,6 @@ func _build_fp_hud(root: Control) -> void:
 	var fh := Control.new(); fh.name = "FPHud"
 	fh.set_script(load("res://ui/FPHud.gd") as GDScript)
 	root.add_child(fh)
-
-## Feature (v11.2, First-Person-Modus): Overlay-Panel für die 5
-## Ressourcen-Minispiele - mouse_filter MOUSE_FILTER_IGNORE in der Mitte des
-## Baums wäre falsch (das Panel muss Klicks/Eingaben fangen können, siehe
-## MinigameOverlay.gd selbst), daher hier bewusst KEIN root.mouse_filter-
-## Override gesetzt.
-func _build_minigame_overlay(root: Control) -> void:
-	var mo := Control.new(); mo.name = "MinigameOverlay"
-	mo.set_script(load("res://ui/MinigameOverlay.gd") as GDScript)
-	root.add_child(mo)
 
 ## Feature (v12.5, Touch-Controls): virtuelles Gamepad-Overlay.
 ## Wird als letztes Kind in den UI-Root gehängt, damit es über allen anderen

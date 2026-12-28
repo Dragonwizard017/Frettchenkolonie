@@ -367,7 +367,8 @@ static func tick_resource_nodes(world: Array, dt: float) -> void:
 	const REGEN_TIME: float = 75.0
 	var wcols: int = world.size()
 	if wcols == 0: return
-	var slices: int = 1 if wcols <= 60 else clampi(wcols / 20, 2, 8)   # 80 -> 4, 120 -> 6
+	@warning_ignore("integer_division")
+	var slices: int = clampi(wcols / 10, 1, 12)   # nur ein Streifen je Bild, dafür mit entsprechend mehr Zeit
 	var x_start: int = 0; var x_end: int = wcols
 	if slices > 1:
 		var per: int = ceili(float(wcols) / float(slices))

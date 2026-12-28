@@ -3,7 +3,7 @@ extends RefCounted
 ## Welches Gebäude hat welchen Innenraum (v16.26)? Räume baut tools/gen_innen.py nach assets/innen/.
 
 const ORDNER: String = "res://assets/innen/"
-## Gebäude-ID -> Raum. Gebäude ohne Eintrag haben (noch) keinen Eingang.
+## Gebäude-ID -> Raum. Gebäude ohne Eintrag haben keinen Eingang.
 const RAUM: Dictionary = {
 	"SAWMILL": "sawmill",
 	"COOKHOUSE": "cookhouse",
@@ -17,6 +17,10 @@ const RAUM: Dictionary = {
 	"EXPEDITION_CAMP": "expedition_camp", "CONSTRUCTION_YARD_2": "construction_yard_2", "DISTRICT_GATE": "district_gate",
 	# Eisen- und Eisenbahnzeit (tools/gen_innen_eisen.py)
 	"COAL_MINE": "coal_mine", "SMELTER": "smelter", "BLAST_FURNACE": "blast_furnace", "MACHINE_FACTORY": "machine_factory", "DYNAMITE_WORKSHOP": "dynamite_workshop",
+	# Wohnen, Lager, Bahn, Büros und Freude (tools/gen_innen_abschluss.py)
+	"HOUSE": "house", "HOUSE_ADV": "house_adv", "STORAGE": "storage", "STORAGE_ADV": "storage_adv", "WAREHOUSE": "warehouse", "FORESTER": "forester",
+	"STATION": "station", "DEPOT": "depot", "OBSERVATORY": "observatory", "ENGINEERS_GUILD": "engineers_guild", "CONSTRUCTION_OFFICE": "construction_office",
+	"THEATER": "theater", "NURSERY": "nursery",
 }
 ## Gebäude-ID -> Waren, die man dort im Minispiel herstellt. BUILD = Fortschritt auf einer Baustelle, Aufgaben ohne eigene Ware stehen in WorkRewards.AUFGABEN. Jede Ware hat im Raum die Anker Arbeit_<WARE> und Kamera_<WARE>.
 const WAREN: Dictionary = {
@@ -30,10 +34,14 @@ const WAREN: Dictionary = {
 	"TAVERN": ["DANCE"], "BATHHOUSE": ["BATH"], "TOWN_HALL": ["STAMP"], "EXPEDITION_CAMP": ["SCOUT"],
 	"LARGE_STORAGE": ["PACK"], "FOOD_STORE": ["PACK"], "DISTRICT_GATE": ["PACK"],
 	"COAL_MINE": ["COAL"], "SMELTER": ["IRON_BARS"], "BLAST_FURNACE": ["STEEL"], "MACHINE_FACTORY": ["MACHINES"], "DYNAMITE_WORKSHOP": ["DYNAMITE"],
+	"HOUSE": ["HIDE"], "HOUSE_ADV": ["HIDE"], "STORAGE": ["PACK"], "STORAGE_ADV": ["PACK"], "WAREHOUSE": ["PACK"], "FORESTER": ["SEED"],
+	"STATION": ["SHUNT"], "DEPOT": ["SHUNT"], "OBSERVATORY": ["STARS"], "ENGINEERS_GUILD": ["PLAN"], "CONSTRUCTION_OFFICE": ["PLAN"],
+	"THEATER": ["SPOT"], "NURSERY": ["CRADLE"],
 }
 
 ## Hier ergibt ein Innenraum keinen Sinn: Man arbeitet direkt am Gebäude. Der Brunnen benutzt seine echte Winde, sonst steht der Arbeitsplatz davor.
-const AM_HAUS: Dictionary = {"WELL": "WATER", "GARDEN": "BEETE", "WATER_PUMP": "PUMP", "RESERVOIR": "PUMP", "WATERWHEEL": "PUMP", "DAM_ADV": "PUMP"}
+const AM_HAUS: Dictionary = {"WELL": "WATER", "GARDEN": "BEETE", "WATER_PUMP": "PUMP", "RESERVOIR": "PUMP", "WATERWHEEL": "PUMP",
+	"DAM": "SLUICE", "DAM_ADV": "SLUICE", "AQUEDUCT": "SLUICE", "IRRIGATION": "SLUICE", "GATHERING_PLACE": "RINGS", "GRAVEYARD": "CANDLE", "STATUE": "POLISH"}
 
 static func pfad(id: String) -> String:
 	return ORDNER + str(RAUM[id]) + ".glb" if RAUM.has(id) else ""
