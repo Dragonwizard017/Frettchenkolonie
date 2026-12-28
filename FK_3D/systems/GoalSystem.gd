@@ -149,7 +149,7 @@ func progress_text(g: Dictionary) -> String:
 
 ## Prüft das laufende Kapitel. "silent" unterdrückt Meldungen und Belohnungen (Laden, Testwelt).
 func _check_all(silent: bool = false) -> void:
-	if not is_inside_tree() or finished: return
+	if not is_inside_tree() or finished or GameState.gast: return
 	if not silent and GameState.current_state != GameState.State.PLAYING: return
 	if _catch_up_pending: _catch_up_pending = false; silent = true
 	while chapter < CHAPTERS.size():

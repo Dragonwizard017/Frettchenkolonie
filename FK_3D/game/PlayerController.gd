@@ -336,6 +336,12 @@ func _set_clip(n: String) -> void:
 	if _anim_player.current_animation != n or not _anim_player.is_playing():
 		_anim_player.play(n, 0.15)
 
+## teleport_to() setzt 1,2 m über den Boden, damit man als Frettchen sanft landet. In der Kolonie-Ansicht fällt niemand,
+## dort stünde das Frettchen sonst in der Luft, bis man losläuft.
+func auf_den_boden(r: WorldRenderer3D) -> void:
+	var k: Vector2i = r.world3d_to_tile(global_position); var boden: float = r.tile_to_world3d(k.x, k.y).y
+	if absf(global_position.y - boden) < 1.5: global_position.y = boden
+
 func teleport_to(world_pos: Vector3, yaw: float = 0.0) -> void:
 	global_position = world_pos + Vector3(0.0, 1.2, 0.0)
 	velocity = Vector3.ZERO

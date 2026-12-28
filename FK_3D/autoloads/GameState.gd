@@ -14,6 +14,7 @@ var tutorial_shows_all: bool = false
 var _speed_before_pause: float = 1.0
 var is_day: bool = true
 var dev_mode: bool = false
+var gast: bool = false                    # Mehrspieler: wir sehen die Welt eines anderen und dürfen nichts verändern (setzt nur Mehrspieler)
 var dev_all_buildings: bool = false
 ## v16.5 (Dev-Modus): ignoriert das Lager-Limit beim Einlagern (ResourceSys.add), z. B. damit Züge im Test immer entladen können.
 var dev_unlimited_storage: bool = false
@@ -58,6 +59,7 @@ var placement_sub: String = ""       # Building-ID, Path-Type, "SET"/"CLEAR" (FI
 var ghost_tile: Vector2i = Vector2i(-1, -1)
 
 func set_placement(mode: String, sub: String = "") -> void:
+	if gast and mode != "": return
 	placement_mode = mode
 	placement_sub = sub
 	placement_mode_changed.emit(mode, sub)
@@ -96,6 +98,7 @@ func toggle_pause() -> void:
 		game_speed = _speed_before_pause if _speed_before_pause > 0.0 else 1.0
 
 func set_game_speed(speed: float) -> void:
+	if gast: return
 	game_speed = speed
 	if speed > 0.0 and current_state == State.PAUSED:
 		set_state(State.PLAYING)

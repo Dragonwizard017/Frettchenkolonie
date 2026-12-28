@@ -1,0 +1,663 @@
+class_name Mehrspieler
+extends Node
+## Mehrspieler, Stufe 1 (v16.36): Gäste sehen die Welt des Gastgebers live und laufen als Frettchen mit. Hängt am GameController.
+##
+## Der Gastgeber rechnet alles, der Gast rechnet nichts selbst (GameController._gast_process) und kann nichts verändern (GameState.gast).
+##   einmal            ganze Welt wie ein Spielstand, in Stücken
+##   8 x je Sekunde    Uhrzeit, Frettchen, Züge, Mitspieler (_takt_bauen)
+##   1 x je Sekunde    was sich geändert hat (_aenderungen): Lager, Forschung, Gebäude, Kacheln ...
+## Vom Gast kommt nur seine eigene Position, 18 Bytes fest (siehe _vom_gast). Mehr nimmt der Gastgeber nicht an.
+## Sicherheit: empfangen wird nur mit bytes_to_var (keine Objekte, kein Code). Größen sind begrenzt. Nie load() mit empfangenen Pfaden.
+
+signal geaendert                                  # Zustand oder Mitspieler, für die Anzeige
+signal beendet(grund: String)                     # Verbindung ist weg
+signal welt_da(daten: Dictionary)                 # Gast: ganze Welt ist angekommen
+
+enum { P_WELT = 1, P_TAKT = 2, P_NEU = 3, P_POS = 6, P_BEREIT = 7 }
+const TAKT: float = 0.125
+const STUECK: int = 30000
+const MAX_WELT: int = 48 * 1024 * 1024            # ausgepackt
+const MAX_TAKT: int = 2 * 1024 * 1024
+const MAX_WARTEND: int = 600
+const MAX_KARTE: int = 200
+const WERTE: int = 18                             # Zahlen je Frettchen im Takt
+
+var rolle: String = ""                            # "" | "gastgeber" | "gast"
+var stand: String = "aus"                         # aus | verbindet | laedt | drin
+var code: String = ""
+var nr: int = 0
+var mein_name: String = "Frettchen"
+var spieler: Dictionary = {}                      # Nr -> {"name", "pos", "yaw", "sichtbar", "bereit"}; 0 = Gastgeber
+var vermittler: Vermittler = null                 # nur wenn er in diesem Spiel läuft
+
+var war_gast: bool = false                        # für die Anzeige, nachdem die Verbindung weg ist
+var gc: Node = null
+var _ws: WebSocketPeer = null
+var _seit: int = 0
+var _t_takt: float = 0.0
+var _t_neu: float = 0.0
+var _figuren: Dictionary = {}                     # Nr -> Mitspieler
+# Gastgeber
+var _nummern: Dictionary = {}                     # Frettchen (instance id) -> kurze Nummer
+var _naechste: int = 1
+var _bekannt: Dictionary = {}                     # Block -> Prüfzahl des zuletzt verschickten Stands
+var _haus: Dictionary = {}
+var _leute: Dictionary = {}
+var _kacheln: Array = []
+var _spalte: int = 0
+var _teil: int = 0
+var _raus: Dictionary = {}                        # Gast -> wartende Stücke der Welt
+# Gast
+var _stuecke: Array = []
+var _roh: int = 0
+var _wartend: Array = []
+var _frettchen: Dictionary = {}                   # Nummer -> FerretEntity
+var _ziel: Dictionary = {}                        # Nummer -> Vector2
+var _zuege: Dictionary = {}                       # Zug -> [vorher, nachher, Zeit]
+var _takt_alt: Dictionary = {}                    # letzter Takt, während die Welt noch lädt
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	gc = get_parent()
+	GameState.state_changed.connect(func(s: GameState.State):
+		if s == GameState.State.MAIN_MENU and stand in ["drin", "laedt"]: verlassen())
+
+func aktiv() -> bool: return stand != "aus"
+
+# ── Verbinden ───────────────────────────────────────────────────────────────
+
+## "192.168.1.5", "pc:8070", "name.ts.net" oder eine ganze Adresse mit ws:// bzw. wss://
+static func adresse_bauen(t: String) -> String:
+	t = t.strip_edges().replace(" ", "")
+	if t == "" or t.length() > 200: return ""
+	if t.begins_with("ws://") or t.begins_with("wss://"): return t
+	if t.begins_with("http://"): return "ws://" + t.trim_prefix("http://")
+	if t.begins_with("https://"): return "wss://" + t.trim_prefix("https://")
+	if t.contains(":") or t.contains("/"): return "ws://" + t
+	if t.is_valid_ip_address() or not t.contains(".") or t.ends_with(".local"): return "ws://%s:%d" % [t, Vermittler.PORT]
+	return "wss://%s/raum" % t
+
+## adresse "" = der Vermittler läuft in diesem Spiel. im_netz: auch Geräte im Heimnetz dürfen sich verbinden.
+func eroeffnen(name_: String, adresse: String = "", im_netz: bool = false, port: int = Vermittler.PORT) -> bool:
+	verlassen()
+	if adresse == "":
+		if OS.has_feature("web"): return false
+		vermittler = Vermittler.new(); vermittler.name = "Vermittler"; vermittler.process_mode = Node.PROCESS_MODE_ALWAYS; add_child(vermittler)
+		if not vermittler.starten(port, "*" if im_netz else "127.0.0.1"):
+			vermittler.queue_free(); vermittler = null; return false
+		adresse = "ws://127.0.0.1:%d" % port
+	mein_name = Vermittler.name_saeubern(name_)
+	return _verbinden("gastgeber", adresse_bauen(adresse))
+
+func beitreten(name_: String, adresse: String, raum: String) -> bool:
+	verlassen()
+	code = Vermittler.code_saeubern(raum); mein_name = Vermittler.name_saeubern(name_)
+	if code == "": return false
+	return _verbinden("gast", adresse_bauen(adresse))
+
+func _verbinden(als: String, url: String) -> bool:
+	if url == "": return false
+	_ws = WebSocketPeer.new()
+	_ws.inbound_buffer_size = 4 * 1024 * 1024; _ws.outbound_buffer_size = 4 * 1024 * 1024; _ws.max_queued_packets = 4096
+	if _ws.connect_to_url(url) != OK: _ws = null; _aufraeumen(); return false
+	rolle = als; war_gast = als == "gast"; stand = "verbindet"; _seit = Time.get_ticks_msec(); geaendert.emit()
+	return true
+
+func verlassen(grund: String = "") -> void:
+	if _ws != null: _ws.close(1000); _ws.poll(); _ws = null
+	var war: bool = stand != "aus"
+	_aufraeumen()
+	if war: geaendert.emit(); beendet.emit(grund)
+
+func _aufraeumen() -> void:
+	if vermittler != null: vermittler.beenden(); vermittler.queue_free(); vermittler = null
+	if GameState.gast: _sperren(false)
+	rolle = ""; stand = "aus"; code = ""; nr = 0
+	for f in _figuren.values(): (f as Node).queue_free()
+	for d in [_figuren, spieler, _nummern, _bekannt, _haus, _leute, _raus, _frettchen, _ziel, _zuege, _takt_alt]: (d as Dictionary).clear()
+	_stuecke = []; _wartend = []; _kacheln = []; _spalte = 0; _naechste = 1; _roh = 0
+
+func entfernen(gast: int) -> void:
+	if rolle == "gastgeber" and _ws != null: _ws.send_text(JSON.stringify({"t": "raus", "nr": gast}))
+
+func _process(dt: float) -> void:
+	if _ws == null: return
+	_ws.poll()
+	match _ws.get_ready_state():
+		WebSocketPeer.STATE_CONNECTING:
+			if Time.get_ticks_msec() - _seit > 10000: verlassen("Keine Verbindung. Stimmt die Adresse?")
+			return
+		WebSocketPeer.STATE_CLOSED:
+			var c: int = _ws.get_close_code(); var g: String = _ws.get_close_reason()
+			verlassen(g if c >= 4000 and g != "" else ("Die Verbindung ist abgebrochen." if stand in ["drin", "laedt"] else "Keine Verbindung. Stimmt die Adresse?"))
+			return
+		WebSocketPeer.STATE_CLOSING: return
+	if stand == "verbindet" and _seit > 0:
+		_seit = 0
+		var an: Dictionary = {"v": Vermittler.FASSUNG, "rolle": rolle}
+		if rolle == "gast": an["raum"] = code; an["name"] = mein_name
+		_ws.send_text(JSON.stringify(an))
+	while _ws != null and _ws.get_available_packet_count() > 0:
+		var b: PackedByteArray = _ws.get_packet()
+		if _ws.was_string_packet(): _text(b)
+		elif rolle == "gastgeber": _vom_gast(b)
+		else: _vom_gastgeber(b)
+	if _ws == null: return
+	if rolle == "gastgeber" and stand == "drin": _gastgeber(dt)
+	elif rolle == "gast": _gast(dt)
+
+func _text(b: PackedByteArray) -> void:
+	var d: Dictionary = Vermittler._json(b)
+	var n: int = int(d["nr"]) if d.get("nr") is float else 0
+	match d.get("t"):
+		"raum":
+			if rolle != "gastgeber": return
+			code = Vermittler.code_saeubern(str(d.get("code", ""))); stand = "drin"
+			spieler = {0: _neuer_spieler(mein_name)}
+		"drin":
+			if rolle != "gast": return
+			nr = n; stand = "laedt"
+		"kommt":
+			if rolle != "gastgeber" or n < 1 or n > Vermittler.MAX_GAESTE: return
+			spieler[n] = _neuer_spieler(Vermittler.name_saeubern(str(d.get("name", ""))))
+			_welt_schicken(n)
+			GameState.notify("%s ist dabei." % spieler[n]["name"])
+		"geht":
+			if rolle != "gastgeber" or not spieler.has(n): return
+			GameState.notify("%s ist gegangen." % spieler[n]["name"])
+			spieler.erase(n); _raus.erase(n); _figur_weg(n)
+	geaendert.emit()
+
+static func _neuer_spieler(n: String) -> Dictionary:
+	return {"name": n, "pos": Vector3.ZERO, "yaw": 0.0, "sichtbar": false, "bereit": false}
+
+# ── Packen ──────────────────────────────────────────────────────────────────
+
+static func packen(art: int, d: Variant) -> PackedByteArray:
+	var roh: PackedByteArray = var_to_bytes(d)
+	var aus := PackedByteArray(); aus.resize(5); aus[0] = art; aus.encode_u32(1, roh.size())
+	aus.append_array(roh.compress(FileAccess.COMPRESSION_ZSTD))
+	return aus
+
+## Ohne Objekte. {} wenn etwas nicht stimmt. grenze = größte erlaubte Größe ausgepackt.
+static func auspacken(roh: int, b: PackedByteArray, grenze: int) -> Dictionary:
+	if roh < 4 or roh > grenze or b.is_empty(): return {}
+	var d: PackedByteArray = b.decompress(roh, FileAccess.COMPRESSION_ZSTD)
+	if d.size() != roh: return {}
+	var v: Variant = bytes_to_var(d)
+	return v if v is Dictionary else {}
+
+func _schicken(an: int, b: PackedByteArray) -> void:
+	var mit := PackedByteArray([an]); mit.append_array(b)
+	_ws.send(mit)
+
+## Größer als eine Nachricht: in Stücke teilen, der Vermittler nimmt höchstens 64 KB
+func _alle(b: PackedByteArray) -> void:
+	if b.size() <= STUECK * 2: _schicken(0, b); return
+	push_warning("Mehrspieler: Nachricht zu groß (%d KB), übersprungen" % (b.size() / 1024))
+
+# ── Gastgeber ───────────────────────────────────────────────────────────────
+
+func _vom_gast(b: PackedByteArray) -> void:
+	if b.size() < 2 or not spieler.has(int(b[0])) or b[0] == 0: return
+	var s: Dictionary = spieler[int(b[0])]
+	if b[1] == P_BEREIT and b.size() == 2: s["bereit"] = true; geaendert.emit(); return
+	if b[1] != P_POS or b.size() != 19: return
+	var p := Vector3(b.decode_float(2), b.decode_float(6), b.decode_float(10)); var y: float = b.decode_float(14)
+	if not p.is_finite() or not is_finite(y): return
+	var r: WorldRenderer3D = gc.get("renderer")
+	var rand := Vector3(r.world_w * WorldRenderer3D.TILE_SIZE, 100.0, r.world_h * WorldRenderer3D.TILE_SIZE)
+	s["pos"] = p.clamp(Vector3(0.0, -20.0, 0.0), rand); s["yaw"] = wrapf(y, -PI, PI); s["sichtbar"] = b[18] == 1
+
+func _gastgeber(dt: float) -> void:
+	if gc.get("world_gen") == null: return
+	spieler[0].merge(_ich(), true)
+	for g in _raus.keys():                                       # die Welt nach und nach, damit die Leitung frei bleibt
+		while not (_raus[g] as Array).is_empty() and _ws.get_current_outbound_buffered_amount() < 400000: _schicken(g, (_raus[g] as Array).pop_front())
+		if (_raus[g] as Array).is_empty(): _raus.erase(g)
+	_figuren_zeigen(dt)
+	_t_takt += dt; _t_neu += dt
+	if spieler.size() < 2:                                       # allein: nur ein Lebenszeichen für den Vermittler
+		if _t_neu > 5.0: _t_neu = 0.0; _schicken(0, PackedByteArray([0]))
+		return
+	if _t_takt >= TAKT: _t_takt = fmod(_t_takt, TAKT); _alle(packen(P_TAKT, _takt_bauen()))
+	if _t_neu >= 0.25:                                           # in vier Häppchen, sonst ruckelt eine große Welt einmal je Sekunde
+		_t_neu = 0.0; _teil = (_teil + 1) % 4
+		var d: Dictionary = _aenderungen(false, _teil)
+		if not d.is_empty(): _in_teilen(d)
+
+## Viele Kacheln oder Gebäude auf einmal: auf mehrere Nachrichten verteilen
+func _in_teilen(d: Dictionary) -> void:
+	var b: PackedByteArray = packen(P_NEU, d)
+	if b.size() <= STUECK * 2: _schicken(0, b); return
+	if d.size() > 1:
+		for k in d: _in_teilen({k: d[k]})
+		return
+	var schluessel: String = d.keys()[0]; var v: Variant = d[schluessel]
+	if v is Array and (v as Array).size() > 1:
+		@warning_ignore("integer_division")
+		var h: int = (v as Array).size() / 2
+		_in_teilen({schluessel: (v as Array).slice(0, h)}); _in_teilen({schluessel: (v as Array).slice(h)})
+	elif v is Dictionary and (v as Dictionary).size() > 1 and schluessel in ["haeuser", "leute"]:
+		var a: Dictionary = {}; var c: Dictionary = {}
+		for k in v: (a if a.size() <= c.size() else c)[k] = v[k]
+		_in_teilen({schluessel: a}); _in_teilen({schluessel: c})
+	else: _alle(b)
+
+func _ich() -> Dictionary:
+	var p: PlayerController = gc.get("player")
+	var innen: InteriorManager = gc.get("innen")
+	if not p.movement_enabled and not p._external_walk_active and not innen.drinnen: p.auf_den_boden(gc.get("renderer"))      # ältere Spielstände
+	return {"pos": p.global_position, "yaw": p.rotation.y, "sichtbar": bool(gc.get("_player_pos_valid")) and not innen.drinnen and RailSys.riding == null}
+
+func _welt_schicken(gast: int) -> void:
+	_aenderungen(true)                                           # ab hier zählen nur noch Änderungen nach diesem Stand
+	_haus.clear()                                                # Bewohner und "arbeitet gerade" stehen in keinem Spielstand, die kommen gleich nach
+	var d: Dictionary = SaveSys.build_save_dict("", gc)
+	for k in ["player", "player_accessories", "achievements", "timestamp", "slot"]: d.erase(k)      # gehört dem Gastgeber allein
+	var nummern: Array = []
+	for f in PopMgr.ferrets: nummern.append(_nummer(f))
+	d["nummern"] = nummern
+	var b: PackedByteArray = packen(P_WELT, d)
+	var roh: int = b.decode_u32(1); b = b.slice(5)
+	var n: int = ceili(float(b.size()) / STUECK); var l: Array = []
+	for i in n:
+		var kopf := PackedByteArray(); kopf.resize(9); kopf[0] = P_WELT; kopf.encode_u16(1, i); kopf.encode_u16(3, n); kopf.encode_u32(5, roh)
+		kopf.append_array(b.slice(i * STUECK, (i + 1) * STUECK)); l.append(kopf)
+	_raus[gast] = l
+
+func _nummer(f: FerretEntity) -> int:
+	var id: int = f.get_instance_id()
+	if not _nummern.has(id): _nummern[id] = _naechste; _naechste += 1
+	return _nummern[id]
+
+static func _feld(b: Variant) -> float:
+	return -1.0 if b == null else float((b as BuildingEntity).tile_x * 1000 + (b as BuildingEntity).tile_y)
+
+func _takt_bauen() -> Dictionary:
+	var ids := PackedInt32Array(); var z := PackedFloat32Array(); var worte: Dictionary = {"": 0}
+	var wort := func(t: String) -> float:
+		if not worte.has(t): worte[t] = worte.size()
+		return float(worte[t])
+	var jetzt: float = Time.get_ticks_msec() / 1000.0
+	for e in PopMgr.ferrets:
+		var f: FerretEntity = e
+		ids.append(_nummer(f))
+		z.append_array([snappedf(f.pos.x, 0.01), snappedf(f.pos.y, 0.01), snappedf(f.target_pos.x, 0.01), snappedf(f.target_pos.y, 0.01),
+			wort.call(f.work_state), 1.0 if f.is_sleeping else 0.0, snappedf(f.dig_depth, 0.01), wort.call(f.play_state), wort.call(f.play_clip),
+			float(f.harvest_tile.x * 1000 + f.harvest_tile.y) if f.harvest_tile.x >= 0 else -1.0, _feld(f.assigned_building), _feld(f.construction_site),
+			wort.call(FerretAnimDirector.last(f)), wort.call(f.aufgabe), snappedf(f.work_timer, 0.1) if f.aufgabe == "ERNTEN" else 0.0,
+			wort.call(f.react_clip) if f.react_until > jetzt else 0.0, snappedf(maxf(0.0, f.react_until - jetzt), 0.1), float(roundi(f.health / 5.0) * 5)])
+	var zuege: Array = []
+	for e in RailSys.trains:
+		var t: TrainEntity = e
+		var spur := PackedVector2Array(t.trail); var vor := PackedInt32Array(t.path.slice(t.path_i, t.path_i + 2))
+		zuege.append([t.id, t.head, t.heading, t.state, t.line_id, t.wagons, t.speed, t.cargo_total(), spur, vor])
+	var sp: Dictionary = {}
+	for n in spieler:
+		var s: Dictionary = spieler[n]
+		sp[n] = [s["name"], s["pos"], s["yaw"], s["sichtbar"]]
+	return {"zeit": DayNight.time, "tag": DayNight.day_count, "tempo": GameState.game_speed if GameState.is_playing() else 0.0, "ids": ids, "z": z, "worte": PackedStringArray(worte.keys()), "zuege": zuege, "spieler": sp}
+
+func _kachel(t: Dictionary) -> Dictionary:
+	var rn: Variant = t.get("resource_node")
+	if rn is Dictionary: rn = (rn as Dictionary).duplicate(); rn["amount"] = snappedf(float(rn.get("amount", 0.0)), 5.0) if float(rn.get("amount", 0.0)) > 5.0 else float(rn.get("amount", 0.0)); rn.erase("regen_timer")
+	return {"biome": t.get("biome"), "height": t.get("height"), "path": t.get("path"), "ruin": bool(t.get("ruin", false)), "resource_node": rn,
+		"water_level": snappedf(float(t.get("water_level", 0.0)), 0.05), "is_water_source": bool(t.get("is_water_source", false))}
+
+static func _haus_daten(b: BuildingEntity) -> Dictionary:
+	var d: Dictionary = b.serialize()
+	d["is_active"] = b.is_active; d["needs_input"] = b.needs_input; d["bewohner"] = b.residents.size()
+	d["production_progress"] = snappedf(b.production_progress, 0.1); d["construction_progress"] = snappedf(b.construction_progress, 0.1)
+	return d
+
+static func _wer(f: FerretEntity) -> Dictionary:
+	var d: Dictionary = f.serialize()
+	for k in ["pos_x", "pos_y", "spec_days", "career_days"]: d.erase(k)
+	d["age_days"] = snappedf(f.age_days, 0.5); d["health"] = snappedf(f.health, 5.0)
+	for k in (d["needs"] as Dictionary): d["needs"][k] = snappedf(float(d["needs"][k]), 5.0)
+	return d
+
+## Was sich seit dem letzten Mal geändert hat. alles = alles prüfen. Sonst je Häppchen (0..3) ein Teil, dazu reihum ein Stück der Karte.
+func _aenderungen(alles: bool, teil: int = 0) -> Dictionary:
+	var aus: Dictionary = {}
+	if alles or teil == 0: _bloecke_pruefen(aus)
+	if alles or teil == 1: _haeuser_pruefen(aus)
+	if alles or teil == 2: _leute_pruefen(aus)
+	_karte_pruefen(aus, alles)
+	return aus
+
+func _bloecke_pruefen(aus: Dictionary) -> void:
+	var felder: Dictionary = FarmSys.serialize()
+	for k in (felder["fields"] as Dictionary): felder["fields"][k]["growth"] = snappedf(float(felder["fields"][k].get("growth", 0.0)), 0.02)
+	var bahn: Dictionary = RailSys.serialize(); bahn.erase("trains")
+	var bloecke: Dictionary = {"lager": ResourceSys.serialize(), "forschung": TechTreeSys.serialize(), "kolonien": ColonySys.serialize(), "bezirke": DistrictSys.serialize(),
+		"felder": felder, "jahr": SeasonSys.serialize(), "duerre": DroughtSys.serialize(), "karte": ExploreSys.serialize(), "bahn": bahn, "nachbarn": NeighborSys.serialize(),
+		"laune": {"alle": PopMgr.total_happiness, "je": PopMgr.colony_happiness.duplicate()}}
+	(bloecke["duerre"] as Dictionary)["timer"] = snappedf(float((bloecke["duerre"] as Dictionary)["timer"]), 5.0)
+	for k in bloecke:
+		var h: int = (bloecke[k] as Dictionary).hash()
+		if _bekannt.get(k) != h: _bekannt[k] = h; aus[k] = bloecke[k]
+
+func _haeuser_pruefen(aus: Dictionary) -> void:
+	var haeuser: Dictionary = {}; var da: Dictionary = {}
+	for e in BuildingSys.buildings:
+		var b: BuildingEntity = e; var s: int = b.tile_x * 1000 + b.tile_y; da[s] = true
+		var d: Dictionary = _haus_daten(b); var h: int = d.hash()
+		if _haus.get(s) != h: _haus[s] = h; haeuser[s] = d
+	for s in _haus.keys():
+		if not da.has(s): _haus.erase(s); haeuser[s] = {}
+	if not haeuser.is_empty(): aus["haeuser"] = haeuser
+
+func _leute_pruefen(aus: Dictionary) -> void:
+	var leute: Dictionary = {}; var lebt: Dictionary = {}; var lebt_nr: Dictionary = {}
+	for e in PopMgr.ferrets:
+		var n: int = _nummer(e); lebt[(e as FerretEntity).get_instance_id()] = true; lebt_nr[n] = true
+		var d: Dictionary = _wer(e); var h: int = d.hash()
+		if _leute.get(n) != h: _leute[n] = h; leute[n] = d
+	for i in _nummern.keys():
+		if not lebt.has(i): _nummern.erase(i)
+	for n in _leute.keys():
+		if not lebt_nr.has(n): _leute.erase(n)
+	if not leute.is_empty(): aus["leute"] = leute
+
+func _karte_pruefen(aus: Dictionary, alles: bool) -> void:
+	var world: Array = gc.get("world"); var kacheln: Array = []
+	if _kacheln.size() != world.size(): _kacheln = []; _kacheln.resize(world.size()); alles = true
+	var wieviele: int = world.size() if alles else ceili(world.size() / 32.0)
+	for i in wieviele:
+		_spalte = (_spalte + 1) % world.size()
+		var spalte: Array = world[_spalte]
+		if _kacheln[_spalte] == null: var leer := PackedInt64Array(); leer.resize(spalte.size()); _kacheln[_spalte] = leer
+		for y in spalte.size():
+			var d: Dictionary = _kachel(spalte[y]); var h: int = d.hash()
+			if (_kacheln[_spalte] as PackedInt64Array)[y] != h: _kacheln[_spalte][y] = h; kacheln.append([_spalte, y, d])
+	if not kacheln.is_empty(): aus["kacheln"] = kacheln
+
+# ── Gast ────────────────────────────────────────────────────────────────────
+
+func _vom_gastgeber(b: PackedByteArray) -> void:
+	if b.size() < 6: return
+	match b[0]:
+		P_WELT:
+			if stand != "laedt" or b.size() < 10: return
+			var i: int = b.decode_u16(1); var n: int = b.decode_u16(3)
+			if i != _stuecke.size() or n < 1 or n > 1000: verlassen("Die Welt kam nicht richtig an."); return
+			_stuecke.append(b.slice(9)); _roh = b.decode_u32(5)
+			geaendert.emit()
+			if _stuecke.size() < n: return
+			var alles := PackedByteArray()
+			for s in _stuecke: alles.append_array(s)
+			_stuecke = []
+			var d: Dictionary = auspacken(_roh, alles, MAX_WELT)
+			if not welt_gueltig(d): verlassen("Mit dieser Welt stimmt etwas nicht."); return
+			welt_da.emit(d)
+		P_TAKT:
+			var d: Dictionary = auspacken(b.decode_u32(1), b.slice(5), MAX_TAKT)
+			if stand == "drin": _takt_anwenden(d)
+			else: _takt_alt = d
+		P_NEU:
+			var d: Dictionary = auspacken(b.decode_u32(1), b.slice(5), MAX_TAKT)
+			if stand == "drin": _neues_anwenden(d)
+			elif _wartend.size() < MAX_WARTEND: _wartend.append(d)
+			else: verlassen("Das Laden dauert zu lange.")
+
+static func welt_gueltig(d: Dictionary) -> bool:
+	for k in ["world", "resources", "population", "colonies", "day_night", "season", "drought"]:
+		if not d.get(k) is Dictionary: return false
+	if not d.get("buildings") is Array or not d.get("nummern") is Array or not d.get("expeditions") is Array: return false
+	var w: Dictionary = d["world"]
+	if not w.get("size_w") is int or not w.get("size_h") is int or not w.get("tiles") is Array: return false
+	var b: int = w["size_w"]; var h: int = w["size_h"]
+	if b < 8 or h < 8 or b > MAX_KARTE or h > MAX_KARTE or (w["tiles"] as Array).size() != b: return false
+	for s in w["tiles"]:
+		if not s is Array or (s as Array).size() != h: return false
+		for t in s:
+			if not _kachel_gueltig(t): return false
+	var e: Variant = d.get("explore", {})
+	if e is Dictionary and bool((e as Dictionary).get("enabled", false)) and (e.get("w") != b or e.get("h") != h): return false
+	if not (d["population"] as Dictionary).get("ferrets") is Array: return false
+	return (d["buildings"] as Array).all(func(x): return x is Dictionary) and (d["population"]["ferrets"] as Array).all(func(x): return x is Dictionary)
+
+static func _kachel_gueltig(t: Variant) -> bool:
+	if not t is Dictionary or not WorldRenderer3D.BIOME_TOP.has(t.get("biome")): return false
+	var hoch: Variant = t.get("height"); var nass: Variant = t.get("water_level")
+	if not (hoch is float or hoch is int) or not is_finite(hoch) or absf(hoch) > 100.0: return false
+	if not (nass is float or nass is int) or not is_finite(nass) or absf(nass) > 100.0: return false
+	return t.get("resource_node") == null or t["resource_node"] is Dictionary
+
+## Schritte für den Ladebildschirm, danach ist der Gast drin
+func lade_schritte(d: Dictionary, ctx: Dictionary) -> Array:
+	_sperren(true)
+	ctx["data"] = d
+	var s: Array = SaveSys.load_game_steps("", gc, ctx); s.pop_front()      # der erste Schritt liest eine Datei
+	s.append({"label": "Mitspieler werden begrüßt …", "weight": 1.0, "fn": func():
+		if stand != "laedt": ctx["fail"] = true; ctx["ok"] = false; return
+		_frettchen = {}
+		for i in mini(PopMgr.ferrets.size(), (d["nummern"] as Array).size()): _frettchen[int(d["nummern"][i])] = PopMgr.ferrets[i]
+		stand = "drin"
+		_neben_rathaus()
+		for n in _wartend: _neues_anwenden(n)
+		_wartend = []
+		if not _takt_alt.is_empty(): _takt_anwenden(_takt_alt)
+		_ws.send(PackedByteArray([P_BEREIT]))
+		geaendert.emit()})
+	return s
+
+func _neben_rathaus() -> void:
+	var r: WorldRenderer3D = gc.get("renderer"); var p: PlayerController = gc.get("player")
+	var h: Vector2i = ColonySys.get_hall_tile(ColonySys.active_id)
+	@warning_ignore("integer_division")
+	if h.x < 0: h = Vector2i(r.world_w / 2, r.world_h / 2)
+	var frei: Vector2i = gc.call("_find_free_tile_ring", h.x, h.y, gc.get("world"), 1 + nr, 12)
+	if frei.x < 0: frei = h
+	var ort: Vector3 = r.tile_to_world3d(frei.x, frei.y)
+	p.teleport_to(ort); p.auf_den_boden(r); gc.set("_player_pos_valid", true)
+	var m: Vector3 = r.tile_to_world3d(h.x, h.y); gc.set("_cam_target", Vector3(m.x, 0.0, m.z)); gc.call("_apply_camera")
+
+## Beim Gast ist alles aus, was die Welt verändern würde. Räume kommen in einer späteren Stufe.
+func _sperren(an: bool) -> void:
+	GameState.gast = an
+	if an: GameState.cancel_placement(); MenuManager.close_all()
+	var innen: Node = gc.get("innen")
+	if innen != null: innen.process_mode = Node.PROCESS_MODE_DISABLED if an else Node.PROCESS_MODE_INHERIT
+	for c in _gesperrt(): c.process_mode = Node.PROCESS_MODE_DISABLED if an else Node.PROCESS_MODE_INHERIT; c.visible = not an and (c.name != "BuildMenu" or GameState.is_playing())
+
+func _gesperrt() -> Array:
+	var aus: Array = []
+	for p in ["BuildMenu", "GoalPanel", "StoryPanel", "HUD/RightColumn/SpeedPanel"]:
+		var c: Control = gc.get_node_or_null("GameUI/UIRoot/" + p) as Control
+		if c != null: aus.append(c)
+	return aus
+
+func _gast(dt: float) -> void:
+	_t_takt += dt
+	if _t_takt >= TAKT:
+		_t_takt = fmod(_t_takt, TAKT)
+		var b := PackedByteArray(); b.resize(18); b[0] = P_POS
+		if stand == "drin":
+			var ich: Dictionary = _ich(); var p: Vector3 = ich["pos"]
+			b.encode_float(1, p.x); b.encode_float(5, p.y); b.encode_float(9, p.z); b.encode_float(13, ich["yaw"]); b[17] = 1 if ich["sichtbar"] else 0
+			_ws.send(b)
+		elif stand == "laedt" and Time.get_ticks_msec() - _seit > 3000: _seit = Time.get_ticks_msec(); _ws.send(b)      # Lebenszeichen
+	if stand != "drin": return
+	for c in _gesperrt(): c.visible = false                        # andere Stellen schalten sie wieder ein
+	for n in _ziel:
+		var f: FerretEntity = _frettchen.get(n)
+		if f == null: continue
+		var z: Vector2 = _ziel[n]
+		f.pos = z if f.pos.distance_to(z) > 3.0 else f.pos.lerp(z, 1.0 - exp(-9.0 * dt))
+		f.harvest_anim_t += dt * GameState.game_speed; f.work_anim_t += dt * GameState.game_speed; f.sleep_anim_t += dt
+		if f.aufgabe == "ERNTEN": f.work_timer += dt * GameState.game_speed
+	for t in _zuege:
+		var z: Array = _zuege[t]; z[2] = minf(1.0, float(z[2]) + dt / TAKT)
+		(t as TrainEntity).head = (z[0] as Vector2).lerp(z[1], z[2])
+	_figuren_zeigen(dt)
+
+func _haus_bei(k: float) -> BuildingEntity:
+	if k < 0.0 or k > MAX_KARTE * 1001.0: return null
+	@warning_ignore("integer_division")
+	var x: int = int(k) / 1000; var y: int = int(k) % 1000; var w: Array = gc.get("world")
+	return (w[x] as Array)[y].get("building") as BuildingEntity if x < w.size() and y < (w[x] as Array).size() else null
+
+func _takt_anwenden(d: Dictionary) -> void:
+	if not (d.get("ids") is PackedInt32Array and d.get("z") is PackedFloat32Array and d.get("worte") is PackedStringArray and d.get("zuege") is Array and d.get("spieler") is Dictionary): return
+	if not (d.get("zeit") is float and d.get("tag") is int and d.get("tempo") is float): return
+	DayNight.time = clampf(d["zeit"], 0.0, DayNight.day_length - 0.001); DayNight.day_count = maxi(0, d["tag"]); DayNight.update(0.0)
+	if GameState.is_playing(): GameState.game_speed = clampf(d["tempo"], 0.0, 3.0)
+	var ids: PackedInt32Array = d["ids"]; var z: PackedFloat32Array = d["z"]; var worte: PackedStringArray = d["worte"]
+	if z.size() != ids.size() * WERTE or worte.is_empty(): return
+	for v in z:
+		if not is_finite(v): return
+	var wort := func(v: float) -> String: return worte[clampi(int(v), 0, worte.size() - 1)]
+	var jetzt: float = Time.get_ticks_msec() / 1000.0; var liste: Array = []; var da: Dictionary = {}
+	for i in ids.size():
+		var f: FerretEntity = _frettchen.get(ids[i])
+		if f == null: continue                                  # Name und Aussehen kommen gleich mit der nächsten Änderung
+		var o: int = i * WERTE; liste.append(f); da[ids[i]] = true
+		var ort := Vector2(z[o], z[o + 1])
+		_ziel[ids[i]] = ort; f.target_pos = Vector2(z[o + 2], z[o + 3])
+		var war: String = f.work_state; f.work_state = wort.call(z[o + 4])
+		if war != f.work_state: f.harvest_anim_t = 0.0
+		f.is_sleeping = z[o + 5] > 0.5; f.dig_depth = clampf(z[o + 6], 0.0, 1.0); f.play_state = wort.call(z[o + 7]); f.play_clip = wort.call(z[o + 8])
+		@warning_ignore("integer_division")
+		f.harvest_tile = Vector2i(int(z[o + 9]) / 1000, int(z[o + 9]) % 1000) if z[o + 9] >= 0.0 else Vector2i(-1, -1)
+		var h: BuildingEntity = _haus_bei(z[o + 10])
+		if f.assigned_building != h:
+			if f.assigned_building != null: (f.assigned_building as BuildingEntity).assigned_workers.erase(f)
+			f.assigned_building = h
+			if h != null: h.assigned_workers.append(f)
+		f.construction_site = _haus_bei(z[o + 11])
+		var last: String = wort.call(z[o + 12]); f.carry_inventory = {last: 10.0} if last != "" else {}
+		f.aufgabe = wort.call(z[o + 13]); f.work_timer = z[o + 14] if f.aufgabe == "ERNTEN" else 0.0
+		if z[o + 15] > 0.0: f.react_clip = wort.call(z[o + 15]); f.react_until = jetzt + clampf(z[o + 16], 0.0, 10.0)
+		f.health = z[o + 17]
+	for n in _frettchen.keys():
+		if da.has(n) or not _ziel.has(n): continue                # wer noch nie im Takt war, ist gerade erst angekommen
+		var f: FerretEntity = _frettchen[n]
+		if f.assigned_building != null: (f.assigned_building as BuildingEntity).assigned_workers.erase(f)
+		_frettchen.erase(n); _ziel.erase(n)
+	PopMgr.ferrets = liste
+	_zuege_anwenden(d["zuege"])
+	_spieler_anwenden(d["spieler"])
+
+func _zuege_anwenden(l: Array) -> void:
+	var alt: Dictionary = {}; var neu: Array = []; var zuege: Dictionary = {}
+	for t in RailSys.trains: alt[(t as TrainEntity).id] = t
+	for e in l.slice(0, 200):
+		if not e is Array or (e as Array).size() != 10 or not (e[0] is int and e[1] is Vector2 and e[2] is Vector2 and e[3] is String and e[4] is int and e[5] is int): continue
+		if not (e[8] is PackedVector2Array and e[9] is PackedInt32Array and e[6] is float and e[7] is float) or not (e[1] as Vector2).is_finite(): continue
+		var t: TrainEntity = alt.get(e[0])
+		var frisch: bool = t == null
+		if frisch: t = TrainEntity.new(); t.id = e[0]
+		var von: Array = _zuege.get(t, [e[1], e[1], 1.0])
+		var weit: bool = frisch or (von[1] as Vector2).distance_to(e[1]) > 3.0
+		zuege[t] = [e[1] if weit else von[1], e[1], 0.0]          # läuft einen Takt hinterher, dafür ohne Ruckeln
+		t.head = zuege[t][0]; t.heading = e[2]; t.state = e[3]; t.line_id = e[4]; t.wagons = clampi(e[5], 0, 12); t.speed = e[6]; t.cargo = {"WOOD": maxf(0.0, e[7])}
+		var spur: Array = Array((e[8] as PackedVector2Array).slice(0, 40))
+		while not weit and not spur.is_empty() and (spur[0] as Vector2).distance_to(e[1]) < t.head.distance_to(e[1]): spur.pop_front()      # der Kopf ist da noch nicht
+		t.trail = spur if not spur.is_empty() else [t.head]
+		t.path = Array(e[9]); t.path_i = 0
+		neu.append(t)
+	RailSys.trains = neu; _zuege = zuege
+
+func _spieler_anwenden(d: Dictionary) -> void:
+	var neu: Dictionary = {}
+	for n in d:
+		if not n is int or n < 0 or n > Vermittler.MAX_GAESTE or not d[n] is Array or (d[n] as Array).size() != 4: continue
+		var s: Array = d[n]
+		if not (s[0] is String and s[1] is Vector3 and s[2] is float and s[3] is bool) or not (s[1] as Vector3).is_finite() or not is_finite(s[2]): continue
+		neu[n] = {"name": Vermittler.name_saeubern(s[0]), "pos": s[1], "yaw": s[2], "sichtbar": s[3], "bereit": true}
+	var anders: bool = neu.keys() != spieler.keys()
+	spieler = neu
+	for n in _figuren.keys():
+		if not neu.has(n): _figur_weg(n)
+	if anders: geaendert.emit()
+
+func _neues_anwenden(d: Dictionary) -> void:
+	var r: WorldRenderer3D = gc.get("renderer")
+	for k in d:
+		if k != "kacheln" and not d[k] is Dictionary: return
+	if d.has("forschung"): TechTreeSys.deserialize(d["forschung"]); BuildingSys.recalculate_all_bonuses()
+	if d.has("kolonien"):
+		var meine: int = ColonySys.active_id
+		ColonySys.deserialize(d["kolonien"])
+		if ColonySys.has_colony(meine): ColonySys.active_id = meine
+	if d.has("lager"): ResourceSys.deserialize(d["lager"]); ResourceSys.use_colony(ColonySys.active_id)
+	if d.has("bezirke"): DistrictSys.deserialize(d["bezirke"])
+	if d.has("nachbarn"): NeighborSys.deserialize(d["nachbarn"])
+	if d.has("jahr"):
+		SeasonSys.deserialize({"current_season": posmod(int(d["jahr"].get("current_season", 0)), SeasonSys.SEASONS.size()), "season_day": int(d["jahr"].get("season_day", 0))})
+	if d.has("duerre"): DroughtSys.deserialize(d["duerre"]); DroughtSys.update(0.0)
+	if d.has("laune"):
+		PopMgr.total_happiness = float(d["laune"].get("alle", 50.0))
+		if d["laune"].get("je") is Dictionary: PopMgr.colony_happiness = d["laune"]["je"]
+	if d.has("karte") and (not bool(d["karte"].get("enabled", false)) or (d["karte"].get("w") == r.world_w and d["karte"].get("h") == r.world_h)): ExploreSys.deserialize(d["karte"])
+	if d.has("bahn"):
+		var zuege: Array = RailSys.trains
+		RailSys.deserialize(d["bahn"]); RailSys.trains = zuege
+	if d.get("kacheln") is Array: _kacheln_anwenden(d["kacheln"], r)
+	if d.has("felder"): FarmSys.deserialize(d["felder"]); FarmSys.geaendert = true
+	if d.has("haeuser"): _haeuser_anwenden(d["haeuser"], r)
+	if d.has("leute"):
+		for n in d["leute"]:
+			if n is int and d["leute"][n] is Dictionary and _frettchen.size() < 5000: _wer_anwenden(n, d["leute"][n])
+	GameState.hud_update_requested.emit()
+
+func _kacheln_anwenden(l: Array, r: WorldRenderer3D) -> void:
+	var world: Array = gc.get("world"); var boden: bool = false; var malen: Array = []
+	for e in l:
+		if not e is Array or (e as Array).size() != 3 or not e[0] is int or not e[1] is int or not _kachel_gueltig(e[2]): continue
+		if e[0] < 0 or e[1] < 0 or e[0] >= world.size() or e[1] >= (world[e[0]] as Array).size(): continue
+		var t: Dictionary = world[e[0]][e[1]]; var n: Dictionary = e[2]
+		if t["biome"] != n["biome"] or not is_equal_approx(t["height"], n["height"]): boden = true
+		elif t.get("path") != n.get("path") or t.get("ruin") != n.get("ruin"): malen.append(Vector2i(e[0], e[1]))
+		for k in ["biome", "height", "path", "ruin", "resource_node", "water_level", "is_water_source"]: t[k] = n.get(k)
+	if boden: r.refresh_terrain(); return
+	for k in malen: r.recolor_tile(k.x, k.y)
+
+func _haeuser_anwenden(d: Dictionary, r: WorldRenderer3D) -> void:
+	var world: Array = gc.get("world")
+	for s in d:
+		if not s is int or not d[s] is Dictionary: continue
+		@warning_ignore("integer_division")
+		var x: int = int(s) / 1000; var y: int = int(s) % 1000
+		if x < 0 or x >= world.size() or y >= (world[x] as Array).size(): continue
+		var alt: BuildingEntity = world[x][y].get("building")
+		var n: Dictionary = d[s]
+		var b: BuildingEntity = BuildingEntity.deserialize(n) if not n.is_empty() and n.get("tile_x") == x and n.get("tile_y") == y and BuildingData.BUILDINGS.has(n.get("id")) else null
+		if b == null:
+			if alt != null:
+				for f in alt.assigned_workers: (f as FerretEntity).assigned_building = null
+				BuildingSys.buildings.erase(alt); world[x][y]["building"] = null; r.remove_building(x, y)
+			continue
+		var bauen: bool = alt == null or alt.id != b.id or alt.is_under_construction != b.is_under_construction or alt.level != b.level or alt.is_rebuild != b.is_rebuild
+		if alt == null or alt.id != b.id:
+			if alt != null: b.assigned_workers = alt.assigned_workers; BuildingSys.buildings.erase(alt)
+			for f in b.assigned_workers: (f as FerretEntity).assigned_building = b
+			BuildingSys.buildings.append(b); world[x][y]["building"] = b; alt = b
+			if not b.is_under_construction: TechTreeSys.apply_building_bonuses(b)
+		else:
+			for k in b.serialize(): alt.set(k, b.get(k))
+		alt.is_active = bool(n.get("is_active", false)); alt.needs_input = bool(n.get("needs_input", false))
+		alt.residents = []; alt.residents.resize(clampi(int(n.get("bewohner", 0)), 0, 50))
+		if bauen: r.add_building(alt)
+
+func _wer_anwenden(n: int, d: Dictionary) -> void:
+	if not d.get("needs") is Dictionary or not d.get("legendary_accessories", []) is Array: return
+	var neu: FerretEntity = FerretEntity.deserialize(d)
+	var f: FerretEntity = _frettchen.get(n)
+	if f == null: _frettchen[n] = neu; return
+	for k in ["ferret_name", "needs", "age_days", "specialization", "trait_id", "look_seed", "colony_id", "is_legendary", "legendary_title", "legendary_accessories"]: f.set(k, neu.get(k))
+
+# ── Mitspieler zeigen ───────────────────────────────────────────────────────
+
+func _figuren_zeigen(dt: float) -> void:
+	for n in spieler:
+		if n == nr: continue
+		if not _figuren.has(n):
+			var m := Mitspieler.new(); m.name = "Mitspieler%d" % n; gc.add_child(m); m.einrichten(str(spieler[n]["name"]), n); _figuren[n] = m
+		(_figuren[n] as Mitspieler).zeigen(spieler[n], dt)
+
+func _figur_weg(n: int) -> void:
+	if _figuren.has(n): (_figuren[n] as Node).queue_free(); _figuren.erase(n)

@@ -51,6 +51,7 @@ var player: PlayerController = null
 var _fp_hud:  Control = null
 var _fp_mode: bool = false
 var innen: InteriorManager = null   # v16.26: Innenräume
+var netz: Mehrspieler = null        # v16.36: mit Freunden spielen
 var _nacht_jetzt: float = 0.0
 var _hud_node:        Control = null
 var _build_menu_node: Control = null
@@ -98,6 +99,7 @@ func _ready() -> void:
 	_fp_hud = get_node_or_null("GameUI/UIRoot/FPHud") as Control
 	_hud_node = get_node_or_null("GameUI/UIRoot/HUD") as Control
 	_build_menu_node = get_node_or_null("GameUI/UIRoot/BuildMenu") as Control
+	netz = Mehrspieler.new(); netz.name = "Mehrspieler"; add_child(netz)
 	_connect_signals()
 	if player != null:
 		innen = InteriorManager.new(); innen.name = "InteriorManager"; add_child(innen); innen.setup(self, player)
@@ -223,7 +225,7 @@ func _ng_finish() -> void:
 	# Feature (v11.2, First-Person-Modus): Spieler-Frettchen startet direkt
 	# neben dem Bauhof, sichtbar (aber bewegungslos) bis der Modus aktiviert wird.
 	if player != null:
-		player.teleport_to(renderer.tile_to_world3d(cx + 1, cy))
+		player.teleport_to(renderer.tile_to_world3d(cx + 1, cy)); player.auf_den_boden(renderer)
 		player.movement_enabled = false
 		_player_pos_valid = true
 	GameState.set_state(GameState.State.PLAYING); SoundSys.start_music()
@@ -476,6 +478,7 @@ func _process(delta: float) -> void:
 	if not GameState.is_playing():
 		if _world_audio != null: _world_audio.fade_out(delta)
 		return
+	if GameState.gast: _gast_process(delta); return
 	var dt: float = delta * GameState.game_speed
 	# Feature (v11.2, First-Person-Modus): die Iso-Kamera-Steuerung (WASD)
 	# wird im First-Person-Modus nicht mehr ausgewertet, da WASD dort die
@@ -563,6 +566,24 @@ func _process(delta: float) -> void:
 		# wird das BuildMenu im selben 1-Sekunden-Takt wie das HUD neu
 		# bewertet.
 		_on_build_menu_update()
+
+## Mehrspieler, als Gast: nur zeigen, was der Gastgeber schickt (siehe Mehrspieler.gd). Hier darf nichts die Welt weiterrechnen.
+func _gast_process(delta: float) -> void:
+	if not _fp_mode: _handle_camera_keys(delta)
+	elif _fp_hud: _fp_hud.set_prompt("")
+	_update_day_night_visuals()
+	if _day_prev != DayNight.day_count:
+		_day_prev = DayNight.day_count; renderer.refresh_buildings()
+	renderer.apply_drought(DroughtSys.is_drought)
+	renderer.update_ferrets(PopMgr.ferrets, delta * GameState.game_speed)
+	var bild: int = Engine.get_process_frames()
+	if bild % 20 == 0: renderer.refresh_water(world)
+	if bild % 30 == 0:
+		renderer.refresh_vegetation(false); renderer.refresh_storage_labels(BuildingSys.buildings)
+		renderer.refresh_building_anims(BuildingSys.buildings); renderer.refresh_haul_lines(PopMgr.ferrets)
+	if ExploreSys.dirty and bild % 30 == 0 and ExploreSys.flush(): renderer.apply_fog()
+	if bild % 120 == 0: renderer.refresh_fields()
+	if bild % 60 == 0: _on_hud_update()
 
 ## Feature (v10.13): bisher gab es einen Tag/Nacht-*Zyklus* (DayNightSystem.gd,
 ## steuert seit Projektbeginn z.B. ob Sammler/Werkstätten arbeiten), aber
@@ -1000,6 +1021,7 @@ func _update_ride_prompt() -> void:
 
 ## Wird per "interact"-Taste (E) ausgelöst, wenn ein Ziel in Reichweite ist.
 func _try_start_fp_interaction() -> void:
+	if GameState.gast: return
 	if _fp_target_kind == "": return
 	if _fp_target_kind == "ARBEIT":
 		if innen.arbeit_starten() and _fp_hud: _fp_hud.set_prompt("")
@@ -1233,6 +1255,7 @@ func _update_ghost(screen_pos: Vector2) -> void:
 # SPIELAKTIONEN
 # ══════════════════════════════════════════════════════════════════════════════
 func _handle_click(screen_pos: Vector2) -> void:
+	if GameState.gast: return
 	# Feature (v11.9, Frettchen-Klick-Interaktion): nur außerhalb eines
 	# aktiven Platzierungsmodus prüfen (sonst würde ein Klick auf ein
 	# Frettchen versehentlich ein Gebäude/einen Weg mitten drauf bauen).
@@ -2097,7 +2120,7 @@ func _dw_finish() -> void:
 	# tatsächlich gespeicherten Position, falls vorhanden.
 	if player != null:
 		@warning_ignore("integer_division")
-		player.teleport_to(renderer.tile_to_world3d(world_gen.w/2 + 1, world_gen.h/2))
+		player.teleport_to(renderer.tile_to_world3d(world_gen.w/2 + 1, world_gen.h/2)); player.auf_den_boden(renderer)
 		player.movement_enabled = false
 		_player_pos_valid = true
 
