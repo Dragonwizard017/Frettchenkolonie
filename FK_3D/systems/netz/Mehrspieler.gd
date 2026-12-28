@@ -23,7 +23,7 @@ const POS_BYTES: int = 22                         # Art, Ort, Blick, sichtbar, K
 const SCHLUESSEL: int = 16                        # Bytes, daran erkennt der Gastgeber einen Gast wieder
 const MAX_BEKANNTE: int = 50
 const STUMM: int = 4000                           # ms ohne Nachricht, dann darf derselbe Schlüssel den alten Platz übernehmen
-const STAND: int = 6                              # Gastgeber und Gast brauchen denselben (der Vermittler prüft das nicht)
+const STAND: int = 7                              # Gastgeber und Gast brauchen denselben (der Vermittler prüft das nicht)
 const MAX_WUNSCH: int = 4000                      # Bytes je Nachricht
 const WUNSCH_TEMPO: float = 40.0                  # Wünsche je Sekunde und Gast, das Dreifache auf einmal
 const TAKT: float = 0.125
@@ -103,6 +103,7 @@ func _ready() -> void:
 		if s == GameState.State.MAIN_MENU and stand in ["drin", "laedt"]: verlassen())
 
 func aktiv() -> bool: return stand != "aus"
+func mein_name_oder() -> String: return mein_name if mein_name != "" else "Ein Freund"
 
 # ── Verbinden ───────────────────────────────────────────────────────────────
 
@@ -527,7 +528,7 @@ func _summen(schritt: int) -> Dictionary:
 	var aus: Dictionary = {}
 	match schritt:
 		0:
-			var b: Dictionary = _bloecke(); (b["kolonien"] as Dictionary).erase("active_id")       # jeder sieht seine eigene an
+			var b: Dictionary = _bloecke(); (b["kolonien"] as Dictionary).erase("active_id"); (b["laune"] as Dictionary).erase("alle")      # jeder sieht seine eigene Kolonie an
 			for k in b: aus[k] = summe(b[k])
 		1:
 			for e in BuildingSys.buildings: aus[(e as BuildingEntity).tile_x * 1000 + (e as BuildingEntity).tile_y] = summe(_haus_daten(e))
@@ -737,7 +738,7 @@ func _bloecke() -> Dictionary:
 	var bahn: Dictionary = RailSys.serialize(); bahn.erase("trains")
 	var bloecke: Dictionary = {"lager": ResourceSys.serialize(), "forschung": TechTreeSys.serialize(), "kolonien": ColonySys.serialize(), "bezirke": DistrictSys.serialize(),
 		"felder": felder, "jahr": SeasonSys.serialize(), "duerre": DroughtSys.serialize(), "karte": ExploreSys.serialize(), "bahn": bahn, "nachbarn": NeighborSys.serialize(),
-		"reisen": {"liste": _reisen()}, "ziele": GoalSys.serialize(),
+		"reisen": {"liste": _reisen()}, "ziele": GoalSys.serialize(), "handel": Handel.serialize(),
 		"laune": {"alle": PopMgr.total_happiness, "je": PopMgr.colony_happiness.duplicate()}}
 	(bloecke["duerre"] as Dictionary)["timer"] = snappedf(float((bloecke["duerre"] as Dictionary)["timer"]), 5.0)
 	return bloecke
@@ -1075,6 +1076,7 @@ func _neues_anwenden(d: Dictionary) -> void:
 		ColonySys.deserialize(d["kolonien"])
 		if ColonySys.has_colony(meine): ColonySys.active_id = meine
 	if d.has("lager"): ResourceSys.deserialize(d["lager"])
+	if d.has("handel"): Handel.deserialize(d["handel"])
 	if d.has("ziele"): GoalSys.deserialize(d["ziele"])
 	if d.has("lager") or d.has("kolonien") or d.has("forschung"): ResourceSys.use_colony(ColonySys.active_id)
 	GoalSys.use_team(ColonySys.mein_team())
@@ -1153,7 +1155,7 @@ func _wer_anwenden(n: int, d: Dictionary) -> void:
 	var neu: FerretEntity = FerretEntity.deserialize(d)
 	var f: FerretEntity = _frettchen.get(n)
 	if f == null: _frettchen[n] = neu; return
-	for k in ["ferret_name", "needs", "age_days", "specialization", "trait_id", "look_seed", "colony_id", "is_legendary", "legendary_title", "legendary_accessories"]: f.set(k, neu.get(k))
+	for k in ["ferret_name", "needs", "age_days", "specialization", "trait_id", "look_seed", "colony_id", "career_building_id", "is_legendary", "legendary_title", "legendary_accessories"]: f.set(k, neu.get(k))
 
 # ── Mitspieler zeigen ───────────────────────────────────────────────────────
 

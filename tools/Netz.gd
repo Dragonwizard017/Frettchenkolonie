@@ -28,9 +28,10 @@ func _ready() -> void:
 		if int(a[2]) == 5: await _gast_eigen(a[1])
 		elif int(a[2]) == 6: await _gast_abgleich(a[1])
 		elif int(a[2]) == 7: await _gast_gross(a[1])
+		elif int(a[2]) == 8: await _gast_handel(a[1])
 		else: await _gast(a[1], int(a[2]))
 		return
-	var nur: String = a[1] if a.size() > 1 else ""                # "vermittler", "spiel", "wieder", "eigen", "abgleich" oder "gross", sonst alles
+	var nur: String = a[1] if a.size() > 1 else ""                # "vermittler", "spiel", "wieder", "eigen", "abgleich", "gross" oder "handel", sonst alles
 	if nur in ["", "vermittler"]: _fenster_pruefen(); await _vermittler_pruefen()
 	if nur in ["", "spiel"]: await _spiel(); await _gastgeber()
 	if nur in ["", "wieder"]:
@@ -45,6 +46,9 @@ func _ready() -> void:
 	if nur in ["", "gross"]:
 		if main == null: await _spiel()
 		await _gross()
+	if nur in ["", "handel"]:
+		if main == null: await _spiel()
+		await _handel()
 	print("[TEST] FERTIG - %d Fehler" % fehler); get_tree().quit(1 if fehler > 0 else 0)
 
 func _spiel() -> void:
@@ -561,6 +565,80 @@ func _gross() -> void:
 	await bis(func(): return not _lade(DATEI % 7).is_empty(), 60.0); var g: Dictionary = _lade(DATEI % 7); print("       ", g)
 	ok(g.get("alarm") == 0 and g.get("anzeige") == "gleich" and g.get("nachbarn", 0) > 0, "Große Karte mit Nachbarn, Expedition, Dürre und Bahn: kein falscher Alarm"); netz.verlassen()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(DATEI % 7))
+	if OS.is_process_running(pid): OS.kill(pid)
+
+# ── Stufe 5: schenken, tauschen, Bahn zum Freund, helfen ─────────────────────
+
+func _lager(kolonie: int, w: String) -> int: return Handel.bestand(kolonie, w)
+func _knopf(n: String) -> Button: return gc.get_node("GameUI/UIRoot").find_child(n, true, false) as Button
+
+func _gast_handel(code: String) -> void:
+	await _spiel(); var b: Dictionary = {}; var texte: Array = []; GameState.notification_requested.connect(func(t: String, _c: Color): texte.append(t)); netz.schluessel = "handel".md5_text()
+	netz.beitreten("Mia", "ws://127.0.0.1:%d" % (PORT + 15), code); await bis(func(): return netz.stand == "drin" and GameState.is_playing() and ColonySys.mein_team() == 1, 60.0); await ruhe(0.5)
+	var ich: int = ColonySys.active_id; var fenster: Control = gc.get_node("GameUI/UIRoot/HandelPanel"); b["freunde"] = Handel.freunde(); b["ich"] = ich
+	# Über das echte Fenster schenken
+	fenster.oeffnen(0); await ruhe(0.2); b["fenster"] = [fenster.visible, fenster._wer.item_count]; b["holz"] = [_lager(ich, "WOOD"), _lager(0, "WOOD")]
+	_knopf("SchenkenBtn").pressed.emit(); await bis(func(): return _lager(0, "WOOD") >= b["holz"][1] + 5, 6.0); b["danach"] = [_lager(ich, "WOOD"), _lager(0, "WOOD")]; fenster.hide()
+	# Angebot des Gastgebers: Karte, annehmen
+	await bis(func(): return not Handel.angebote.is_empty(), 15.0); await ruhe(1.2); b["karte"] = [fenster._karte.visible, fenster._karte_text.text, fenster._karte_ja.disabled]
+	var vorher: Array = [_lager(ich, "STONE"), _lager(ich, "BERRIES")]; fenster._karte_ja.pressed.emit(); await bis(func(): return Handel.angebote.is_empty(), 6.0); await ruhe(0.6)
+	b["tausch"] = [_lager(ich, "STONE") - vorher[0], _lager(ich, "BERRIES") - vorher[1], fenster._karte.visible]
+	# Eigenes Angebot, der Gastgeber lehnt ab
+	Auftraege.tun("angebot", [0, "WOOD", 5, "TOOLS", 5]); await bis(func(): return Handel.angebote.size() == 1, 6.0); await bis(func(): return Handel.angebote.is_empty(), 10.0); await ruhe(0.5)
+	await bis(func(): return texte.any(func(t): return "Zug von" in t) and texte.any(func(t): return "geholfen" in t), 60.0); await ruhe(6.0)
+	b["alarm"] = netz.abweichungen; b["texte"] = texte; b["fehler"] = fehler
+	var d := FileAccess.open(DATEI % 8, FileAccess.WRITE); d.store_var(b); d.close(); await ruhe(0.5); netz.verlassen(); get_tree().quit(0)
+
+func _handel() -> void:
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(DATEI % 8)); _neue_welt("netz6"); GameState.dev_unlimited_storage = false; netz.runde = 5.0
+	var platz: Vector2i = gc.guter_platz([]); var dort: int = gc.gruenden_fuer(1, "Dorf von Mia", platz.x, platz.y); netz.bekannte["handel".md5_text().sha256_text()] = {"name": "Mia", "baut": true, "farbe": 1, "team": 1}
+	for id in [0, dort]:
+		ResourceSys.use_colony(id)
+		for w in ["WOOD", "STONE", "BERRIES"]: ResourceSys.resources[w] = 30.0
+	ResourceSys.use_colony(0); var meldungen: Array = []; var hoeren := func(t: String, _c: Color): meldungen.append(t)
+	GameState.notification_requested.connect(hoeren)
+	# Regeln
+	ok(Handel.freunde() == [dort], "Das Dorf des Freundes steht zur Wahl")
+	ok(not Auftraege.tun("schenken", [dort, "WOOD", 50]) and not Auftraege.tun("schenken", [0, "WOOD", 5]) and not Auftraege.tun("schenken", [dort, "WOOD", -5]) and not Auftraege.tun("schenken", [dort, "WATER", 5]) and _lager(0, "WOOD") == 30 and _lager(dort, "WOOD") == 30, "Zu viel, an sich selbst, negativ oder falsche Ware: nichts passiert")
+	ok(Auftraege.tun("schenken", [dort, "WOOD", 10]) and _lager(0, "WOOD") == 20 and _lager(dort, "WOOD") == 40, "Geschenk kommt an"); Auftraege.tun("schenken", [dort, "WOOD", 10])
+	ResourceSys.use_colony(dort); var frei: float = ResourceSys.get_free_space(); ResourceSys.force_add("IRON", frei - 3.0); ResourceSys.use_colony(0)
+	ok(not Auftraege.tun("schenken", [dort, "WOOD", 5]) and _lager(0, "WOOD") == 10, "Volles Lager beim Freund: Das Geschenk bleibt hier"); ResourceSys.use_colony(dort); ResourceSys.resources["IRON"] = 0.0; ResourceSys.use_colony(0)
+	ok(Auftraege.tun("angebot", [dort, "WOOD", 10, "STONE", 5]) and not Auftraege.tun("angebot_ja", [Handel.naechste - 1]) and _lager(0, "WOOD") == 10, "Das eigene Angebot kann man nicht selbst annehmen")
+	ResourceSys.resources["WOOD"] = 3.0; ok("nicht genug" in Handel.annehmen(Handel.naechste - 1) and _lager(dort, "STONE") == 30, "Ware inzwischen verbraucht: Es wird nicht getauscht"); ResourceSys.resources["WOOD"] = 30.0
+	var stand: Dictionary = JSON.parse_string(JSON.stringify(Handel.serialize())); var war: Dictionary = Handel.angebote.duplicate(true); Handel.deserialize(stand); ok(Handel.angebote == war, "Angebote überstehen Speichern und Laden")
+	Handel.deserialize({"angebote": {"x": 5, "7": {"von": 0}, "8": {"von": 0, "an": 1, "gib": "QUATSCH", "gibt": 1, "will": "WOOD", "wills": 1}}}); ok(Handel.angebote.is_empty(), "Kaputte Angebote im Spielstand werden verworfen")
+	for i in 9: Auftraege.tun("angebot", [dort, "WOOD", 5, "STONE", 5])
+	ok(Handel.angebote.size() == Handel.HOECHSTENS, "Höchstens %d offene Angebote" % Handel.HOECHSTENS); Handel.init()
+	# Mit echtem Gast
+	netz.eroeffnen("Leander", "", false, PORT + 15); await bis(func(): return netz.stand == "drin", 5.0); var pid: int = _starte(netz.code, 8); meldungen.clear()
+	await bis(func(): return meldungen.any(func(t): return "schenkt dir" in t), 60.0); ok(meldungen.any(func(t): return "Dorf von Mia schenkt dir 10" in t), "Der Gastgeber liest vom Geschenk"); var g1: int = netz.spieler.keys().max()
+	var alles: Array = [_lager(0, "WOOD"), _lager(dort, "WOOD")]
+	_wunsch(g1, [dort, [["schenken", 0, "WOOD", 999999], ["schenken", 0, "WOOD", -50], ["schenken", dort, "WOOD", 5], ["angebot", 0, "WOOD", 0, "STONE", 5], ["angebot_ja", 999], ["schenken", "a", 1, 1]]]); _wunsch(g1, [0, [["schenken", dort, "WOOD", 20]]])
+	ok([_lager(0, "WOOD"), _lager(dort, "WOOD")] == alles and Handel.angebote.is_empty(), "Unsinnige Wünsche und Geschenke aus fremdem Lager: verworfen")
+	await ruhe(1.0); Auftraege.tun("angebot", [dort, "STONE", 20, "BERRIES", 10]); _wunsch(g1, [0, [["angebot_ja", Handel.naechste - 1]]]); ok(Handel.angebote.size() == 1, "Niemand nimmt im Namen eines anderen an")
+	await bis(func(): return Handel.angebote.is_empty(), 15.0); ok(meldungen.any(func(t): return "hat getauscht" in t), "Der Gastgeber liest vom Tausch")
+	await bis(func(): return Handel.angebote.size() == 1, 10.0); await ruhe(1.2); var fenster: Control = gc.get_node("GameUI/UIRoot/HandelPanel")
+	ok(fenster._karte.visible and fenster._karte_ja.disabled and "fehlt dir" in fenster._karte_text.text, "Karte beim Gastgeber: Was fehlt, steht da"); (fenster._karte.find_child("Nein", true, false) as Button).pressed.emit(); ok(Handel.angebote.is_empty() and not fenster._karte.visible, "Abgelehnt")
+	# Bahn
+	GameState.dev_unlimited_storage = true; ResourceSys.force_add("STEEL", 50.0); ResourceSys.force_add("MACHINES", 20.0); print("       ", gc.dev_rail_test_line(dort)); var linie: int = RailSys.meine_linien()[0] if not RailSys.meine_linien().is_empty() else -1
+	ok(linie >= 0 and RailSys.halt_bei_freund(int(RailSys.lines[linie]["stops"][1])), "Linie zum Bahnhof des Freundes"); ok(not Auftraege.tun("fracht_halte", [linie, 0, 1, 0]), "Beim Freund laden geht nicht")
+	var bretter: int = _lager(dort, "PLANKS"); var holz: int = _lager(dort, "WOOD"); GameState.set_game_speed(3.0); await bis(func(): return _lager(dort, "PLANKS") > bretter + 5, 60.0)
+	ok(_lager(dort, "PLANKS") > bretter + 5 and RailSys.trains.all(func(t): return float(t.cargo.get("WOOD", 0.0)) == 0.0) and _lager(dort, "WOOD") >= holz - 1, "Der Zug bringt Bretter und nimmt kein Holz mit")
+	# Helfen
+	GameState.set_game_speed(1.0); GameState.dev_unlimited_storage = false; var h: Vector2i = ColonySys.get_hall_tile(dort); var p: Vector2i = gc._find_free_tile_ring(h.x, h.y, gc.world, 3, 12); var bau: BuildingEntity = BuildingSys.build_free("SAWMILL", p.x, p.y, gc.world, dort)
+	bau.is_under_construction = true; bau.construction_progress = 0.0; gc.renderer.add_building(bau); gc._toggle_fp_mode(); await ruhe(0.5); var geht: bool = gc.innen.arbeit_draussen("BUILD", p, bau); ok(geht, "Mitbauen beim Freund beginnt")
+	if geht: gc.innen._abrechnen(); await ruhe(0.3); gc.innen._arbeit_ende(); ok(bau.construction_progress > 0.0, "Die Baustelle des Freundes kommt voran")
+	if gc._fp_mode: gc._toggle_fp_mode()
+	await bis(func(): return not _lade(DATEI % 8).is_empty(), 60.0); var g: Dictionary = _lade(DATEI % 8)
+	if g.is_empty(): ok(false, "Gast hat keinen Bericht geschickt")
+	else:
+		print("       ", g)
+		ok(g["freunde"] == [0] and g["fenster"] == [true, 1], "Gast: Handelsfenster offen"); ok(g["danach"] == [g["holz"][0] - 10, g["holz"][1] + 10], "Gast: Geschenk über das Fenster, beide Lager stimmen")
+		ok(g["karte"][0] and "20" in g["karte"][1] and not g["karte"][2], "Gast: Karte mit dem Angebot"); ok(absi(g["tausch"][0] - 20) <= 1 and g["tausch"][1] <= -10 and g["tausch"][1] >= -16 and not g["tausch"][2], "Gast: getauscht %s" % [g["tausch"]])
+		for t in ["möchte gerade nicht tauschen", "Zug von", "Leander hat dir geholfen"]: ok(g["texte"].any(func(x): return t in x), "Gast liest: " + t)
+		ok(g["alarm"] == 0 and g["fehler"] == 0, "Gast: keine Abweichung, keine Fehler")
+	ok(not meldungen.any(func(t): return "Zug von" in t or "geholfen" in t), "Was nur den Gast angeht, liest der Gastgeber nicht")
+	netz.verlassen(); GameState.notification_requested.disconnect(hoeren); DirAccess.remove_absolute(ProjectSettings.globalize_path(DATEI % 8))
 	if OS.is_process_running(pid): OS.kill(pid)
 
 func _gastgeber() -> void:

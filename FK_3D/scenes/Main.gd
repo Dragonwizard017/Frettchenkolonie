@@ -527,6 +527,7 @@ func _build_game_screen() -> void:
 	_build_dev_tools_panel(ui_root)
 	_build_district_panel(ui_root)
 	_build_colony_panel(ui_root)
+	_build_handel_panel(ui_root)
 	_build_line_panel(ui_root)
 	_build_world_map_panel(ui_root)
 	_build_neighbor_panel(ui_root)
@@ -800,6 +801,14 @@ func _build_colony_panel(root: Control) -> void:
 	cp.offset_left = -250; cp.offset_top = -230; cp.offset_right = 250; cp.offset_bottom = 230
 	cp.set_script(load("res://ui/ColonyPanel.gd") as GDScript)
 	root.add_child(cp)
+
+## Mehrspieler, Stufe 5: schenken und tauschen mit den Kolonien der Freunde
+func _build_handel_panel(root: Control) -> void:
+	var hp := PanelContainer.new(); hp.name = "HandelPanel"
+	hp.set_anchors_preset(Control.PRESET_CENTER)
+	hp.offset_left = -250; hp.offset_top = -270; hp.offset_right = 250; hp.offset_bottom = 270
+	hp.set_script(load("res://ui/HandelPanel.gd") as GDScript)
+	root.add_child(hp)
 
 ## Feature (v16.7, Nachbarn): Nachbarkolonien-Fenster.
 func _build_neighbor_panel(root: Control) -> void:

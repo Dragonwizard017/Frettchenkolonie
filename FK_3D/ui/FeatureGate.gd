@@ -10,7 +10,7 @@ static func is_open(panel: String) -> bool:
 	match panel:
 		"ExpeditionPanel": return epoch >= 2
 		"DistrictPanel":   return epoch >= 2 or DistrictSys.districts.keys().filter(func(d): return not ColonySys.fremd(DistrictSys.district_colony(int(d)))).size() > 1 + NeighborSys.neighbors.size()
-		"ColonyPanel":     return epoch >= 2 or ColonySys.player_count() > 1
+		"ColonyPanel":     return epoch >= 2 or ColonySys.player_count() > 1 or not Handel.freunde().is_empty()
 		"WorldMapPanel":   return epoch >= 2 or ExploreSys.enabled
 		"LinePanel":       return epoch >= 4 or not RailSys.meine_linien().is_empty()
 		"NeighborPanel":   return _any_neighbor_known()

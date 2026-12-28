@@ -78,6 +78,16 @@ func _refresh() -> void:
 		lbl.add_theme_color_override("font_color", UITheme.C_TEXT_MUTED)
 		inner.add_child(lbl)
 
+	# Mehrspieler, Stufe 5: die Dörfer der Freunde, zum Ansehen, Schenken und Tauschen
+	var freunde: Array = Handel.freunde()
+	if not freunde.is_empty(): inner.add_child(UITheme.lbl("Dörfer deiner Freunde", "Heading"))
+	for fid in freunde:
+		var z := HBoxContainer.new(); z.add_theme_constant_override("separation", 8); inner.add_child(z)
+		var farbe := ColorRect.new(); farbe.color = ColonySys.get_color_of(fid); farbe.custom_minimum_size = Vector2(18, 18); farbe.size_flags_vertical = Control.SIZE_SHRINK_CENTER; z.add_child(farbe)
+		var n := UITheme.lbl(ColonySys.get_name_of(fid) + (" (ruht)" if ColonySys.ruht(fid) and not GameState.gast else "")); n.size_flags_horizontal = Control.SIZE_EXPAND_FILL; n.clip_text = true; z.add_child(n)
+		var hin := UITheme.btn("Ansehen", "", Vector2(0, 40)); hin.pressed.connect(func(): _game_controller().call("hinschauen", ColonySys.get_hall_tile(fid)); hide()); z.add_child(hin)
+		var ha := UITheme.btn("🤝 Handeln", "", Vector2(0, 40)); ha.name = "Handel%d" % fid; ha.pressed.connect(func(): get_tree().call_group("handel", "oeffnen", fid)); z.add_child(ha)
+
 	var hint := Label.new()
 	hint.text = "Neue Kolonie gründen: Bauleiste ➡ Wohnen ➡ Rathaus (ab Epoche 2). Es braucht mindestens %d Kacheln Abstand zu jedem Rathaus, die Gründerkolonie mind. %d Frettchen; %d ziehen als Siedler mit. Das Gründungspaket (Baukosten) wird zum Startbestand der neuen Kolonie, dazu gibt es Bauhof und Lager gratis. Jede Kolonie hat eigene Lager, eigenes Wasser und eigene Bevölkerung - gebaut wird nur im Gebiet der aktiven Kolonie. Forschung gilt für alle deine Kolonien." % [int(ColonySys.MIN_HALL_DISTANCE), ColonySys.MIN_FERRETS_TO_FOUND, ColonySys.SETTLERS]
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

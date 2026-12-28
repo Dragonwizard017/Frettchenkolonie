@@ -31,11 +31,13 @@ func _station_options() -> Array:
 	var out: Array = []
 	for b in RailSys.get_buildings_of("STATION"):
 		if not ColonySys.fremd((b as BuildingEntity).colony_id): out.append(b)
+	for b in RailSys.get_buildings_of("STATION"):                      # Bahnhöfe der Freunde stehen hinten
+		if ColonySys.fremd((b as BuildingEntity).colony_id): out.append(b)
 	return out
 
 func _stop_name(k: int) -> String:
 	var sb = RailSys.station_at_key(k)
-	return RailSys.get_station_name(sb as BuildingEntity) if sb != null else "(fehlt)"
+	return (RailSys.get_station_name(sb as BuildingEntity) + (" (nur abladen)" if RailSys.halt_bei_freund(k) else "")) if sb != null else "(fehlt)"
 
 func _train_state_text(t: TrainEntity) -> String:
 	match t.state:
@@ -131,7 +133,7 @@ func _refresh() -> void:
 	else:
 		var arow := HBoxContainer.new(); inner.add_child(arow)
 		var opt := _opt()
-		for sb in stations: opt.add_item(RailSys.get_station_name(sb as BuildingEntity))
+		for sb in stations: opt.add_item(_stop_name(RailSys.key((sb as BuildingEntity).tile_x, (sb as BuildingEntity).tile_y)))
 		arow.add_child(opt)
 		var add := Button.new(); add.text = "+ Halt"
 		add.pressed.connect(func():
@@ -161,7 +163,7 @@ func _refresh() -> void:
 			to.add_item("%d. %s" % [k + 1, _stop_name(int(stops[k]))])
 		fo.selected = clampi(int(sd["from"]), 0, maxi(0, stops.size() - 1))
 		to.selected = clampi(int(sd["to"]), 0, maxi(0, stops.size() - 1))
-		fo.item_selected.connect(func(i): Auftraege.tun("fracht_halte", [sel, fi, i, to.selected]))
+		fo.item_selected.connect(func(i): Auftraege.tun("fracht_halte", [sel, fi, i, to.selected]); _refresh())
 		to.item_selected.connect(func(i): Auftraege.tun("fracht_halte", [sel, fi, fo.selected, i]))
 		row.add_child(_label("   von", 12, UITheme.C_TEXT_MUTED, false))
 		row.add_child(fo)

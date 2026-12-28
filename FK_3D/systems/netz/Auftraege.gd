@@ -18,6 +18,7 @@ const ARTEN: Dictionary = {
 	"linie_neu": [], "linie_weg": [I], "linie_name": [I, S], "halt_dazu": [I, I], "halt_weg": [I, I], "halt_tauschen": [I, I, I],
 	"fracht_dazu": [I], "fracht_weg": [I, I], "fracht_ware": [I, I, S], "fracht_halte": [I, I, I, I],
 	"gruenden": [I, I],                              # nur für Gäste, führt Mehrspieler._wunsch_pruefen aus
+	"schenken": [I, S, I], "angebot": [I, S, I, S, I], "angebot_ja": [I], "angebot_weg": [I],      # Handel.gd
 	"zug_kaufen": [I, I, I], "zug_linie": [I, I], "zug_weg": [I],
 }
 const MAX_TEXT: int = 40                          # Namen und Kennungen
@@ -223,6 +224,29 @@ func _a_annektieren(id: int) -> bool:
 	if warum != "": GameState.notify(warum, UITheme.C_ACCENT)
 	return warum == ""
 
+# ── Schenken und tauschen ───────────────────────────────────────────────────
+
+func _handel(warum: String, gut: String) -> bool:
+	if warum != "": GameState.notify(warum, Color(0.85, 0.55, 0.15))
+	else: GameState.notify(gut, Color(0.45, 0.85, 0.5)); gc.call("_on_hud_update")
+	return warum == ""
+
+func _a_schenken(an: int, ware: String, menge: int) -> bool:
+	return _handel(Handel.schenken(ColonySys.active_id, an, ware, menge), "🎁 Geschenk an %s ist angekommen." % ColonySys.get_name_of(an))
+
+func _a_angebot(an: int, gib: String, gibt: int, will: String, wills: int) -> bool:
+	return _handel(Handel.anbieten(ColonySys.active_id, an, gib, gibt, will, wills), "🤝 Dein Angebot liegt jetzt bei %s." % ColonySys.get_name_of(an))
+
+func _a_angebot_ja(nr: int) -> bool:
+	var a: Dictionary = Handel.angebote.get(nr, {})
+	if a.is_empty() or not ColonySys.has_colony(a["an"]) or ColonySys.is_npc(a["an"]) or ColonySys.fremd(a["an"]): return false
+	return _handel(Handel.annehmen(nr), "🤝 Getauscht! Du bekommst %s." % Handel.wort(a["gibt"], a["gib"]))
+
+func _a_angebot_weg(nr: int) -> bool:
+	var a: Dictionary = Handel.angebote.get(nr, {})
+	if a.is_empty() or (ColonySys.fremd(a["an"]) and ColonySys.fremd(a["von"])): return false
+	Handel.weg(nr, not ColonySys.fremd(a["von"])); gc.call("_on_hud_update"); return true
+
 # ── Bahn ────────────────────────────────────────────────────────────────────
 
 func _a_linie_neu() -> bool:
@@ -239,7 +263,7 @@ func _a_linie_name(id: int, n: String) -> bool:
 
 func _a_halt_dazu(id: int, bahnhof: int) -> bool:
 	var st: BuildingEntity = RailSys.station_at_key(bahnhof)
-	if not RailSys.meine_linie(id) or st == null or ColonySys.fremd(st.colony_id): return false
+	if not RailSys.meine_linie(id) or st == null: return false                       # auch der Bahnhof eines Freundes, dort wird nur abgeladen
 	if fuer_gast and _linie(id, "stops", MAX_HALTE): return false
 	RailSys.add_stop(id, bahnhof); return true
 
@@ -260,7 +284,9 @@ func _a_halt_tauschen(id: int, a: int, b: int) -> bool:
 
 func _a_fracht_dazu(id: int) -> bool:
 	if not _linie(id, "stops", 1) or (fuer_gast and _linie(id, "shipments", MAX_HALTE)): return false
-	RailSys.add_shipment(id, "PLANKS", 0, 1); return true
+	var halte: Array = (RailSys.lines[id] as Dictionary)["stops"]; var von: int = 0
+	while von < halte.size() - 1 and RailSys.halt_bei_freund(int(halte[von])): von += 1
+	RailSys.add_shipment(id, "PLANKS", von, 0 if von > 0 else 1); return true
 
 func _a_fracht_weg(id: int, i: int) -> bool:
 	if not _linie(id, "shipments", i): return false
@@ -272,6 +298,7 @@ func _a_fracht_ware(id: int, i: int, ware: String) -> bool:
 
 func _a_fracht_halte(id: int, i: int, von: int, nach: int) -> bool:
 	if not _linie(id, "shipments", i) or not _linie(id, "stops", von) or not _linie(id, "stops", nach): return false
+	if RailSys.halt_bei_freund(int((RailSys.lines[id] as Dictionary)["stops"][von])): GameState.notify("Beim Freund lädt dein Zug nur ab. Was er dir gibt, schickt er mit seinem eigenen Zug oder tauscht es.", UITheme.C_ACCENT); return false
 	var f: Dictionary = ((RailSys.lines[id] as Dictionary)["shipments"] as Array)[i]
 	f["from"] = von; f["to"] = nach; return true
 

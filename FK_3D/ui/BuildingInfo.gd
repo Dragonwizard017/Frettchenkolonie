@@ -48,6 +48,10 @@ func _ready() -> void:
 		_geh_btn = UITheme.btn("🚪 Hinlaufen und reingehen"); _geh_btn.name = "GehBtn"; _geh_btn.visible = false
 		reihe.get_parent().add_child(_geh_btn); reihe.get_parent().move_child(_geh_btn, reihe.get_index())
 		_geh_btn.pressed.connect(func(): if _innen() != null: _innen().hinlaufen(_building))
+	if reihe != null:
+		_handel_btn = UITheme.btn("🤝 Schenken und tauschen"); _handel_btn.name = "HandelBtn"; _handel_btn.visible = false
+		reihe.get_parent().add_child(_handel_btn); reihe.get_parent().move_child(_handel_btn, reihe.get_index())
+		_handel_btn.pressed.connect(func(): if _building != null: get_tree().call_group("handel", "oeffnen", _building.colony_id))
 	if _more_btn: _more_btn.toggled.connect(func(on: bool): _mehr = on; _refresh())
 	var close: Button = get_node_or_null("VBox/TitleRow/CloseBtn")
 	if close: close.pressed.connect(func(): GameState.building_deselected.emit())
@@ -231,6 +235,7 @@ func _refresh() -> void:
 
 ## Gebäude eines anderen Spielers: ansehen ja, bedienen nein
 func _fremd_pruefen() -> void:
+	if _handel_btn != null: _handel_btn.visible = _building != null and ColonySys.fremd(_building.colony_id)
 	if _building == null or not ColonySys.fremd(_building.colony_id): return
 	for k in [_upgrade_btn, _sell_btn, _rebuild_btn, _worker_minus_btn, _worker_plus_btn, _priority_slider, _priority_label, _filter_row, _more_btn, _more]:
 		if k != null: (k as Control).visible = false
@@ -252,6 +257,7 @@ func _missing_str(b: BuildingEntity) -> String:
 	return " ".join(parts) if not parts.is_empty() else "-"
 
 var _geh_btn: Button = null
+var _handel_btn: Button = null
 func _innen() -> InteriorManager:
 	return get_tree().get_first_node_in_group("innenraeume") as InteriorManager
 
