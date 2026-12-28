@@ -123,7 +123,7 @@ func leeren() -> void:
 # ── Ablauf ──────────────────────────────────────────────────────────────────
 
 func _physics_process(_dt: float) -> void:
-	if player == null or portal == null or raum == null or not bool(gc.get("_fp_mode")): return
+	if player == null or portal == null or raum == null or not bool(gc.get("_fp_mode")) or player.is_riding(): return
 	_schwelle()
 
 func _process(dt: float) -> void:
@@ -139,6 +139,10 @@ func _process(dt: float) -> void:
 		_aussen_an(true)
 		var wa: WorldAudio = gc.get("_world_audio") as WorldAudio
 		if wa != null: wa.draussen = 1.0
+		return
+	if player.is_riding():
+		# Der Zug fährt mitten durch den Bahnhof: Ohne diese Sperre landet man dabei in dessen Innenraum
+		if gebaeude != null: _raum_schliessen()
 		return
 	if not drinnen: _naechste_tuer()
 	_laden_pruefen()

@@ -188,6 +188,7 @@ func _update_colony(cid: int, cf: Array, dt: float, is_day: bool) -> void:
 			_balance_in[cid] = 1.0
 			_balance_staff(cid, cf)
 			_warn_food(cid, cf)
+			_warn_water(cid, cf)
 	_assign_homes(cid, cf)
 
 ## Bug-Fix (v10.16): "Frettchen vermehren sich nicht" - Gebäude mit
@@ -370,6 +371,16 @@ func _warn_food(cid: int, cf: Array) -> void:
 	if hungry * 3 < cf.size() or food_days(cid) > 0.5: return
 	_food_warn_day[cid] = DayNight.day_count
 	GameState.notify("🍲 Deine Frettchen haben Hunger! Mehr Beerensammler, Jäger oder Felder helfen, im Winter auch das Gewächshaus.", Color(0.85, 0.4, 0.2))
+
+var _water_warn_day: Dictionary = {}
+## Genauso beim Wasser: Ein leerer Tank drückt die Laune, ohne dass man sonst den Grund sieht.
+func _warn_water(cid: int, cf: Array) -> void:
+	if cf.is_empty() or DayNight.day_count < 1 or int(_water_warn_day.get(cid, -1)) == DayNight.day_count: return
+	var thirsty: int = 0
+	for f in cf: if float((f as FerretEntity).needs["water"]) < 35.0: thirsty += 1
+	if thirsty * 3 < cf.size() or ResourceSys.water > float(cf.size()): return
+	_water_warn_day[cid] = DayNight.day_count
+	GameState.notify("💧 Deine Frettchen haben Durst! Baue mehr Brunnen, am besten direkt neben einem See oder Fluss.", Color(0.85, 0.4, 0.2))
 
 func _try_grow(cid: int) -> void:
 	var free_beds: int = BuildingSys.get_total_beds(cid) - BuildingSys.get_occupied_beds(cid)

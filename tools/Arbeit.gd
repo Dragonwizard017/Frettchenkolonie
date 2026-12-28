@@ -370,6 +370,7 @@ func _aufgaben() -> void:
 	ok(is_equal_approx(platz_, WorkRewards.BAEUME) and baeume == int(se["menge"]) and baeume >= 8, "SEED: %d Bäume gepflanzt" % baeume)
 	for q in forst.freier_waldboden(gc.world, 2.0): (q as Dictionary)["resource_node"] = {"type": "WOOD", "amount": 100.0, "max_amount": 100.0, "regen_timer": 0.0, "depleted": false}
 	ok(not (WorkRewards.moeglich(forst, "SEED")["fehlt"] as Array).is_empty(), "SEED: ist alles bewachsen, sagt das Spiel es vorher")
+	for q in boden: (q as Dictionary)["resource_node"] = null       # wieder Platz schaffen, der Raumtest pflanzt auch noch
 	var trost: BuildingEntity = haus("GRAVEYARD"); PopMgr.feste = {}
 	ok(WorkRewards.fest_text(WorkRewards.abrechnen(trost, "CANDLE", 1.0, WorkRewards.LAUNE_RUNDE)).contains("Zuversicht"), "CANDLE: spendet Zuversicht, kein Fest"); PopMgr.feste = {}
 	# Erfolge

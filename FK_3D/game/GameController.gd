@@ -530,7 +530,7 @@ func _process(delta: float) -> void:
 	# ca. 3x/Sekunde reicht aus, um Fluss/Verdunstung sichtbar zu machen.
 	if Engine.get_process_frames() % maxi(20, int(20.0 * area_factor)) == 0: renderer.refresh_water(world)
 	if Engine.get_process_frames() % 30 == 0:
-		renderer.refresh_vegetation()
+		renderer.refresh_vegetation(false)
 		renderer.refresh_storage_labels(BuildingSys.buildings)
 		renderer.refresh_building_anims(BuildingSys.buildings)
 		renderer.refresh_haul_lines(PopMgr.ferrets)
@@ -546,17 +546,11 @@ func _process(delta: float) -> void:
 	if not is_equal_approx(GameState.game_speed, _anim_speed_seen):
 		_anim_speed_seen = GameState.game_speed
 		renderer.refresh_building_anims(BuildingSys.buildings)
-	# Feature (v14.5, Timberborn-Feld-System): Feld-Einfärbung (Wachstums-
-	# Fortschritt) nur gelegentlich neu aufbauen, nicht jeden Frame - ein
-	# refresh_terrain() baut das GESAMTE Terrain-Mesh neu (siehe
-	# WorldRenderer3D._build_terrain_mesh()), das ist bei 200s Wachstumszeit
-	# völlig ausreichend granular. Übersprungen, wenn gerade gar nichts
-	# wächst (spart die Kosten komplett, solange niemand Landwirtschaft
-	# betreibt).
+	# Felder nach Wachstum färben (nur die Feld-Kacheln, siehe WorldRenderer3D.recolor_tile)
 	_field_visual_timer += dt
-	if _field_visual_timer >= 4.0:
+	if _field_visual_timer >= 2.0:
 		_field_visual_timer = 0.0
-		if FarmSys.has_growing_fields(): renderer.refresh_terrain()
+		renderer.refresh_fields()
 	if Engine.get_process_frames() % 60 == 0:
 		_on_hud_update()
 		# Bug-Fix (v10.14): "kann nach Verbrauch der Startressourcen nichts
@@ -1822,7 +1816,7 @@ func _place_path(tx: int, ty: int, path_type: String, silent: bool = false) -> v
 		return
 	if not GameState.dev_all_buildings: ResourceSys.spend(costs)
 	tile["path"] = {"type": path_type}
-	renderer.refresh_terrain(); _on_hud_update()
+	renderer.recolor_tile(tx, ty); _on_hud_update()
 
 ## Feature (v16.2, Schiene): Gleis-Werkzeug, analog zu _place_path() (Drag-Malen über
 ## _handle_drag_paint()). sub == "PLACE" legt ein Gleis an (kostet RAIL_COSTS aus dem
@@ -1844,7 +1838,7 @@ func _place_rail(tx: int, ty: int, sub: String, silent: bool = false) -> void:
 	if not GameState.dev_all_buildings: ResourceSys.spend(costs)
 	var had_path: bool = ((world[tx] as Array)[ty] as Dictionary).get("path") != null
 	RailSys.place_rail(tx, ty)
-	if had_path: renderer.refresh_terrain()   # Weg-Färbung der Kachel wegnehmen
+	if had_path: renderer.recolor_tile(tx, ty)   # Weg-Färbung der Kachel wegnehmen
 	_on_hud_update()
 
 ## Feature (v14.5, Timberborn-Feld-System): Feld-Werkzeug, analog im Aufbau
@@ -1860,7 +1854,7 @@ func _place_field(tx: int, ty: int, sub: String, silent: bool = false) -> void:
 	if _fog_blocks(tx, ty, silent): return
 	if sub == "CLEAR":
 		FarmSys.remove_field(tx, ty)
-		renderer.refresh_terrain()
+		renderer.recolor_tile(tx, ty)
 		return
 	var tile: Dictionary = (world[tx] as Array)[ty] as Dictionary
 	if FarmSys.has_field(tx, ty): return
@@ -1874,7 +1868,7 @@ func _place_field(tx: int, ty: int, sub: String, silent: bool = false) -> void:
 		return
 	var did: int = DistrictSys.get_district_for_tile(tx, ty)
 	if FarmSys.register_field(tx, ty, did):
-		renderer.refresh_terrain()
+		renderer.recolor_tile(tx, ty)
 
 func _select_tile(tx: int, ty: int) -> void:
 	renderer.set_selection(tx, ty)

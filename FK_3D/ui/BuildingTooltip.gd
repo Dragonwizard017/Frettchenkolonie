@@ -60,10 +60,10 @@ const DESC: Dictionary = {
 	"COOKHOUSE": "Verarbeitet Nahrungsmittel zu höherwertigen Gerichten.",
 	"FARMHOUSE": "Arbeiter säen, ernten und bestellen die Felder, die du im Bezirk markierst.",
 	"WATERWHEEL": "Treibt Verarbeiter und Sammler in der Nähe an und steigert deren Ertrag.",
-	"SAWMILL": "Verarbeitet Holz zu Brettern für den Weiterbau und die Epoche der Schiene.",
+	"SAWMILL": "Verarbeitet Holz zu Brettern für den Weiterbau und die Eisenbahn.",
 	"WORKSHOP": "Verarbeitet Holz und Stein zu Werkzeugen für höhere Gebäude und Umbauten.",
 	"DYNAMITE_WORKSHOP": "Stellt Dynamit aus Kohle und Eisenbarren für den Abbau größerer Vorkommen her.",
-	"SMELTER": "Schmilzt Eisenerz zu Eisenbarren für Maschinen, Stahl und die Epoche der Schiene.",
+	"SMELTER": "Schmilzt Eisenerz zu Eisenbarren für Maschinen, Stahl und die Eisenbahn.",
 	"MACHINE_FACTORY": "Fertigt Maschinen aus Eisenbarren und Werkzeugen für die industrielle Epoche.",
 	"BLAST_FURNACE": "Stellt aus Eisenbarren und Kohle den Stahl für Züge, Depot und Handel her.",
 }

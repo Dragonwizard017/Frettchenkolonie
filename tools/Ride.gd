@@ -180,6 +180,8 @@ func _ready() -> void:
 	# 2) einsteigen
 	gc.call("_try_start_fp_interaction")
 	check(RailSys.riding == tr, "eingestiegen")
+	var tuer_unfall: Array = []
+	gc.innen.gewechselt.connect(func(hinein: bool): if hinein and RailSys.riding != null: tuer_unfall.append(tr.state))
 	check(player.is_riding(), "Spieler hängt am Zug")
 	check(AchievementSys.is_unlocked("PLAYER_TRAIN_RIDE"), "Erfolg 'Fahrgast' freigeschaltet")
 	await get_tree().process_frame; await get_tree().process_frame
@@ -248,6 +250,7 @@ func _ready() -> void:
 			yaw_checked += 1
 	check(yaw_checked >= 3, "gerade Streckenstücke gemessen (%d Messungen)" % yaw_checked)
 	check(yaw_err_max < 0.35, "Blick folgt der Fahrtrichtung auf geraden Stücken (max. Winkelfehler %.2f rad)" % yaw_err_max)
+	check(tuer_unfall.is_empty() and not gc.innen.drinnen, "Fahrt durch den Bahnhof führt nicht in dessen Innenraum")
 	# Blick umsehen (Maus)
 	player.apply_look(Vector2(200, 0))
 	await get_tree().process_frame

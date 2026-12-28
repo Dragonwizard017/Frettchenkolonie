@@ -337,6 +337,9 @@ Leitidee: eine Karte, mehrere Kolonien; spaeter Logistik (Zuege) zwischen ihnen.
 - Epoche 5 "Eisenbahnzeit" (`EPOCH_5` in `TechTree.EPOCHS`) schaltet STATION, DEPOT, OBSERVATORY frei (nicht mehr Epoche 4).
 - Weltkarte: `ui/WorldMapPanel.gd` (Knopf `WorldMapBtn`), Klick -> `GameController.focus_tile()`.
   Cache-Schluessel mit `int(ExploreSys.enabled)` bauen (`%d` akzeptiert kein bool).
+- **Umfärben statt neu bauen:** Ändert sich nur die Farbe einer Kachel (Weg, Feld, Wachstum), `renderer.recolor_tile(x, y)` bzw. `refresh_fields()` nehmen.
+  `refresh_terrain()` (0,3 bis 1,7 s!) nur bei neuer Höhe oder neuem Biom. Die Wasserrechnung läuft nur über nasse Kacheln (`WaterSystem._nass`).
+- Während einer Zugfahrt sind alle Türen aus (`InteriorManager`, `player.is_riding()`), weil der Zug durch die Bahnhofskachel fährt.
 - Performance-Leitplanken (Karten ab 80x80): nichts, das JEDEN Frame ueber ALLE Kacheln laeuft (siehe `tick_resource_nodes` mit Streifen), Wasser-Mesh nur bei
   Aenderung (`_water_sig`). Messen mit `tools/Perf.tscn` (Zeit je Teilsystem fuer MEDIUM/LARGE/HUGE).
 - Tests: `tools/Fog.tscn` (headless; im Dummy-Renderer gibt es keine globalen Shader-Parameter, der Test prueft sie dann nicht), `tools/FogShot.tscn` (Screenshots unter xvfb).

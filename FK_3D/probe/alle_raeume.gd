@@ -10,6 +10,9 @@ func neues() -> Array: return [
 	"Die Försterei pflanzt nach dem Minispiel echte Bäume in ihrer Umgebung.",
 	"Vier neue Erfolge fürs Hineingehen und Mitarbeiten. Das Tutorial zeigt jetzt, dass man in die Häuser gehen kann.",
 	"Das alte flache Minispiel-Fenster ist weg.",
+	"Fehler behoben: Beim Zugfahren wurde alles schwarz, wenn der Zug am Eingang des Bahnhofs vorbeikam.",
+	"Viel weniger Ruckeln: Wachsende Felder, das Anlegen von Wegen und Feldern und das Wasser rechnen nur noch das Nötige. Auf der Entdeckerkarte merkt man es am meisten.",
+	"Bei Durst gibt es jetzt eine Warnung, und wartende Baustellen sagen genauer, was fehlt.",
 ]
 
 func liste() -> Array: return [
@@ -21,8 +24,8 @@ func liste() -> Array: return [
 	{"text": "Ingenieursgilde: Rohre drehen, bis der Brunnen sprudelt. Danach ist die Baustelle weiter.", "wo": "gilde", "frettchen": true},
 	{"text": "Bahnhof: Jeden Wagen in den Schuppen seiner Farbe leiten. Ist das Tempo gut?", "wo": "bahnhof", "frettchen": true},
 	{"text": "Draußen: Ringe am Versammlungsplatz, dann Gedenkstätte, Statue und Damm daneben. Sind alle vier verständlich?", "wo": "platz", "frettchen": true},
-	{"text": "Lager, Lagerhaus, Depot und Baubüro kurz besuchen. Wirken die Räume schön, und steckt nichts ineinander?", "wo": "lagerhaus", "frettchen": true},
-	{"text": "Passen die Eingänge außen zu den Gebäuden, sind die Geräusche angenehm, und läuft alles flüssig?", "wo": "theater"},
+	{"text": "Zug: Am Bahnsteig warten, mit [E] einsteigen und eine Runde mitfahren. Man sieht die ganze Zeit die Landschaft, nie nur Schwarz.", "wo": "zug", "frettchen": true},
+	{"text": "Unten Gestalten öffnen und mit gedrückter Maus Wege ziehen, danach neue Felder beim Bauernhof. Ruckelt nichts? Passen die Eingänge außen zu den Häusern?", "wo": "feld"},
 ]
 
 func welt() -> void:
@@ -53,3 +56,22 @@ func welt() -> void:
 	baue("COOKHOUSE", 7, -4, "", 2)
 	baue("WELL", 10, -4, "", 1)
 	baustelle("HOUSE", 11, -1, "baustelle"); baustellen_voll = true
+	_bahn()
+	baue("FARMHOUSE", 12, -8, "feld", 2)
+	for x in 5:
+		for y in 3:
+			var p: Vector2i = mitte + Vector2i(6 + x, -9 + y)
+			if not FarmSys.register_field(p.x, p.y, DistrictSys.get_district_for_tile(p.x, p.y)): continue
+			var f: Dictionary = FarmSys.get_field(p.x, p.y); f["state"] = "GROWING"; f["growth"] = 0.06 * float(x * 3 + y)
+
+## Kurze Strecke im Süden mit einem Zug zum Mitfahren
+func _bahn() -> void:
+	var a: BuildingEntity = baue("STATION", -7, 12, "zug"); var b: BuildingEntity = baue("STATION", 6, 12)
+	var depot: BuildingEntity = baue("DEPOT", -6, 13)
+	if a == null or b == null or depot == null: return
+	for x in range(a.tile_x + 1, b.tile_x): RailSys.place_rail(x, a.tile_y)
+	var linie: int = RailSys.create_line()
+	for h in [a, b]: RailSys.add_stop(linie, RailSys.key(h.tile_x, h.tile_y))
+	vorrat({"WOOD": 60, "STONE": 40, "PLANKS": 80, "TOOLS": 40, "STEEL": 30, "IRON_BARS": 40, "MACHINES": 10})
+	var fehler: String = RailSys.buy_train(depot, linie)
+	if fehler != "": push_error("Probierwelt %s: %s" % [id, fehler])

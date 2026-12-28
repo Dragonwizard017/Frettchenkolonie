@@ -135,8 +135,14 @@ func _check_stalled_construction() -> void:
 				for i in missing.size():
 					missing_txt += str(missing[i])
 					if i < missing.size() - 1: missing_txt += ", "
+				# Liegt die Ware gar nicht im Lager, hilft kein Umverteilen: dann fehlt der Nachschub
+				var leer: bool = false
+				for res2 in site.costs:
+					var offen: float = site.get_missing_amount(str(res2))
+					if offen > 0.01 and not ResourceSys.pool_has(site.colony_id, str(res2), offen): leer = true
+				var rat: String = "davon ist zu wenig im Lager, sorge für Nachschub!" if leer else "baue ein Lager näher dran oder weise mehr Frettchen zu!"
 				GameState.notify(
-					"Baustelle '%s' bekommt keine Lieferung (fehlt: %s) - baue Sammler/Lager näher dran oder weise mehr Frettchen zu!" % [site.name, missing_txt],
+					"Baustelle '%s' wartet auf %s - %s" % [site.name, missing_txt, rat],
 					Color(0.85, 0.55, 0.15)
 				)
 		else:
