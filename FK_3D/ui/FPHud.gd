@@ -48,7 +48,7 @@ func _ready() -> void:
 	add_child(_floaty_lbl)
 
 	_help_lbl = Label.new()
-	_help_lbl.text = "WASD: Bewegen | Maus: Umsehen | E: Interagieren | ESC: Zurück zur Kolonie"
+	_hilfe(TouchControlsSettings.enabled); TouchControlsSettings.changed.connect(_hilfe)
 	_help_lbl.add_theme_font_size_override("font_size", 12)
 	_help_lbl.add_theme_color_override("font_color", Color(UITheme.C_TEXT_MUTED, 0.8))
 	_help_lbl.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
@@ -67,6 +67,9 @@ func _ready() -> void:
 	add_child(_accessory_lbl)
 	PlayerAccessories.equipment_changed.connect(_refresh_accessory_label)
 	_refresh_accessory_label()
+
+func _hilfe(touch: bool) -> void:
+	_help_lbl.text = "Wischen: Umsehen | Kreuz: Laufen | E: Benutzen | ✖: Zurück zur Kolonie" if touch else "WASD: Bewegen | Maus: Umsehen | E: Interagieren | ESC: Zurück zur Kolonie"
 
 ## Feature (v12.2, Phase 4): baut die Zeile "🎨 Zylinder, Fliege, ..." aus
 ## allen aktuell ausgerüsteten Accessoires (leere Slots werden ausgelassen).

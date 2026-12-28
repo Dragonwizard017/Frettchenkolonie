@@ -13,11 +13,7 @@ var _storage_text: Label = null
 var _water_text: Label = null
 var _beds_text: Label = null
 var _science_text: Label = null
-# v12.7-Bugfix ("UI-Elemente doppeln sich, z.B. Geschwindigkeit"): diese
-# beiden Reihen (Pause/1x/2x/3x sowie Tech/Achievements/Expedition/
-# Gräberfeld/Bezirke) existieren inhaltsgleich nochmal - grösser und
-# touch-tauglich - im TouchOverlay. Werden jetzt ausgeblendet, sobald
-# Touch-Steuerung aktiv ist, damit nicht beide Versionen gleichzeitig sichtbar sind.
+# Tempo und Menüs gibt es nur hier. Bei Touch-Steuerung werden die Knöpfe höher (_touch_groesse).
 var _speed_buttons: BoxContainer = null
 var _extra_buttons: Container = null
 
@@ -37,8 +33,8 @@ func _ready() -> void:
 	_extra_buttons    = find_child("ExtraButtons", true, false)
 	GameState.hud_update_requested.connect(refresh)
 	GameState.state_changed.connect(_on_state_changed)
-	TouchControlsSettings.changed.connect(func(_e): _update_desktop_controls_visibility())
-	_update_desktop_controls_visibility()
+	TouchControlsSettings.changed.connect(func(_e): _touch_groesse())
+	_touch_groesse()
 	var pb: Button = find_child("PauseBtn", true, false)
 	var b1: Button = find_child("Btn1", true, false)
 	var b2: Button = find_child("Btn2", true, false)
@@ -61,7 +57,7 @@ func _ready() -> void:
 		if offen: close_popups())
 
 # ── v16.25: Knöpfe in drei Gruppen, alle Waren hinter "Mehr" ──────────────────
-## Gruppe -> Fenster. Ein neues Fenster nur hier eintragen (HUD und TouchOverlay lesen diese Liste).
+## Gruppe -> Fenster. Ein neues Fenster nur hier eintragen (HUD und FeatureGate lesen diese Liste).
 ## Knopfname, Symbol, Text, Fenster (Geschwister von HUD unter UIRoot, mit open()).
 const GRUPPEN: Array = [
 	{"id": "KOLONIE", "icon": "🏛️", "name": "Kolonie", "items": [
@@ -145,7 +141,7 @@ func open_group(id: String) -> void:
 	if id != _gruppe:      # was in der alten Gruppe neu war, ist jetzt gesehen
 		for n in _items: if _items[n]["gruppe"] == _gruppe: _neu.erase(n)
 	if id != "" and _waren.visible: open_goods(false)
-	_gruppe = id if not TouchControlsSettings.enabled else ""
+	_gruppe = id
 	_update_gates()
 
 func open_goods(auf: bool) -> void:
@@ -335,8 +331,9 @@ func _on_state_changed(state: GameState.State) -> void:
 	visible = (state == GameState.State.PLAYING or state == GameState.State.PAUSED)
 	if not visible: close_popups(); _bekannt.clear(); _neu.clear()   # nächste Welt fängt ohne Punkte an
 
-func _update_desktop_controls_visibility() -> void:
-	var hide_them: bool = TouchControlsSettings.enabled
-	if hide_them: close_popups()
-	if _speed_buttons: _speed_buttons.get_parent().visible = not hide_them
-	if _extra_buttons: _extra_buttons.get_parent().visible = not hide_them
+func _touch_groesse() -> void:
+	var touch: bool = TouchControlsSettings.enabled
+	for b in _grp_btns.values() + _items.values().map(func(i): return i["btn"]) + [find_child("FPModeBtn", true, false)]:
+		if b != null: (b as Control).custom_minimum_size.y = 44.0 if touch else 32.0
+	if _speed_buttons:
+		for b in _speed_buttons.get_children(): (b as Control).custom_minimum_size.y = 42.0 if touch else 26.0

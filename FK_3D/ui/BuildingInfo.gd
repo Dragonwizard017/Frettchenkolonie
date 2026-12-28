@@ -24,7 +24,7 @@ static var _mehr: bool = false      # bleibt beim Wechsel zwischen Gebäuden off
 
 func _ready() -> void:
 	hide()
-	MenuManager.register(self)
+	set_meta("klein", true); MenuManager.register(self)
 	_title_lbl      = get_node_or_null("VBox/TitleRow/TitleLabel")
 	_status_lbl     = get_node_or_null("VBox/StatusLabel")
 	_workers_lbl    = get_node_or_null("VBox/WorkerRow/WorkersLabel")

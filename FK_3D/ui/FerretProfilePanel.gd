@@ -36,7 +36,7 @@ var _progress_bar: ProgressBar
 
 func _ready() -> void:
 	hide()
-	MenuManager.register(self)
+	set_meta("klein", true); MenuManager.register(self)
 	GameState.ferret_died.connect(_on_any_ferret_died)
 
 func show_ferret(f) -> void:

@@ -103,7 +103,7 @@ func _place() -> void:
 	if col != null: top = col.get_global_rect().end.y + 8.0
 	_box.size = Vector2(WIDTH, 0)
 	# Bei kleinen Höhen nach oben rücken, statt unten aus dem Bild zu laufen.
-	var platz: float = maxf(44.0, UITheme.free_bottom(self) - _box.size.y - MARGIN)
+	var platz: float = maxf(44.0, UITheme.free_bottom(self) - _box.size.y - MARGIN - (76.0 if TouchControlsSettings.enabled else 0.0))      # Platz für die runden Knöpfe
 	var x: float = vp.x - WIDTH - MARGIN
 	# Reicht der Platz unter der HUD-Spalte nicht, links daneben statt darüber
 	if col != null and top > platz: x = col.get_global_rect().position.x - WIDTH - MARGIN
@@ -114,7 +114,7 @@ func _place() -> void:
 
 func _process(dt: float) -> void:
 	var show_it: bool = GameState.current_state == GameState.State.PLAYING and Probe.aktiv == null and not GoalSys.finished \
-		and not GameState.tutorial_active and not _fp and not MenuManager.is_any_open() and not TouchControlsSettings.enabled
+		and not GameState.tutorial_active and not _fp and not MenuManager.is_any_open()
 	if visible != show_it: visible = show_it
 	if not show_it: return
 	_tick += dt
