@@ -12,6 +12,7 @@ var _world_creation: Control
 var _game_screen:   Node3D
 var _game_ctrl:     Node = null
 var _game_over_screen: Control = null
+var _netz_fenster: NetzPanel = null         # v16.36: Raumcode eingeben
 var _go_cause_label:    Label   = null
 # Feature (v11.4, Speicherslot-System): Welt-Auswahl-Bildschirm - listet alle
 # benannten Speicherstände mit Kurzinfo (Tag/Jahreszeit/Bevölkerung/Seed) auf.
@@ -27,6 +28,9 @@ func _ready() -> void:
 	_build_world_creation()
 	_build_load_screen()
 	_build_game_screen()
+	_netz_fenster = NetzPanel.new(); _netz_fenster.name = "NetzPanel"; _netz_fenster.theme = UITheme.get_theme(); add_child(_netz_fenster); _netz_fenster.beitritt_bauen(_game_ctrl.netz)
+	_game_ctrl.netz.welt_da.connect(_on_netz_welt)
+	_game_ctrl.netz.beendet.connect(_on_netz_ende)
 	GameState.state_changed.connect(_on_state_changed)
 	# Crash-Fix (UI verschwindet + "Absturz" ins Hauptmenü): Game Over hatte
 	# bisher KEINE eigene Anzeige - der Bildschirm fror für 5 Sekunden ein
@@ -114,6 +118,8 @@ func _build_main_menu() -> void:
 		var pb := UITheme.btn("✨ Neu ausprobieren: %s" % (p as Probe).titel(), "", Vector2(0, 50)); pb.name = "Probe_" + (p as Probe).id
 		pb.clip_text = true; pb.tooltip_text = "Öffnet eine kleine Welt nur für diese Neuerung, mit Changelog und Testliste"
 		pb.pressed.connect(_on_probe.bind(p)); vbox.add_child(pb)
+	var mb := UITheme.btn("Mit Freunden spielen", "", Vector2(0, 50)); mb.name = "NetzBtn"
+	mb.pressed.connect(func(): _netz_fenster.oeffnen()); vbox.add_child(mb)
 	vbox.add_child(_spacer(4))
 
 	# Nebenfunktionen bewusst leiser (Ghost) - Hauptaktion bleibt eindeutig
@@ -357,6 +363,7 @@ func _export_slot_dialog(slot: String) -> void:
 ## Export aus dem Pause-Menü: exportiert den JETZT laufenden Stand (auch mit
 ## noch nicht gespeicherten Änderungen), nicht den letzten Speicher-Zeipunkt.
 func _export_current_dialog(default_name: String) -> void:
+	if GameState.gast: GameState.notify("Diese Welt gehört dem Gastgeber."); return
 	if not _has_native_file_dialog():
 		_meldung_kein_dateidialog()
 		return
@@ -898,8 +905,9 @@ func _build_pause_menu(root: Control) -> void:
 	var nav_set:=_pm_nav_button("\u2699\uFE0F  Einstellungen", "NavSettings")
 	var nav_save:=_pm_nav_button("\U01F4C1  Speichern unter / Exportieren", "NavSave")
 	var nav_tut:=_pm_nav_button("\u2753  Hilfe & Tutorial", "NavTutorial")
+	var nav_netz:=_pm_nav_button("Mit Freunden spielen", "NavNetz")
 	var nav_dev:=_pm_nav_button("\U01F6E0\uFE0F  Entwickler", "NavDev")
-	for nb in [nav_set, nav_save, nav_tut, nav_dev]: vb.add_child(nb)
+	for nb in [nav_netz, nav_set, nav_save, nav_tut, nav_dev]: vb.add_child(nb)
 	var quit_btn:=Button.new(); quit_btn.name="QuitBtn"; quit_btn.text="Zum Hauptmen\u00fc"; quit_btn.theme_type_variation="GhostButton"; quit_btn.custom_minimum_size=Vector2(0,40); vb.add_child(quit_btn)
 	# v16.12-Hotfix 3 (Nutzer-Idee): Das Menue in EINKLAPPBARE Untermenues
 	# teilen. Immer hoechstens EINE Sektion offen (Klick auf die offene schliesst
@@ -1025,8 +1033,10 @@ func _build_pause_menu(root: Control) -> void:
 	cc.call("_page_register", nav_set,  [set_body], "Einstellungen")
 	cc.call("_page_register", nav_save, [save_body], "Speichern unter / Exportieren")
 	cc.call("_page_register", nav_tut,  [tut_body], "Hilfe & Tutorial")
+	var netz_body := NetzPanel.new(); netz_body.name = "Netz"; netz_body.visible = false; vb.add_child(netz_body); netz_body.raum_bauen()
+	cc.call("_page_register", nav_netz, [netz_body], "Mit Freunden spielen")
 	cc.call("_page_register", nav_dev,  [dev_body], "Entwickler")
-	cc.call("_pm_setup", [tl, rb, qsb, nav_set, nav_save, nav_tut, nav_dev, quit_btn], back_btn, page_title)
+	cc.call("_pm_setup", [tl, rb, qsb, nav_netz, nav_set, nav_save, nav_tut, nav_dev, quit_btn], back_btn, page_title)
 
 ## Beschrifteter Schalter für die Einstellungen.
 func _pm_schalter(page: Control, node_name: String, text: String, an: bool, tipp: String, cb: Callable) -> CheckButton:
@@ -1169,6 +1179,23 @@ func _on_create_test_world() -> void:
 func _on_probe(p: Probe) -> void:
 	await _loading.run("Probierwelt wird aufgebaut", p.schritte(_game_ctrl))
 	(_game_screen.find_child("ProbePanel", true, false) as ProbePanel).starten(p)
+
+## v16.36, als Gast: Die Welt des Gastgebers ist angekommen, laden wie einen Spielstand
+func _on_netz_welt(daten: Dictionary) -> void:
+	_netz_fenster.hide()
+	var ctx: Dictionary = {}
+	await _loading.run("Welt deines Freundes wird geladen", _game_ctrl.netz.lade_schritte(daten, ctx), ctx)
+	if not bool(ctx.get("ok", false)): _game_ctrl.netz.verlassen("Die Welt ließ sich nicht laden."); return
+	GameState.set_state(GameState.State.PLAYING)
+	GameState.notify("Du bist dabei! Mit „Als Frettchen“ läufst du mit.")
+
+func _on_netz_ende(grund: String) -> void:
+	if grund == "": return
+	if _game_screen.visible and _game_ctrl.netz.war_gast:
+		if bool(_game_ctrl.get("_fp_mode")): _game_ctrl.call("_toggle_fp_mode")
+		_show_main_menu()
+	if _main_menu.visible: _netz_fenster.oeffnen(grund)
+	else: GameState.notify(grund, UITheme.C_DANGER)
 
 func _on_state_changed(state: GameState.State) -> void:
 	_main_menu.visible     = (state == GameState.State.MAIN_MENU)

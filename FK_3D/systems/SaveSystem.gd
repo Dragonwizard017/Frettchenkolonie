@@ -23,6 +23,7 @@ func get_save_names() -> Array:
 ## direkt auf oberster Ebene, damit die Welt-Auswahl-Liste (get_save_info)
 ## diese Werte lesen kann, ohne den kompletten Speicherstand zu deserialisieren.
 func save(slot_name: String, game_ctrl: Node) -> bool:
+	if GameState.gast: GameState.notify("Diese Welt speichert der Gastgeber."); return false
 	var data: Dictionary = build_save_dict(slot_name, game_ctrl)
 	if not write_save_dict(slot_name, data):
 		return false

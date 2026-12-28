@@ -285,7 +285,7 @@ func debug_force_unlock(id: String) -> void:
 
 func _unlock(id: String) -> void:
 	if id in unlocked: return
-	if not ACHIEVEMENTS.has(id): return
+	if not ACHIEVEMENTS.has(id) or GameState.gast: return
 	unlocked.append(id)
 	var ad: Dictionary = ACHIEVEMENTS[id]
 	# Feature: normale, unauffällige Notification-Zeile UND zusätzlich ein
