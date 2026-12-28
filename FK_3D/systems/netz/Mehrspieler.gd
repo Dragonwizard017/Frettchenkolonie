@@ -19,11 +19,13 @@ signal beendet(grund: String)                     # Verbindung ist weg
 signal welt_da(daten: Dictionary)                 # Gast: ganze Welt ist angekommen
 
 enum { P_WELT = 1, P_TAKT = 2, P_NEU = 3, P_ANTWORT = 4, P_POS = 6, P_BEREIT = 7, P_WUNSCH = 8, P_ANMELDEN = 9, P_BITTE = 10, P_ABGLEICH = 11, P_FEHLT = 12 }
-const POS_BYTES: int = 22                         # Art, Ort, Blick, sichtbar, Kachel des Hauses
+const POS_BYTES: int = 27                         # Art, Ort, Blick, sichtbar, Kachel des Hauses, Arbeit, Zug
+const ARBEIT_MIN: int = 4000                      # so lange (ms) muss ein Gast sichtbar gearbeitet haben, bevor es etwas gibt
+const ARBEIT_WEIT: float = 9.0                    # so nah muss er draußen dran sein
 const SCHLUESSEL: int = 16                        # Bytes, daran erkennt der Gastgeber einen Gast wieder
 const MAX_BEKANNTE: int = 50
 const STUMM: int = 4000                           # ms ohne Nachricht, dann darf derselbe Schlüssel den alten Platz übernehmen
-const STAND: int = 7                              # Gastgeber und Gast brauchen denselben (der Vermittler prüft das nicht)
+const STAND: int = 8                              # Gastgeber und Gast brauchen denselben (der Vermittler prüft das nicht)
 const MAX_WUNSCH: int = 4000                      # Bytes je Nachricht
 const WUNSCH_TEMPO: float = 40.0                  # Wünsche je Sekunde und Gast, das Dreifache auf einmal
 const TAKT: float = 0.125
@@ -223,7 +225,7 @@ func _faerben(n: int) -> void:
 
 static func _neuer_spieler(n: String) -> Dictionary:
 	return {"name": n, "pos": Vector3.ZERO, "yaw": 0.0, "sichtbar": false, "haus": DRAUSSEN, "bereit": false, "guthaben": WUNSCH_TEMPO * 3.0,
-		"farbe": 0, "baut": false, "bittet": false, "eigen": false, "team": 0, "wer": "", "seit": Time.get_ticks_msec(), "zuletzt": Time.get_ticks_msec(), "gebeten": 0, "platz": Vector3.INF, "welt": false}
+		"farbe": 0, "baut": false, "bittet": false, "eigen": false, "team": 0, "wer": "", "seit": Time.get_ticks_msec(), "zuletzt": Time.get_ticks_msec(), "gebeten": 0, "platz": Vector3.INF, "welt": false, "tut": "", "tut_seit": 0, "zug": -1}
 
 # ── Anmelden, Rechte, Wiederkommen (Gastgeber) ──────────────────────────────
 
@@ -412,9 +414,46 @@ func _vom_gast(b: PackedByteArray) -> void:
 	var rand := Vector3(r.world_w * WorldRenderer3D.TILE_SIZE, 100.0, r.world_h * WorldRenderer3D.TILE_SIZE)
 	var haus := Vector2i(b.decode_s16(19), b.decode_s16(21))
 	if haus != DRAUSSEN and not haus_da(haus): return
+	var tut: String = arbeit_name(b[23]); s["zug"] = b.decode_s32(24)
+	if tut != s["tut"]: s["tut"] = tut; s["tut_seit"] = Time.get_ticks_msec()
 	s["haus"] = haus
 	s["pos"] = p.clamp(Vector3(0.0, -20.0, 0.0), rand) if haus == DRAUSSEN else p.clamp(Vector3(-40, -10, -40), Vector3(40, 20, 40)); s["yaw"] = wrapf(y, -PI, PI); s["sichtbar"] = b[18] == 1
 	if haus == DRAUSSEN and s["sichtbar"] and s["bereit"]: s["platz"] = s["pos"]
+
+## Arbeit als Zahl für unterwegs, 0 = keine
+static var _arbeiten: Array = []
+static func arbeit_zahl(w: String) -> int:
+	if _arbeiten.is_empty(): _arbeiten = WorkGame.SPIELE.keys(); _arbeiten.sort()
+	return _arbeiten.find(w) + 1
+static func arbeit_name(z: int) -> String:
+	arbeit_zahl("")
+	return str(_arbeiten[z - 1]) if z >= 1 and z <= _arbeiten.size() else ""
+
+## Arbeitet noch jemand am selben Ort? Dann gibt es für beide etwas mehr (WorkRewards.ZUSAMMEN).
+func zusammen(n: int) -> bool:
+	if not spieler.has(n): return false
+	var s: Dictionary = spieler[n]
+	return spieler.keys().any(func(m): return m != n and spieler[m]["tut"] != "" and spieler[m]["haus"] == s["haus"] and (s["haus"] != DRAUSSEN or (spieler[m]["pos"] as Vector3).distance_to(s["pos"]) < ARBEIT_WEIT))
+
+## War der Gast wirklich lange genug mit dieser Arbeit an diesem Ort? Jede Runde zählt nur einmal.
+func _hat_gearbeitet(gast: int, w: Array) -> bool:
+	var s: Dictionary = spieler[gast]; var ort := Vector2i(w[0], w[1])
+	if s["tut"] == "" or s["tut"] != w[2] or Time.get_ticks_msec() - int(s["tut_seit"]) < ARBEIT_MIN: return false
+	if s["haus"] != DRAUSSEN:
+		if s["haus"] != ort: return false
+	else:
+		var z: Vector3 = (gc.get("renderer") as WorldRenderer3D).tile_to_world3d(ort.x, ort.y) if Rect2i(0, 0, (gc.get("world_gen") as WorldGenerator).w, (gc.get("world_gen") as WorldGenerator).h).has_point(ort) else Vector3.INF
+		if not z.is_finite() or Vector2(z.x, z.z).distance_to(Vector2(s["pos"].x, s["pos"].z)) > ARBEIT_WEIT: return false
+	s["tut_seit"] = Time.get_ticks_msec()
+	return true
+
+func nummer_von(f: FerretEntity) -> int:
+	var n: Variant = _frettchen.find_key(f)
+	return n if n is int else -1
+func frettchen_nummer(n: int) -> FerretEntity:
+	for f in PopMgr.ferrets:
+		if _nummern.get((f as FerretEntity).get_instance_id(), -1) == n: return f
+	return null
 
 func haus_da(k: Vector2i) -> bool:
 	var world: Array = gc.get("world")
@@ -426,7 +465,7 @@ func _wunsch_pruefen(gast: int, b: PackedByteArray) -> void:
 	if not s["bereit"] or b.size() < 8 or b.size() > MAX_WUNSCH or gc.get("world_gen") == null: return
 	var v: Variant = bytes_to_var(b)
 	if not v is Array or (v as Array).size() != 2 or not v[0] is int or not v[1] is Array: return
-	var fertig: Array = []; var meldungen: Array = []
+	var fertig: Array = []; var meldungen: Array = []; var arbeit: Variant = null
 	for w in v[1]:
 		if float(s["guthaben"]) < 1.0: break
 		s["guthaben"] -= 1.0
@@ -436,9 +475,20 @@ func _wunsch_pruefen(gast: int, b: PackedByteArray) -> void:
 			if Auftraege.gueltig(w[0], (w as Array).slice(1)) and _gruenden(gast, w[1], w[2], meldungen): fertig.append(w[0])
 			continue
 		if ColonySys.team_von(v[0]) != s["team"]: continue                    # jeder nur in seiner Kolonie
+		if w[0] is String and w[0] == "arbeit":
+			arbeit = {}
+			if not Auftraege.gueltig(w[0], (w as Array).slice(1)) or not _hat_gearbeitet(gast, (w as Array).slice(1)): continue
+			var zu_zweit: bool = zusammen(gast)
+			Auftraege.wer = s["name"]; WorkRewards.gemeinsam = WorkRewards.ZUSAMMEN if zu_zweit else 1.0
+			if Auftraege.da.fuer(v[0], w[0], (w as Array).slice(1), meldungen): fertig.append(w[0]); arbeit = Auftraege.ergebnis.merged({"gemeinsam": zu_zweit})
+			WorkRewards.gemeinsam = 1.0
+			continue
 		if Auftraege.da.fuer(v[0], w[0], (w as Array).slice(1), meldungen): fertig.append(w[0])
 	if not fertig.is_empty(): GameState.hud_update_requested.emit()
-	if not fertig.is_empty() or not meldungen.is_empty(): _schicken(gast, packen(P_ANTWORT, {"fertig": fertig, "texte": meldungen}))
+	if fertig.is_empty() and meldungen.is_empty() and arbeit == null: return
+	var a: Dictionary = {"fertig": fertig, "texte": meldungen}
+	if arbeit != null: a["arbeit"] = arbeit
+	_schicken(gast, packen(P_ANTWORT, a))
 
 func _gruenden(gast: int, x: int, y: int, meldungen: Array) -> bool:
 	var s: Dictionary = spieler[gast]
@@ -650,7 +700,8 @@ func _ich() -> Dictionary:
 	var drin: bool = innen.drinnen and innen.raum != null and innen.gebaeude != null
 	return {"pos": p.global_position - innen.raum.global_position if drin else p.global_position, "yaw": p.rotation.y,
 		"haus": Vector2i(innen.gebaeude.tile_x, innen.gebaeude.tile_y) if drin else DRAUSSEN,
-		"sichtbar": bool(gc.get("_player_pos_valid")) and innen.drinnen == drin and RailSys.riding == null}
+		"sichtbar": bool(gc.get("_player_pos_valid")) and innen.drinnen == drin and RailSys.riding == null,
+		"tut": innen.ware if innen.arbeitet() else "", "zug": RailSys.riding.id if RailSys.riding != null else -1}
 
 func _welt_schicken(gast: int) -> void:
 	var rest: Dictionary = _aenderungen(true)                    # ab hier zählen nur noch Änderungen nach diesem Stand
@@ -697,11 +748,11 @@ func _takt_bauen() -> Dictionary:
 	for e in RailSys.trains:
 		var t: TrainEntity = e
 		var spur := PackedVector2Array(t.trail); var vor := PackedInt32Array(t.path.slice(t.path_i, t.path_i + 2))
-		zuege.append([t.id, t.head, t.heading, t.state, t.line_id, t.wagons, t.speed, t.cargo_total(), spur, vor])
+		zuege.append([t.id, t.head, t.heading, t.state, t.line_id, t.wagons, t.speed, t.cargo_total(), spur, vor, t.next_stop])
 	var sp: Dictionary = {}
 	for n in spieler:
 		var s: Dictionary = spieler[n]
-		sp[n] = [s["name"], s["pos"], s["yaw"], s["sichtbar"], s["haus"], s["farbe"], s["baut"], s["bittet"], s["team"], s["eigen"]]
+		sp[n] = [s["name"], s["pos"], s["yaw"], s["sichtbar"], s["haus"], s["farbe"], s["baut"], s["bittet"], s["team"], s["eigen"], arbeit_zahl(s["tut"]), s["zug"]]
 	return {"zeit": DayNight.time, "tag": DayNight.day_count, "tempo": GameState.game_speed if GameState.is_playing() else 0.0, "ids": ids, "z": z, "worte": PackedStringArray(worte.keys()), "zuege": zuege, "spieler": sp}
 
 func _kachel(t: Dictionary) -> Dictionary:
@@ -842,9 +893,18 @@ func _wuensche_schicken() -> void:
 func _antwort(d: Dictionary) -> void:
 	if not d.get("fertig") is Array or not d.get("texte") is Array: return
 	if "bauen" in d["fertig"]: gc.call("gebaut")
+	if d.has("arbeit") and _ertrag_gueltig(d["arbeit"]): (gc.get("innen") as InteriorManager).antwort(d["arbeit"])
 	if GameState.gast_gruendet and not "gruenden" in d["fertig"]: get_tree().call_group("gruenden", "nochmal")
 	for t in (d["texte"] as Array).slice(0, 8):
 		if t is Array and (t as Array).size() == 2 and t[0] is String and t[1] is Color: GameState.notify((t[0] as String).left(300), t[1])
+
+static func _ertrag_gueltig(e: Variant) -> bool:
+	if not e is Dictionary: return false
+	if (e as Dictionary).is_empty(): return true
+	if not e.get("ware") is String or not WorkGame.SPIELE.has(e["ware"]) or not e.get("voll") is bool: return false
+	for k in ["menge", "von", "auf", "tempo"]:
+		if not (e.get(k) is float and is_finite(e[k])) and (k == "menge" or e.has("von")): return false
+	return true
 
 static func welt_gueltig(d: Dictionary) -> bool:
 	for k in ["world", "resources", "population", "colonies", "day_night", "season", "drought"]:
@@ -957,11 +1017,11 @@ func _gast(dt: float) -> void:
 	_t_takt += dt
 	if _t_takt >= TAKT:
 		_t_takt = fmod(_t_takt, TAKT)
-		var b := PackedByteArray(); b.resize(POS_BYTES); b[0] = P_POS
+		var b := PackedByteArray(); b.resize(POS_BYTES); b[0] = P_POS; b.encode_s32(23, -1)
 		if stand == "drin":
 			var ich: Dictionary = _ich(); var p: Vector3 = ich["pos"]
 			b.encode_float(1, p.x); b.encode_float(5, p.y); b.encode_float(9, p.z); b.encode_float(13, ich["yaw"]); b[17] = 1 if ich["sichtbar"] else 0
-			b.encode_s16(18, (ich["haus"] as Vector2i).x); b.encode_s16(20, (ich["haus"] as Vector2i).y)
+			b.encode_s16(18, (ich["haus"] as Vector2i).x); b.encode_s16(20, (ich["haus"] as Vector2i).y); b[22] = arbeit_zahl(ich["tut"]); b.encode_s32(23, ich["zug"])
 			_ws.send(b)
 		elif stand == "laedt" and Time.get_ticks_msec() - _seit > 3000: _seit = Time.get_ticks_msec(); _ws.send(b)      # Lebenszeichen
 	if stand == "laedt" and _t_laden > 0 and _stuecke.is_empty() and not _baut_auf and Time.get_ticks_msec() - _t_laden > 20000: verlassen("Die Welt ließ sich nicht neu laden. Tritt einfach noch einmal bei."); return
@@ -1033,8 +1093,8 @@ func _zuege_anwenden(l: Array) -> void:
 	var alt: Dictionary = {}; var neu: Array = []; var zuege: Dictionary = {}
 	for t in RailSys.trains: alt[(t as TrainEntity).id] = t
 	for e in l.slice(0, 200):
-		if not e is Array or (e as Array).size() != 10 or not (e[0] is int and e[1] is Vector2 and e[2] is Vector2 and e[3] is String and e[4] is int and e[5] is int): continue
-		if not (e[8] is PackedVector2Array and e[9] is PackedInt32Array and e[6] is float and e[7] is float) or not (e[1] as Vector2).is_finite(): continue
+		if not e is Array or (e as Array).size() != 11 or not (e[0] is int and e[1] is Vector2 and e[2] is Vector2 and e[3] is String and e[4] is int and e[5] is int): continue
+		if not (e[10] is int and e[8] is PackedVector2Array and e[9] is PackedInt32Array and e[6] is float and e[7] is float) or not (e[1] as Vector2).is_finite(): continue
 		var t: TrainEntity = alt.get(e[0])
 		var frisch: bool = t == null
 		if frisch: t = TrainEntity.new(); t.id = e[0]
@@ -1045,17 +1105,17 @@ func _zuege_anwenden(l: Array) -> void:
 		var spur: Array = Array((e[8] as PackedVector2Array).slice(0, 40))
 		while not weit and not spur.is_empty() and (spur[0] as Vector2).distance_to(e[1]) < t.head.distance_to(e[1]): spur.pop_front()      # der Kopf ist da noch nicht
 		t.trail = spur if not spur.is_empty() else [t.head]
-		t.path = Array(e[9]); t.path_i = 0
+		t.path = Array(e[9]); t.path_i = 0; t.next_stop = maxi(0, e[10])
 		neu.append(t)
 	RailSys.trains = neu; _zuege = zuege
 
 func _spieler_anwenden(d: Dictionary) -> void:
 	var neu: Dictionary = {}
 	for n in d:
-		if not n is int or n < 0 or n > Vermittler.MAX_GAESTE or not d[n] is Array or (d[n] as Array).size() != 10: continue
+		if not n is int or n < 0 or n > Vermittler.MAX_GAESTE or not d[n] is Array or (d[n] as Array).size() != 12: continue
 		var s: Array = d[n]
-		if not (s[0] is String and s[1] is Vector3 and s[2] is float and s[3] is bool and s[4] is Vector2i and s[5] is int and s[6] is bool and s[7] is bool and s[8] is int and s[9] is bool) or not (s[1] as Vector3).is_finite() or not is_finite(s[2]): continue
-		neu[n] = {"name": Vermittler.name_saeubern(s[0]), "pos": s[1], "yaw": s[2], "sichtbar": s[3], "haus": s[4], "farbe": clampi(s[5], 0, FerretLook.SPIELER.size() - 1), "baut": s[6], "bittet": s[7], "team": maxi(0, s[8]), "eigen": s[9], "bereit": true}
+		if not (s[0] is String and s[1] is Vector3 and s[2] is float and s[3] is bool and s[4] is Vector2i and s[5] is int and s[6] is bool and s[7] is bool and s[8] is int and s[9] is bool and s[10] is int and s[11] is int) or not (s[1] as Vector3).is_finite() or not is_finite(s[2]): continue
+		neu[n] = {"name": Vermittler.name_saeubern(s[0]), "pos": s[1], "yaw": s[2], "sichtbar": s[3], "haus": s[4], "farbe": clampi(s[5], 0, FerretLook.SPIELER.size() - 1), "baut": s[6], "bittet": s[7], "team": maxi(0, s[8]), "eigen": s[9], "bereit": true, "tut": arbeit_name(s[10]), "zug": s[11]}
 	var anders: bool = neu.keys() != spieler.keys()
 	for n in neu:
 		if spieler.has(n) and spieler[n]["farbe"] != neu[n]["farbe"]: _figur_weg(n)
@@ -1091,8 +1151,8 @@ func _neues_anwenden(d: Dictionary) -> void:
 		if d["laune"].get("je") is Dictionary: PopMgr.colony_happiness = d["laune"]["je"]; PopMgr.total_happiness = float(d["laune"]["je"].get(ColonySys.active_id, PopMgr.total_happiness))
 	if d.has("karte") and (not bool(d["karte"].get("enabled", false)) or (d["karte"].get("w") == r.world_w and d["karte"].get("h") == r.world_h)): ExploreSys.deserialize(d["karte"])
 	if d.has("bahn"):
-		var zuege: Array = RailSys.trains
-		RailSys.deserialize(d["bahn"]); RailSys.trains = zuege
+		var zuege: Array = RailSys.trains; var fahre: TrainEntity = RailSys.riding
+		RailSys.deserialize(d["bahn"]); RailSys.trains = zuege; RailSys.riding = fahre      # jede Lieferung ändert die Linie, davon fällt niemand aus dem Zug
 	if d.get("kacheln") is Array: _kacheln_anwenden(d["kacheln"], r)
 	if d.has("felder"): FarmSys.deserialize(d["felder"]); FarmSys.geaendert = true
 	if d.has("haeuser"): _haeuser_anwenden(d["haeuser"], r)
@@ -1166,7 +1226,18 @@ func _figuren_zeigen(dt: float) -> void:
 		if n == nr: continue
 		if not _figuren.has(n):
 			var m := Mitspieler.new(); m.name = "Mitspieler%d" % n; gc.add_child(m); m.einrichten(str(spieler[n]["name"]), int(spieler[n]["farbe"])); _figuren[n] = m
-		(_figuren[n] as Mitspieler).zeigen(spieler[n], dt, raum if im_raum == spieler[n]["haus"] else null)
+		var sitz: Dictionary = _sitz(n) if int(spieler[n]["zug"]) >= 0 else {}
+		if not sitz.is_empty(): (_figuren[n] as Mitspieler).im_zug(sitz["pos"], sitz["yaw"], sitz["lok"])
+		else: (_figuren[n] as Mitspieler).zeigen(spieler[n], dt, raum if im_raum == spieler[n]["haus"] else null)
+
+## Wo sitzt dieser Mitfahrer? Einer steht im Führerhaus, die anderen auf den Wagen. Wer selbst mitfährt, sieht sich im Führerhaus.
+func _sitz(n: int) -> Dictionary:
+	var id: int = spieler[n]["zug"]; var rr: RailRenderer = gc.get_node_or_null("RailRenderer") as RailRenderer
+	var zuege: Array = RailSys.trains.filter(func(t): return t.id == id)
+	if rr == null or zuege.is_empty(): return {}
+	var ich_auch: bool = RailSys.riding == zuege[0]
+	var leute: Array = spieler.keys().filter(func(m): return m != nr and int(spieler[m]["zug"]) == id); leute.sort()
+	return rr.sitz(zuege[0], leute.find(n) - (0 if ich_auch else 1))
 
 func _figur_weg(n: int) -> void:
 	if _figuren.has(n): (_figuren[n] as Node).queue_free(); _figuren.erase(n)

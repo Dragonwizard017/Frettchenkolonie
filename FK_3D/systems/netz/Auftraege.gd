@@ -19,6 +19,7 @@ const ARTEN: Dictionary = {
 	"fracht_dazu": [I], "fracht_weg": [I, I], "fracht_ware": [I, I, S], "fracht_halte": [I, I, I, I],
 	"gruenden": [I, I],                              # nur für Gäste, führt Mehrspieler._wunsch_pruefen aus
 	"schenken": [I, S, I], "angebot": [I, S, I, S, I], "angebot_ja": [I], "angebot_weg": [I],      # Handel.gd
+	"arbeit": [I, I, S, I], "streicheln": [I],      # nur für Gäste: Minispiel fertig (Kachel, Ware, Können 0 bis 100), Frettchen streicheln (Nummer)
 	"zug_kaufen": [I, I, I], "zug_linie": [I, I], "zug_weg": [I],
 }
 const MAX_TEXT: int = 40                          # Namen und Kennungen
@@ -27,6 +28,9 @@ const MAX_HALTE: int = 30
 
 static var da: Auftraege = null
 static var fuer_gast: bool = false                # gerade wird der Wunsch eines Gastes ausgeführt: keine Töne, kein Kameraschwenk beim Gastgeber
+
+static var ergebnis: Dictionary = {}              # was die letzte Arbeit eines Gastes eingebracht hat
+static var wer: String = ""                       # Name dieses Gastes
 
 var gc: Node = null
 
@@ -72,7 +76,7 @@ static func _sammeln(t: String, c: Color, meldungen: Array) -> void:
 func _ausfuehren(art: String, angaben: Array) -> bool:
 	var ok: bool = bool(callv("_a_" + art, angaben))
 	var netz: Mehrspieler = gc.get("netz")
-	if ok and netz != null: netz.eilig(Vector2i(angaben[0], angaben[1]) if art in ["weg", "gleis", "feld", "gelaende", "ruine"] else Vector2i(-1, -1))
+	if ok and netz != null: netz.eilig(Vector2i(angaben[0], angaben[1]) if art in ["weg", "gleis", "feld", "gelaende", "ruine", "arbeit"] else Vector2i(-1, -1))
 	return ok
 
 # ── Prüfen ──────────────────────────────────────────────────────────────────
@@ -122,6 +126,39 @@ func _a_bauen(x: int, y: int, id: String) -> bool:
 	return k.get("building") != null and vorher == null
 
 func _a_gruenden(_x: int, _y: int) -> bool: return false
+
+## Ein Gast hat ein Minispiel beendet. Gespielt wird bei ihm, gerechnet nur hier. Ob er wirklich dort war, prüft Mehrspieler._hat_gearbeitet.
+func _a_arbeit(x: int, y: int, w: String, koennen: int) -> bool:
+	ergebnis = {}
+	var k: Dictionary = _kachel(x, y)
+	if not fuer_gast or k.is_empty() or not WorkGame.SPIELE.has(w): return false
+	var g: float = clampf(koennen / 100.0, 0.0, 1.0); var e: Dictionary = {}
+	var b: BuildingEntity = k.get("building")
+	if b != null and b.is_under_construction:
+		if w != "BUILD" or b.is_rebuild or not WorkRewards.zu_tun(b): return false
+		e = WorkRewards.bauen(b, g, WorkRewards.bau_menge(b))
+	elif b != null:
+		if not w in InteriorData.WAREN.get(b.id, []) and str(InteriorData.AM_HAUS.get(b.id, "")) != w: return false
+		var m: Dictionary = WorkRewards.moeglich(b, w)
+		if not (m["fehlt"] as Array).is_empty(): GameState.notify("Dafür fehlt %s" % " und ".join(m["fehlt"]), Color(0.8, 0.6, 0.2)); return false
+		e = WorkRewards.abrechnen(b, w, g, float(m["menge"]))
+	else:
+		var knoten: Dictionary = {}
+		if w == "WATER":
+			if str(k.get("biome", "")) != "WATER": return false
+		else:
+			if not k.get("resource_node") is Dictionary: return false
+			knoten = k["resource_node"]
+			if str(knoten.get("type", "")) != w or not WorkRewards.VORBILD.has(w) or bool(knoten.get("depleted", false)): return false
+		e = WorkRewards.abrechnen_draussen(w, g, WorkRewards.draussen(w, knoten), knoten)
+	e["ware"] = w; ergebnis = e
+	if b != null and ColonySys.fremd(b.colony_id) and float(e["menge"]) >= 0.5:
+		Handel.geholfen(b.colony_id, wer, "+%d %s" % [roundi(float(e["menge"])), WorkRewards.name_von(w)], b.name)
+	return true
+
+func _a_streicheln(nummer: int) -> bool:
+	var f: FerretEntity = (gc.get("netz") as Mehrspieler).frettchen_nummer(nummer)
+	return f != null and bool(gc.call("streicheln", f))
 
 func _a_weg(x: int, y: int, art: String, still: bool) -> bool:
 	if _kachel(x, y).is_empty() or not BuildingData.PATH_TYPES.has(art) or _fremdes_gebiet(x, y, still): return false

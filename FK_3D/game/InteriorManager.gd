@@ -326,6 +326,7 @@ var _toene: Array = []
 var _feld: Node3D = null                        # Arbeitsplatz unter freiem Himmel, null = im Gebäude
 var _knoten: Dictionary = {}                    # Vorkommen der Kachel, leer = Wasser oder Baustelle
 var _bau: BuildingEntity = null
+var _ziel: Vector2i = Vector2i(-1, -1)          # Kachel, an der draußen gearbeitet wird
 var _haus: BuildingEntity = null                # Spiel am echten Gebäude (Brunnen)
 var _versteckt: Node3D = null                   # Teil des Gebäudes, das solange das Spiel zeigt
 
@@ -333,7 +334,7 @@ func arbeitet() -> bool: return spiel != null
 
 ## Ware am nächsten Arbeitsplatz in Reichweite, "" = keiner
 func ziel_ware() -> String:
-	if not drinnen or raum == null or spiel != null or GameState.gast: return ""
+	if not drinnen or raum == null or spiel != null or GameState.nur_zuschauer(): return ""
 	var best: String = ""; var best_d: float = REICHWEITE
 	for w in InteriorData.WAREN.get(gebaeude.id, []):
 		var a: Transform3D = raum.global_transform * (raum.anker.get("Arbeit_" + str(w), Transform3D()) as Transform3D)
@@ -429,7 +430,7 @@ func _haus_modell(b: BuildingEntity) -> Node3D:
 ## Draußen: ziel = Kachel mit Vorkommen, Wasser oder Baustelle.
 func arbeit_draussen(w: String, ziel: Vector2i, baustelle: BuildingEntity = null) -> bool:
 	if spiel != null or drinnen or not WorkGame.SPIELE.has(w): return false
-	_knoten = {}; _bau = baustelle
+	_knoten = {}; _bau = baustelle; _ziel = ziel
 	var k: Dictionary = ((gc.get("world") as Array)[ziel.x] as Array)[ziel.y] as Dictionary
 	if w not in ["WATER", "BUILD"]:
 		if k.get("resource_node") == null: return false
@@ -568,21 +569,44 @@ func _abrechnen() -> void:
 	var g: float = spiel.guete()
 	var e: Dictionary = {}
 	spiel.ausklingen(); _klang_aus()
+	var wort: String = "Meisterhaft!" if g > 0.9 else ("Sehr gut!" if g > 0.7 else ("Ordentlich" if g > 0.4 else "Übung macht den Meister"))
+	if GameState.gast:                                                   # gerechnet wird beim Gastgeber, antwort() zeigt das Ergebnis
+		var am: BuildingEntity = _haus if _haus != null else (gebaeude if _feld == null else null)
+		var ort: Vector2i = Vector2i(am.tile_x, am.tile_y) if am != null else _ziel
+		_wort = wort; _hud.ergebnis(wort, "Wird eingelagert …", true); _nachlauf = 5.0
+		Auftraege.tun("arbeit", [ort.x, ort.y, ware, roundi(g * 100.0)]); return
+	var netz: Mehrspieler = gc.get("netz")
+	WorkRewards.gemeinsam = WorkRewards.ZUSAMMEN if netz != null and netz.zusammen(netz.nr) else 1.0
 	if _haus != null: e = WorkRewards.abrechnen(_haus, ware, g, _grenze)
 	elif _feld == null: e = WorkRewards.abrechnen(gebaeude, ware, g, _grenze)
 	elif ware == "BUILD": e = WorkRewards.bauen(_bau, g, _grenze)
 	else: e = WorkRewards.abrechnen_draussen(ware, g, _grenze, _knoten)
+	e["gemeinsam"] = WorkRewards.gemeinsam > 1.0; WorkRewards.gemeinsam = 1.0
 	if bool(e.get("leer", false)): vorkommen_leer.emit()
 	var hier: BuildingEntity = _haus if _haus != null else (gebaeude if _feld == null else _bau)
 	if hier != null and ColonySys.fremd(hier.colony_id) and float(e.get("menge", 0.0)) >= 0.5:      # beim Freund mitgeholfen: Der Ertrag bleibt bei ihm
 		Handel.geholfen(hier.colony_id, (gc.get("netz") as Mehrspieler).mein_name_oder(), "+%d %s" % [roundi(float(e["menge"])), WorkRewards.name_von(ware)], hier.name)
-	var wort: String = "Meisterhaft!" if g > 0.9 else ("Sehr gut!" if g > 0.7 else ("Ordentlich" if g > 0.4 else "Übung macht den Meister"))
-	if e.has("von"): _hud.ergebnis(wort, WorkRewards.fest_text(e), true)
-	else: _hud.ergebnis(wort, "+%d %s %s%s" % [roundi(float(e["menge"])), WorkRewards.zeichen(ware), WorkRewards.name_von(ware),
-		"  ·  Lager voll" if bool(e["voll"]) else ""], true)
-	_nachlauf = 3.4 if e.has("von") else 2.2
+	_zeige_ergebnis(wort, e)
 	SoundSys.play_notify()
 	fertig_gearbeitet.emit(ware, float(e["menge"]), g)
+
+var _wort: String = ""
+static func _ertrag_text(w: String, e: Dictionary) -> String:
+	var zu_zweit: String = "  ·  Zusammen: +%d %%" % roundi((WorkRewards.ZUSAMMEN - 1.0) * 100.0) if bool(e.get("gemeinsam", false)) else ""
+	if e.has("von"): return WorkRewards.fest_text(e) + zu_zweit
+	return "+%d %s %s%s%s" % [roundi(float(e["menge"])), WorkRewards.zeichen(w), WorkRewards.name_von(w), "  ·  Lager voll" if bool(e["voll"]) else "", zu_zweit]
+
+func _zeige_ergebnis(wort: String, e: Dictionary) -> void:
+	_hud.ergebnis(wort, _ertrag_text(ware, e), true); _nachlauf = 3.4 if e.has("von") else 2.2
+
+## Antwort des Gastgebers auf eine fertige Arbeit. Leer = hat nicht geklappt. Geprüft in Mehrspieler._antwort.
+func antwort(e: Dictionary) -> void:
+	if _wort == "": return
+	var wort: String = _wort; _wort = ""
+	if spiel != null and _nachlauf > 0.0 and (e.is_empty() or e["ware"] == ware):
+		if e.is_empty(): _hud.ergebnis(wort, "Das ließ sich leider nicht einlagern", false); _nachlauf = 2.2
+		else: _zeige_ergebnis(wort, e)
+	elif not e.is_empty(): GameState.notify(_ertrag_text(e["ware"], e), Color(0.45, 0.85, 0.5))
 
 func _arbeit_ende() -> void:
 	_klang_aus()

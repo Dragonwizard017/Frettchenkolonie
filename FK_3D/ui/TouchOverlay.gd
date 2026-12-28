@@ -104,7 +104,7 @@ func _lage() -> void:
 		if arbeit and not _arbeit: _loslassen()
 		_arbeit = arbeit
 		for n in ["Hoch", "Runter", "Links", "Rechts", "Springen"]: (_knoepfe[n]["box"] as Control).visible = not arbeit      # im Minispiel wird gewischt
-		(_knoepfe["Automatik"]["box"] as Control).visible = RailSys.riding != null
+		(_knoepfe["Automatik"]["box"] as Control).visible = RailSys.riding != null and not GameState.gast      # Gäste fahren nur mit
 	for n in _knoepfe: _faerben(n)
 	if _fp:
 		var m := Vector2(RAND + 100.0, vp.y - UNTEN - 100.0)      # Mitte des Steuerkreuzes

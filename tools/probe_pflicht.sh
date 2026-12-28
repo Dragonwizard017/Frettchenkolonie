@@ -6,6 +6,8 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"; cd "$ROOT"
 if [[ "${1:-}" == "-" ]]; then LISTE="$(cat)"
 else
+  # Auf main selbst ist nichts mehr zu vergleichen. Ist schon der naechste Pull Request gemergt, kaeme sonst ein Fehlalarm.
+  [[ "${GITHUB_REF:-}" == "refs/heads/main" ]] && { echo "  uebersprungen (Hauptzweig)"; exit 0; }
   command -v git >/dev/null && git rev-parse --git-dir >/dev/null 2>&1 || { echo "  uebersprungen (kein Git)"; exit 0; }
   git fetch -q --depth=1 origin main 2>/dev/null || { echo "  uebersprungen (Hauptzweig nicht erreichbar)"; exit 0; }
   LISTE="$(git diff --no-renames --name-status FETCH_HEAD -- FK_3D; git ls-files -o --exclude-standard -- FK_3D | sed 's/^/A\t/')"

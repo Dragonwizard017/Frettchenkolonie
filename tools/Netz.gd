@@ -29,9 +29,10 @@ func _ready() -> void:
 		elif int(a[2]) == 6: await _gast_abgleich(a[1])
 		elif int(a[2]) == 7: await _gast_gross(a[1])
 		elif int(a[2]) == 8: await _gast_handel(a[1])
+		elif int(a[2]) == 9: await _gast_arbeit(a[1])
 		else: await _gast(a[1], int(a[2]))
 		return
-	var nur: String = a[1] if a.size() > 1 else ""                # "vermittler", "spiel", "wieder", "eigen", "abgleich", "gross" oder "handel", sonst alles
+	var nur: String = a[1] if a.size() > 1 else ""                # "vermittler", "spiel", "wieder", "eigen", "abgleich", "gross", "handel" oder "arbeit", sonst alles
 	if nur in ["", "vermittler"]: _fenster_pruefen(); await _vermittler_pruefen()
 	if nur in ["", "spiel"]: await _spiel(); await _gastgeber()
 	if nur in ["", "wieder"]:
@@ -49,6 +50,9 @@ func _ready() -> void:
 	if nur in ["", "handel"]:
 		if main == null: await _spiel()
 		await _handel()
+	if nur in ["", "arbeit"]:
+		if main == null: await _spiel()
+		await _arbeit()
 	print("[TEST] FERTIG - %d Fehler" % fehler); get_tree().quit(1 if fehler > 0 else 0)
 
 func _spiel() -> void:
@@ -639,6 +643,97 @@ func _handel() -> void:
 		ok(g["alarm"] == 0 and g["fehler"] == 0, "Gast: keine Abweichung, keine Fehler")
 	ok(not meldungen.any(func(t): return "Zug von" in t or "geholfen" in t), "Was nur den Gast angeht, liest der Gastgeber nicht")
 	netz.verlassen(); GameState.notification_requested.disconnect(hoeren); DirAccess.remove_absolute(ProjectSettings.globalize_path(DATEI % 8))
+	if OS.is_process_running(pid): OS.kill(pid)
+
+## Stufe 6: Gäste arbeiten, streicheln und fahren mit
+func _hin(k: Vector2i) -> void:
+	gc.player.teleport_to(gc.renderer.tile_to_world3d(k.x, k.y) + Vector3(1.6, 0.4, 0.0)); gc._player_pos_valid = true
+	if not gc._fp_mode: gc._toggle_fp_mode()
+
+## Runde bis zum Ergebnis. gibt [Zeile am Ende, während des Wartens]
+func _runde(sek: float) -> Array:
+	await ruhe(sek); gc.innen._abrechnen(); var warten: String = gc.innen._hud._meldung.text
+	await bis(func(): return gc.innen._hud._meldung.text != warten, 4.0); return [gc.innen._hud._meldung.text, warten]
+
+func _gast_arbeit(code: String) -> void:
+	await _spiel(); var b: Dictionary = {}; var texte: Array = []; GameState.notification_requested.connect(func(t: String, _c: Color): texte.append(t)); netz.schluessel = "arbeit".md5_text()
+	netz.beitreten("Mia", "ws://127.0.0.1:%d" % (PORT + 16), code); await bis(func(): return netz.stand == "drin" and GameState.is_playing() and ColonySys.mein_team() == 1, 60.0); await ruhe(0.5)
+	var ich: int = ColonySys.active_id; var h: Vector2i = ColonySys.get_hall_tile(ich); var baum := Vector2i(-1, -1); var bau: BuildingEntity = null; var saege: BuildingEntity = null
+	for x in gc.world.size():
+		for y in gc.world[x].size():
+			var n: Variant = gc.world[x][y].get("resource_node")
+			if n is Dictionary and float(n.get("amount", 0.0)) == 175.0: baum = Vector2i(x, y)
+	for e in BuildingSys.buildings:
+		if e.is_under_construction and e.colony_id == 0: bau = e
+		if e.id == "SAWMILL" and not e.is_under_construction and e.colony_id == 0: saege = e
+	# Draußen: zu kurz gearbeitet, dann richtig
+	_hin(baum); await ruhe(0.6); gc._update_fp_interaction(); b["ziel"] = [gc._fp_target_kind, gc._fp_target_res]
+	b["los"] = gc.innen.arbeit_draussen("WOOD", baum); b["kurz"] = await _runde(0.5); gc.innen._arbeit_ende(); await ruhe(0.5); b["holz"] = _lager(ich, "WOOD")
+	gc.innen.arbeit_draussen("WOOD", baum); b["lang"] = await _runde(4.6); await bis(func(): return _lager(ich, "WOOD") > b["holz"], 4.0); b["holz2"] = _lager(ich, "WOOD"); gc.innen._arbeit_ende()
+	# Streicheln
+	var f: FerretEntity = PopMgr.ferrets.filter(func(e): return e.colony_id == ich)[0]; gc._fp_target_ferret = f; gc._pet_ferret(); await ruhe(0.8); gc._fp_target_ferret = f; gc._pet_ferret(); await ruhe(0.8)
+	# Mitbauen beim Gastgeber
+	_hin(Vector2i(bau.tile_x, bau.tile_y)); await ruhe(0.4); b["bau_los"] = gc.innen.arbeit_draussen("BUILD", Vector2i(bau.tile_x, bau.tile_y), bau); b["bau"] = await _runde(4.6); gc.innen._arbeit_ende()
+	# Im Sägewerk des Gastgebers, zusammen mit ihm
+	gc.innen.hinlaufen(saege); await bis(func(): return gc.innen.raum != null, 20.0); await ruhe(0.3); Input.action_press("move_up"); await bis(func(): return gc.innen.drinnen, 8.0); await ruhe(0.3); Input.action_release("move_up")
+	b["drin"] = gc.innen.drinnen; _an_die_arbeit(); b["hinweis"] = gc.innen.hinweis(); b["saege_los"] = gc.innen.arbeit_starten()
+	await bis(func(): return netz.spieler[0]["tut"] == "PLANKS", 30.0); await ruhe(0.5); var m: Mitspieler = netz._figuren[0]; b["sieht"] = [m.visible, m._tut.text, m._anim.current_animation]
+	b["saege"] = await _runde(4.0); gc.innen._arbeit_ende(); await ruhe(2.5)
+	# Bahn
+	await bis(func(): return not RailSys.trains.is_empty() and RailSys.trains[0].state == "DWELL" and RailSys.trains[0].line_id >= 0, 40.0)
+	if gc.innen.drinnen: gc.innen._hinausstellen()
+	var z: TrainEntity = RailSys.trains[0]; gc._board_train(z); b["steigt_ein"] = RailSys.riding == z; await ruhe(1.0); b["sitzt"] = gc.player.global_position.distance_to(gc._rail_renderer().get_loco_node(z).global_position) < 2.5
+	await bis(func(): return RailSys.riding != null and z.state == "MOVING", 45.0); var von: Vector3 = gc.player.global_position; await ruhe(2.0); b["faehrt"] = [RailSys.riding == z, von.distance_to(gc.player.global_position)]
+	await bis(func(): return z.state == "DWELL", 60.0); await ruhe(0.3); b["halt"] = gc._fp_target_kind; gc._try_start_fp_interaction(); b["raus"] = RailSys.riding == null; await ruhe(6.0)
+	b["alarm"] = netz.abweichungen; b["texte"] = texte; b["fehler"] = fehler
+	var d := FileAccess.open(DATEI % 9, FileAccess.WRITE); d.store_var(b); d.close(); await ruhe(0.5); netz.verlassen(); get_tree().quit(0)
+
+func _an_die_arbeit() -> void:
+	var r: InteriorRoom = gc.innen.raum; var k: Transform3D = r.global_transform * (r.anker["Kamera_PLANKS"] as Transform3D)
+	gc.player.global_position = Vector3(k.origin.x, gc.player.global_position.y, k.origin.z)
+
+func _arbeit() -> void:
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(DATEI % 9)); _neue_welt("netz6"); GameState.dev_unlimited_storage = false; netz.runde = 5.0
+	var platz: Vector2i = gc.guter_platz([]); var dort: int = gc.gruenden_fuer(1, "Dorf von Mia", platz.x, platz.y); netz.bekannte["arbeit".md5_text().sha256_text()] = {"name": "Mia", "baut": true, "farbe": 1, "team": 1}
+	GameState.dev_unlimited_storage = true; print("       ", gc.dev_rail_test_line(dort)); GameState.dev_unlimited_storage = false
+	for id in [0, dort]:
+		ResourceSys.use_colony(id)
+		for w in ResourceSys.resources: ResourceSys.resources[w] = 0.0
+		ResourceSys.resources["WOOD"] = 90.0 if id == 0 else 20.0; ResourceSys.resources["BERRIES"] = 30.0
+	ResourceSys.use_colony(0); var h0: Vector2i = ColonySys.get_hall_tile(0)
+	var p: Vector2i = gc._find_free_tile_ring(platz.x, platz.y, gc.world, 4, 12); gc.world[p.x][p.y]["resource_node"] = {"type": "WOOD", "amount": 175.0, "max": 175.0, "depleted": false}
+	var q: Vector2i = gc._find_free_tile_ring(h0.x, h0.y, gc.world, 5, 14); var saege: BuildingEntity = BuildingSys.build_free("SAWMILL", q.x, q.y, gc.world, 0); gc.renderer.add_building(saege)
+	q = gc._find_free_tile_ring(h0.x, h0.y, gc.world, 7, 16); var bau: BuildingEntity = BuildingSys.build_free("HOUSE", q.x, q.y, gc.world, 0); bau.is_under_construction = true; bau.construction_progress = 0.0; gc.renderer.add_building(bau)
+	var meldungen: Array = []; var hoeren := func(t: String, _c: Color): meldungen.append(t)
+	GameState.notification_requested.connect(hoeren)
+	ok(not Auftraege.tun("arbeit", [p.x, p.y, "WOOD", 100]), "Der Auftrag ist nur für Gäste da")
+	for w in WorkGame.SPIELE: ok(Mehrspieler.arbeit_name(Mehrspieler.arbeit_zahl(w)) == w and Mitspieler.BEWEGUNG.has(w) and WorkGame.TAETIGKEIT.has(w), "Arbeit unterwegs und sichtbar: " + w)
+	netz.eroeffnen("Leander", "", false, PORT + 16); await bis(func(): return netz.stand == "drin", 5.0); var pid: int = _starte(netz.code, 9)
+	await bis(func(): return netz.spieler.keys().any(func(n): return n > 0 and netz.spieler[n]["bereit"]), 60.0); var g1: int = netz.spieler.keys().max(); var holz: int = _lager(dort, "WOOD")
+	_wunsch(g1, [dort, [["arbeit", p.x, p.y, "WOOD", 100], ["arbeit", -5, 99999, "WOOD", 100], ["arbeit", p.x, p.y, "QUATSCH", 100], ["streicheln", -7]]])
+	netz.spieler[g1]["tut"] = "WOOD"; netz.spieler[g1]["tut_seit"] = -99999; _wunsch(g1, [dort, [["arbeit", h0.x, h0.y, "WOOD", 100], ["arbeit", -5, 99999, "WOOD", 100]]]); netz.spieler[g1]["tut"] = ""
+	ok(_lager(dort, "WOOD") <= holz, "Ohne Arbeit, aus der Ferne oder Unsinn: kein Ertrag")
+	# Der Gastgeber arbeitet im selben Sägewerk
+	await bis(func(): return netz._figuren.has(g1), 20.0); var fig: Mitspieler = netz._figuren[g1]; ok(await bis(func(): return fig._anim.current_animation == "Chop" and fig._tut.text == "Holz spalten", 30.0), "Der Gastgeber sieht, was Mia tut")
+	await bis(func(): return netz.spieler[g1]["tut"] == "PLANKS", 60.0); ok(bau.construction_progress > 0.0, "Der Gast hat mitgebaut")
+	gc.innen.hinlaufen(saege); await bis(func(): return gc.innen.raum != null, 20.0); await ruhe(0.3); Input.action_press("move_up"); await bis(func(): return gc.innen.drinnen, 8.0); await ruhe(0.3); Input.action_release("move_up"); _an_die_arbeit()
+	ok(gc.innen.arbeit_starten(), "Beide arbeiten im selben Raum"); await ruhe(1.0); gc.innen._abrechnen(); ok("Zusammen" in gc.innen._hud._meldung.text, "Gastgeber: %s" % gc.innen._hud._meldung.text)
+	gc.innen._nachlauf = 60.0; await bis(func(): return meldungen.any(func(x): return "Mia hat dir geholfen" in x and "Bretter" in x), 20.0); ok(meldungen.any(func(x): return "Mia hat dir geholfen" in x and "Bretter" in x), "Der Gastgeber bekommt die Bretter des Gastes")
+	gc.innen._arbeit_ende(); gc.innen._hinausstellen()
+	if gc._fp_mode: gc._toggle_fp_mode()
+	GameState.set_game_speed(3.0); var t: TrainEntity = RailSys.trains[0]; await bis(func(): return t.state == "DWELL", 60.0); t.timer = 30.0
+	await bis(func(): return netz.spieler.has(g1) and netz.spieler[g1]["zug"] == t.id, 60.0); await ruhe(0.5); var lok: Node3D = gc._rail_renderer().get_loco_node(t); ok(fig.visible and fig.global_position.distance_to(lok.global_position) < 2.0, "Mia sitzt sichtbar im Führerhaus"); t.timer = minf(t.timer, 1.5)
+	RailSys.riding = t; await ruhe(0.2); ok(fig.global_position.distance_to(lok.global_position) > 1.0 or not fig.visible, "Fahre ich selbst mit, sitzt Mia auf dem Wagen"); RailSys.riding = null
+	await bis(func(): return not _lade(DATEI % 9).is_empty(), 100.0); var g: Dictionary = _lade(DATEI % 9)
+	if g.is_empty(): ok(false, "Gast hat keinen Bericht geschickt")
+	else:
+		print("       ", g)
+		ok(g["los"] and "nicht" in g["kurz"][0], "Zu kurz gearbeitet: kein Ertrag"); ok(g["lang"][0].begins_with("+") and g["holz2"] > g["holz"], "Gast fällt Holz: %s" % g["lang"][0])
+		ok(g["bau_los"] and g["bau"][0].begins_with("+"), "Gast baut mit: %s" % g["bau"][0]); ok(g["drin"] and "[E]" in g["hinweis"] and g["saege_los"] and "Zusammen" in g["saege"][0], "Gast sägt mit: %s" % g["saege"][0])
+		ok(g["sieht"][0] and "Bretter" in g["sieht"][1] and g["sieht"][2] == "Saw", "Gast sieht den Gastgeber sägen"); ok(g["texte"].any(func(x): return "Pause" in x) and g["texte"].any(func(x): return "🐹" in x), "Gast streichelt, beim zweiten Mal braucht es eine Pause")
+		ok(g["steigt_ein"] and g["sitzt"] and g["faehrt"][0] and g["faehrt"][1] > 0.5 and g["halt"] == "TRAIN_EXIT" and g["raus"], "Gast fährt mit und steigt aus"); ok(g["alarm"] == 0 and g["fehler"] == 0, "Gast: keine Abweichung, keine Fehler")
+	ok(meldungen.any(func(x): return "Mia hat dir geholfen" in x), "Der Gastgeber liest von der Hilfe")
+	netz.verlassen(); GameState.notification_requested.disconnect(hoeren); DirAccess.remove_absolute(ProjectSettings.globalize_path(DATEI % 9))
 	if OS.is_process_running(pid): OS.kill(pid)
 
 func _gastgeber() -> void:

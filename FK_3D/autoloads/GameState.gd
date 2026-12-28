@@ -113,3 +113,6 @@ func set_game_speed(speed: float) -> void:
 
 # Feature (v13.0, Tutorial-Pause): Flag für Tutorial-aktiv-Status
 var tutorial_active: bool = false
+
+## Gast, der gerade nichts verändern darf: schaut nur zu oder sucht noch einen Platz für seine Kolonie
+func nur_zuschauer() -> bool: return gast and (not gast_baut or gast_gruendet)
