@@ -7,19 +7,18 @@ func neues() -> Array: return [
 	"Im Pausenmenü öffnet „Mit Freunden spielen“ einen Raum. Du bekommst einen Code mit 8 Zeichen.",
 	"Bis zu drei Freunde treten im Hauptmenü mit diesem Code bei. Sie sehen deine Welt live.",
 	"Als Frettchen laufen alle zusammen herum. Über jedem steht der Name.",
-	"Gäste können noch nichts bauen und nicht in Gebäude gehen. Das kommt in den nächsten Stufen.",
+	"Der Schalter „Server über Tailscale“ ersetzt das Abtippen der Adresse. Sie wird nur beim ersten Mal gebraucht.",
+	"Alle Spieler haben dieselbe Farbe, den Unterschied macht der Name.",
+	"Gäste gehen jetzt auch in Gebäude. Bauen und arbeiten kommt in den nächsten Stufen.",
 	"Wer allein spielt, merkt von alldem nichts.",
 ]
 
 func liste() -> Array: return [
-	{"text": "Pausenmenü, „Mit Freunden spielen“, „Raum eröffnen“: Ein Code erscheint, darunter stehst du in der Liste."},
-	{"text": "Das Spiel ein zweites Mal starten, Hauptmenü, „Mit Freunden spielen“: mit dem Code und der Adresse 127.0.0.1 beitreten. Die Welt lädt und sieht gleich aus."},
-	{"text": "Beide wechseln zu „Als Frettchen“: Ihr seht euch am Rathaus stehen und laufen, mit Namen darüber.", "wo": "platz", "frettchen": true},
-	{"text": "Als Gastgeber etwas bauen: Beim Gast steht es kurz darauf auch da.", "wo": "platz"},
-	{"text": "Beim Gast laufen Frettchen flüssig, tragen Holz und arbeiten.", "wo": "wald"},
-	{"text": "Pause und 3x beim Gastgeber: Beim Gast ändert sich das Tempo mit."},
-	{"text": "Der Gastgeber schließt den Raum: Der Gast landet im Hauptmenü und liest, warum."},
-	{"text": "iPhone: beitreten und mitlaufen. Läuft es flüssig?"},
+	{"text": "Pausenmenü, „Mit Freunden spielen“: Der Schalter „Server über Tailscale“ ist da. Mit „Raum eröffnen“ klappt es ohne Abtippen."},
+	{"text": "Beim Beitreten gibt es denselben Schalter. Danach reicht der Raumcode."},
+	{"text": "Schalter aus, das Spiel ein zweites Mal starten, Adresse 127.0.0.1: geht weiterhin auch ohne Server."},
+	{"text": "Beide wechseln zu „Als Frettchen“: Name und Halstuch haben bei allen dieselbe Farbe.", "wo": "platz", "frettchen": true},
+	{"text": "Der Gast läuft auf ein Haus zu: Die Tür geht auf, er kommt hinein und wieder hinaus.", "wo": "platz", "frettchen": true},
 ]
 
 func welt() -> void:

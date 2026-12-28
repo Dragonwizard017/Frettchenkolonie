@@ -455,12 +455,10 @@ func _neben_rathaus() -> void:
 	p.teleport_to(ort); p.auf_den_boden(r); gc.set("_player_pos_valid", true)
 	var m: Vector3 = r.tile_to_world3d(h.x, h.y); gc.set("_cam_target", Vector3(m.x, 0.0, m.z)); gc.call("_apply_camera")
 
-## Beim Gast ist alles aus, was die Welt verändern würde. Räume kommen in einer späteren Stufe.
+## Beim Gast ist alles aus, was die Welt verändern würde. In Gebäude gehen darf er, nur dort arbeiten nicht (InteriorManager.ziel_ware).
 func _sperren(an: bool) -> void:
 	GameState.gast = an
 	if an: GameState.cancel_placement(); MenuManager.close_all()
-	var innen: Node = gc.get("innen")
-	if innen != null: innen.process_mode = Node.PROCESS_MODE_DISABLED if an else Node.PROCESS_MODE_INHERIT
 	for c in _gesperrt(): c.process_mode = Node.PROCESS_MODE_DISABLED if an else Node.PROCESS_MODE_INHERIT; c.visible = not an and (c.name != "BuildMenu" or GameState.is_playing())
 
 func _gesperrt() -> Array:
@@ -656,7 +654,7 @@ func _figuren_zeigen(dt: float) -> void:
 	for n in spieler:
 		if n == nr: continue
 		if not _figuren.has(n):
-			var m := Mitspieler.new(); m.name = "Mitspieler%d" % n; gc.add_child(m); m.einrichten(str(spieler[n]["name"]), n); _figuren[n] = m
+			var m := Mitspieler.new(); m.name = "Mitspieler%d" % n; gc.add_child(m); m.einrichten(str(spieler[n]["name"])); _figuren[n] = m
 		(_figuren[n] as Mitspieler).zeigen(spieler[n], dt)
 
 func _figur_weg(n: int) -> void:

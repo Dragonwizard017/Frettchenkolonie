@@ -330,7 +330,7 @@ func arbeitet() -> bool: return spiel != null
 
 ## Ware am nächsten Arbeitsplatz in Reichweite, "" = keiner
 func ziel_ware() -> String:
-	if not drinnen or raum == null or spiel != null: return ""
+	if not drinnen or raum == null or spiel != null or GameState.gast: return ""
 	var best: String = ""; var best_d: float = REICHWEITE
 	for w in InteriorData.WAREN.get(gebaeude.id, []):
 		var a: Transform3D = raum.global_transform * (raum.anker.get("Arbeit_" + str(w), Transform3D()) as Transform3D)

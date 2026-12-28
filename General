@@ -186,12 +186,13 @@ sind aber gültiges GDScript (von Godot selbst korrekt geparst):
 - **Aufbau:** Der Gastgeber rechnet alles, Gäste zeigen es nur. `systems/netz/Vermittler.gd` reicht Nachrichten weiter (Räume, Codes, Grenzen) und
   darf nichts anderes aus dem Spiel benutzen, damit er später allein auf einem Server laufen kann. `systems/netz/Mehrspieler.gd` hängt als Knoten am
   `GameController` (`gc.netz`), `rendering/Mitspieler.gd` zeigt die anderen Spieler, `ui/NetzPanel.gd` ist das Fenster im Hauptmenü und die Seite im Pausenmenü.
-- **Als Gast** ist `GameState.gast` wahr. Dann läuft `GameController._gast_process()` statt der Simulation. Bauen, Tempo, Speichern, Erfolge, Ziele, Innenräume
-  und Minispiele sind gesperrt. Neue Funktionen, die die Welt verändern, müssen das auch abfragen.
+- **Als Gast** ist `GameState.gast` wahr. Dann läuft `GameController._gast_process()` statt der Simulation. Bauen, Tempo, Speichern, Erfolge, Ziele
+  und Minispiele sind gesperrt, Innenräume darf er betreten. Neue Funktionen, die die Welt verändern, müssen das auch abfragen.
 - **Neue Daten übertragen:** Was im Spielstand steht, kommt beim Beitritt von selbst an. Was sich im Spiel ändert, braucht einen Eintrag in `_bloecke_pruefen()`
   und in `_neues_anwenden()`. Was sich ständig bewegt, gehört in `_takt_bauen()` und `_takt_anwenden()` (dort `WERTE` anpassen).
 - **Sicherheit:** Nur `bytes_to_var` (keine Objekte), nie `load()` mit empfangenen Pfaden, Größen und Zahlen immer prüfen. Vom Gast nimmt der Gastgeber nur
   dessen Position an (19 Bytes). Der Vermittler hört ohne den Schalter für das Heimnetz nur auf 127.0.0.1.
+- **Eigener Server:** Die Adresse steht nur in `user://netz.cfg` auf dem Gerät (Schalter „Server über Tailscale“), nie im Repo.
 - Ändert sich das Format, `Vermittler.FASSUNG` hochzählen. Test: `tools/Netz.tscn` (Störer, Gastgeber, zwei Gäste, Vergleich der Welten).
 
 ## Arbeit an der Quelle (seit v16.34)
