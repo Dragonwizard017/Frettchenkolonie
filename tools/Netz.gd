@@ -321,6 +321,10 @@ func _wiederkommen() -> void:
 	ok(SaveSys.save("netztest_wieder", gc), "Speichern"); netz.verlassen(); netz.bekannte = {}
 	ok(SaveSys.load_game("netztest_wieder", gc) and netz.bekannte.size() == 1, "Nach dem Laden kennt die Welt ihren Mitspieler")
 	var roh: String = FileAccess.get_file_as_string(SaveSys.SAVE_DIR + "netztest_wieder.json"); ok(not roh.contains("mia".md5_text()), "Der Schlüssel selbst steht nicht im Spielstand")
+	var datei: String = OS.get_user_data_dir() + "/netztest.fkw"
+	ok(SaveSys.export_fkw_file("netztest_wieder", datei) == "" and not (FKWCodec.decode(FileAccess.get_file_as_bytes(datei)).get("save", {"mitspieler": 1}) as Dictionary).has("mitspieler"), "Export aus der Weltauswahl: keine Mitspieler darin")
+	ok(SaveSys.export_current_fkw(gc, datei) == "" and not (FKWCodec.decode(FileAccess.get_file_as_bytes(datei)).get("save", {"mitspieler": 1}) as Dictionary).has("mitspieler"), "Export aus dem Pausenmenü: keine Mitspieler darin")
+	DirAccess.remove_absolute(datei)
 	GameState.set_state(GameState.State.PLAYING); netz.eroeffnen("Leander", "", false, port + 1); await bis(func(): return netz.stand == "drin", 5.0)
 	var d: WebSocketPeer = await _leitung("mia", true, port + 1); s = netz.spieler[1]
 	ok(s["baut"] and not s["bittet"] and s["farbe"] == 1 and Vector2(s["platz"].x, s["platz"].z).distance_to(Vector2(o.x, o.z)) < 0.2, "Am nächsten Tag: Recht, Farbe und Platz sind wieder da")

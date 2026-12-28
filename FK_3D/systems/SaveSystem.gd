@@ -282,6 +282,7 @@ func export_fkw_file(slot_name: String, out_path: String) -> String:
 	var data: Dictionary = read_save_dict(slot_name)
 	if data.is_empty():
 		return "Der Spielstand '%s' konnte nicht gelesen werden." % slot_name
+	data.erase("mitspieler")                          # die Namen der Freunde gehen beim Weitergeben niemanden etwas an
 	var buf: PackedByteArray = FKWCodec.encode(data)
 	if buf.is_empty():
 		return "Die Welt konnte nicht gepackt werden (keine Welt-Daten vorhanden)."

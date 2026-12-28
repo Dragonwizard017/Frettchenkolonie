@@ -186,7 +186,7 @@ func _raum_zeigen() -> void:
 	for n in _netz.spieler:
 		var z := HBoxContainer.new(); _liste.add_child(z)
 		var l := UITheme.lbl(str(_netz.spieler[n]["name"]) + ("" if n == 0 or _netz.spieler[n]["bereit"] else " (lädt)")); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; z.add_child(l)
-		l.add_theme_color_override("font_color", (FerretLook.spieler(n)["farbe"] as Color).lightened(0.25))
+		l.add_theme_color_override("font_color", (FerretLook.spieler(int(_netz.spieler[n]["farbe"]))["farbe"] as Color).lightened(0.25))
 		if n == 0: continue
 		if _netz.spieler[n]["bittet"]:
 			l.text += " möchte mitspielen"; l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
