@@ -223,12 +223,18 @@ func _save() -> void:
 func is_forward_plus() -> bool:
 	return RenderingServer.get_current_rendering_method() == "forward_plus"
 
+## Browser und Handy: So viel Sonne bekommt der Boden, damit er so hell ist wie am PC (gemessen). Ohne Schatten passt es von selbst.
+const BODEN_SONNE_HANDY: float = 0.42
+func sonne_schatten(an: bool) -> void:
+	RenderingServer.global_shader_parameter_set("boden_sonne", BODEN_SONNE_HANDY if an and RenderingServer.get_current_rendering_method() == "gl_compatibility" else 1.0)
+
 func _register_globals() -> void:
 	var defs: Array = [
 		["season_snow", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 0.0],
 		["season_grass_tint", RenderingServer.GLOBAL_VAR_TYPE_VEC3, Vector3.ONE],
 		["realism_enabled", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 0.0],
 		["realism_cloud_shadow", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 0.0],
+		["boden_sonne", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 1.0],
 	]
 	# (global_shader_parameter_get_list() ist Editor-only -> hier einfach hinzufügen;
 	#  ein Autoload-_init läuft pro Prozess genau einmal)

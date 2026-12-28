@@ -33,7 +33,7 @@ void fragment() {
 	if (!FRONT_FACING) NORMAL = -NORMAL;
 	NORMAL = normalize(mix(NORMAL, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz, 0.55 * (1.0 - 0.6 * korn)));   // weiches Licht, keine harten Blattkanten
 	vec3 c = farbe * mix(0.72, 1.0, oben);
-	c = c * c * (0.55 + 0.45 * c);                                                    // sRGB-Töne nach linear
+	if (!OUTPUT_IS_SRGB) c = c * c * (0.55 + 0.45 * c);      // sRGB-Töne nach linear. Browser und Handy rechnen gleich in sRGB, dort wären die Felder fast schwarz
 	ALBEDO = mix(c, vec3(0.88, 0.92, 0.98), season_snow * smoothstep(0.35, 0.9, oben) * 0.75);
 	ROUGHNESS = 0.9;
 	SPECULAR = 0.15;

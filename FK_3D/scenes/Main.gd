@@ -463,6 +463,7 @@ func _build_game_screen() -> void:
 	var dir_light := DirectionalLight3D.new(); dir_light.name = "Sun"
 	dir_light.rotation_degrees = Vector3(-55.0, 45.0, 0.0)
 	dir_light.shadow_enabled = true
+	GraphicsSettings.sonne_schatten(true)
 	_game_screen.add_child(dir_light)
 
 	var fill_light := DirectionalLight3D.new(); fill_light.name = "Fill"

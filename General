@@ -177,6 +177,9 @@ sind aber gültiges GDScript (von Godot selbst korrekt geparst):
 - **Minispiele:** Wischen bewegt nur, ausgelöst wird mit dem E-Knopf (sofort) oder kurzem Tippen (beim Loslassen).
 - **Tastatur im Browser:** `ui/WebTastatur.gd` legt ein echtes Eingabefeld der Webseite über das Spiel, sobald man mit dem Finger ein `LineEdit`
   oder `TextEdit` antippt. Beim Web-Export `experimental_virtual_keyboard` aus lassen, sonst kommen zwei.
+- **Farben in eigenen Shadern:** Browser und Handy (Compatibility) rechnen direkt in sRGB, der PC (Forward+) linear. Von Hand umgerechnete Farben
+  deshalb nur bei `!OUTPUT_IS_SRGB` umrechnen (siehe `crops.gdshader`), sonst werden sie auf dem Handy fast schwarz. Die Sonne mit Schatten
+  kommt dort als eigene Schicht dazu, ebener Boden wird zu hell: Boden-Shader dämpfen sie mit `boden_sonne` (`GraphicsSettings.sonne_schatten()`).
 - **Höhe der Frettchen:** Die Füße liegen im Modell bei 0, `WorldRenderer3D.FERRET_Y` ist deshalb fast 0. Der Spieler schaut aus `PlayerController.EYE_HEIGHT`.
 
 ## Arbeit an der Quelle (seit v16.34)
