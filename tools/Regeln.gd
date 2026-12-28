@@ -281,6 +281,18 @@ func _balance() -> void:
 	ok(sammler.get_local_storage_total() == 0.0 and str(sammler.get_problem().get("text", "")).begins_with("Pause"), "volle Vorräte: Beerensammler machen Pause und sagen es")
 	PopMgr._plenty[0] = false; sammler._collect(1.0, gc.world)
 	ok(sammler.get_local_storage_total() > 0.0, "danach sammeln sie weiter")
+	for g in PopMgr.ferrets: g.needs["water"] = 5.0
+	ResourceSys.water = 0.0; ResourceSys.water_capacity = 250.0
+	var bis_voll: float = 0.0
+	while bis_voll < 400.0 and ResourceSys.water < 5.0:                      # ein Brunnen für diese kleine Kolonie
+		bis_voll += 0.1; brunnen.is_active = true; ResourceSys.add_water(1.1 * 0.1)
+		for g in PopMgr.ferrets: g.needs["water"] = maxf(0.0, float(g.needs["water"]) - 0.043)
+		PopMgr._update_colony(0, PopMgr.ferrets, 0.1, false)
+	ok(bis_voll < 200.0, "nach großem Durst füllt sich der Tank wieder (nach %.0f s)" % bis_voll)
+	for i in 400:
+		for g in PopMgr.ferrets: g.needs["water"] = maxf(0.0, float(g.needs["water"]) - 0.043)
+		ResourceSys.water = 50.0; PopMgr._update_colony(0, PopMgr.ferrets, 0.1, false)
+	ok(PopMgr.ferrets.all(func(g): return float(g.needs["water"]) > 40.0), "auch gemächliches Trinken deckt den Bedarf")
 	DayNight.day_count = tag
 	for groesse in ["SMALL", "MEDIUM", "HUGE"]:
 		var arm: int = 0

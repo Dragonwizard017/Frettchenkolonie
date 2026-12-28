@@ -21,6 +21,7 @@ var assigned_workers: Array = []
 ## Feature: manuelle Arbeiter-Begrenzung über die Gebäude-UI. -1 = kein
 ## manuelles Limit (= max_workers gilt). Wird über set_worker_cap() gesetzt.
 var worker_cap: int = -1
+var water_rate: float = 0.0             # so viel Wasser fördert das Gebäude gerade je Sekunde (fürs Infofenster)
 var work_priority: int = 3
 var storage_capacity: float = 0.0
 var water_capacity: float = 0.0
@@ -342,7 +343,7 @@ func finish_rebuild() -> void:
 func update(dt: float, is_day: bool, world: Array) -> void:
 	if is_under_construction:
 		return
-	is_active = false
+	is_active = false; water_rate = 0.0
 	if btype == "DECO" or btype == "GRAVEYARD" or btype == "STORAGE" or btype == "DAM":
 		is_active = true
 		return
@@ -507,7 +508,9 @@ func _collect(dt: float, world: Array) -> void:
 		# Dürre senkt die Förderung immer noch stark (siehe DroughtSystem) -
 		# nur eben nie mehr auf hart Null für immer.
 		var level_factor: float = WELL_GROUNDWATER + avg_level
-		ResourceSys.add_water(base_rate * level_factor * (1.0 + level_bonus + waterwheel_boost))
+		var got: float = base_rate * level_factor * (1.0 + level_bonus + waterwheel_boost)
+		if dt > 0.0: water_rate = got / dt
+		ResourceSys.add_water(got)
 	elif collects_resource == "SCIENCE":
 		# Feature (Tech Tree): Wissenspunkte fliessen wie Wasser direkt in
 		# einen globalen Pool statt in ein lokales Lager - sie werden nicht
