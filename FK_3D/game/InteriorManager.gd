@@ -31,6 +31,7 @@ func _tuer_ton(auf: bool) -> void:
 	_ton.volume_db = linear_to_db(maxf(0.0001, SoundSys.sfx_vol)); _ton.play()
 
 func setup(controller: Node, p: PlayerController) -> void:
+	add_to_group("innen")
 	gc = controller; player = p
 	add_to_group("innenraeume")
 	process_priority = 200; process_physics_priority = 200     # nach dem Spieler
@@ -349,6 +350,8 @@ func hinweis() -> String:
 ## Beim Mitbauen: wohin geht die Arbeit?
 func _wofuer(w: String) -> String:
 	if WorkRewards.ist_laune(w): return " für alle Frettchen, dazu Feststimmung (alle arbeiten schneller)"
+	if w == "SEED": return " im Umkreis der Försterei"
+	w = WorkRewards._echt(w)
 	if w == "PACK": return " aus den Betrieben ins Lager" if WorkRewards.abzuholen(gebaeude.colony_id) >= 1.0 else ", die beim Aufräumen auftauchen"
 	if w != "BUILD": return ""
 	var s: BuildingEntity = WorkRewards.baustelle(gebaeude)
@@ -370,7 +373,7 @@ func arbeit_starten() -> bool:
 	return true
 
 static func _voll_text(w: String) -> String:
-	return "Der Wasserspeicher ist voll" if w in ["WATER", "PUMP"] else "Das Lager ist voll"
+	return "Der Wasserspeicher ist voll" if WorkRewards._echt(w) in ["WATER", "PUMP"] else "Das Lager ist voll"
 
 func _beginnen(w: String, grenze: float, auge: Vector3) -> void:
 	ware = w; _grenze = grenze; spiel.name = "Minispiel"

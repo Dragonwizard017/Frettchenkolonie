@@ -31,7 +31,7 @@ PAL = {
     "Leaves03": "4F7F45", "Leaves04": "679A4E", "Trunk4": "8A5A38",
     # Innenraeume (gen_innen.py): Fensterscheibe (leuchtet im Spiel je nach Tageszeit), Dielen, Bodensteine, Teppich
     "M_Scheibe": "FFF0C4", "M_Diele": "C4925C", "M_Platte": "A8967F", "M_Teppich": "B8503F",
-    "M_Suppe": "D98236", "M_Kristall": "6FD6E8", "M_Kristall2": "B58CF0",
+    "M_Suppe": "D98236", "M_Kristall": "6FD6E8", "M_Kristall2": "B58CF0", "M_Nacht": "2F3A63",
 }
 
 

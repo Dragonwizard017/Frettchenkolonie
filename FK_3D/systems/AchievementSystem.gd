@@ -133,6 +133,22 @@ const ACHIEVEMENTS: Dictionary = {
 		"icon": "🧺", "category": "SPIELER", "condition_type": "stat_threshold", "reward": "",
 		"unlocks_accessory": "BANDANA"
 	},
+	"PLAYER_ROOM_FIRST": {
+		"name": "Hereinspaziert", "desc": "Im Frettchenmodus zum ersten Mal durch eine Haustür gelaufen.",
+		"icon": "🚪", "category": "SPIELER", "condition_type": "event_flag", "reward": ""
+	},
+	"PLAYER_ROOMS_20": {
+		"name": "Gern gesehener Gast", "desc": "20 verschiedene Gebäude von innen gesehen.",
+		"icon": "🏡", "category": "SPIELER", "condition_type": "stat_threshold", "reward": ""
+	},
+	"PLAYER_JOBS_12": {
+		"name": "Hansdampf in allen Gassen", "desc": "12 verschiedene Arbeiten selbst erledigt.",
+		"icon": "🧤", "category": "SPIELER", "condition_type": "stat_threshold", "reward": ""
+	},
+	"PLAYER_JOBS_ALL": {
+		"name": "Meister aller Pfoten", "desc": "Jede Arbeit der Kolonie mindestens einmal selbst erledigt.",
+		"icon": "👑", "category": "SPIELER", "condition_type": "stat_threshold", "reward": ""
+	},
 	"PLAYER_TRAIN_RIDE": {
 		"name": "Fahrgast", "desc": "Im Frettchenmodus zum ersten Mal in einem Zug mitgefahren.",
 		"icon": "🚂", "category": "SPIELER", "condition_type": "event_flag", "reward": ""
@@ -212,6 +228,8 @@ var player_nodes_depleted: int = 0
 var player_tiles_visited: Dictionary = {}   # Set: "tx,ty" -> true
 var player_minigames_perfect: int = 0
 var player_hard_landings: int = 0
+var player_rooms: Dictionary = {}           # v16.29: Gebäudeart -> true, schon von innen gesehen
+var player_jobs: Dictionary = {}            # v16.29: Ware/Aufgabe -> true, schon selbst gemacht
 var manual_driver_stops: int = 0   # v16.8: eigene Halte im Zug (Erfolg "Lokführer")
 
 func init() -> void:
@@ -233,6 +251,8 @@ func init() -> void:
 	player_minigames_perfect = 0
 	player_hard_landings = 0
 	manual_driver_stops = 0
+	player_rooms = {}
+	player_jobs = {}
 
 func _ready() -> void:
 	GameState.ferret_born.connect(_on_ferret_born)
@@ -418,13 +438,18 @@ func report_manual_stop() -> void:
 	manual_driver_stops += 1
 	if manual_driver_stops >= 25: _unlock("PLAYER_LOCO_25")
 
-## Wird von GameController._on_minigame_finished() nach jedem erfolgreich
-## abgeschlossenen Minispiel aufgerufen. "reward" ist bereits inkl. evtl.
-## Zauberhut-/Medaille-Boosts (Reihenfolge in GameController: erst Boosts auf
-## reward anwenden, DANN hier melden - "gesammelte Ressourcen" soll den
-## tatsächlich erhaltenen Betrag zählen). "is_perfect" = bestmögliches
-## Ergebnis (reward nahe max_reward).
-func report_player_minigame(reward: float, is_perfect: bool, is_winter: bool) -> void:
+## v16.29: Das Spieler-Frettchen ist durch eine Tür gegangen (GameController, InteriorManager.gewechselt).
+func report_player_room(gebaeude: String) -> void:
+	player_rooms[gebaeude] = true
+	_unlock("PLAYER_ROOM_FIRST")
+	if player_rooms.size() >= 20: _unlock("PLAYER_ROOMS_20")
+
+## Nach jedem abgeschlossenen Minispiel (GameController, InteriorManager.fertig_gearbeitet). "reward" = was wirklich gutgeschrieben wurde,
+## "is_perfect" = fast fehlerfrei, "job" = Ware oder Aufgabe (Schlüssel aus WorkGame.SPIELE).
+func report_player_minigame(reward: float, is_perfect: bool, is_winter: bool, job: String = "") -> void:
+	if job != "": player_jobs[job] = true
+	if player_jobs.size() >= 12: _unlock("PLAYER_JOBS_12")
+	if player_jobs.size() >= WorkGame.SPIELE.size(): _unlock("PLAYER_JOBS_ALL")
 	player_minigames_completed += 1
 	player_resources_collected += reward
 	if is_winter: player_winter_resources += reward
@@ -460,6 +485,8 @@ func serialize() -> Dictionary:
 		"player_tiles_visited": player_tiles_visited.duplicate(),
 		"player_minigames_perfect": player_minigames_perfect,
 		"player_hard_landings": player_hard_landings,
+		"player_rooms": player_rooms.duplicate(),
+		"player_jobs": player_jobs.duplicate(),
 		"manual_driver_stops": manual_driver_stops,   # v16.8
 	}
 
@@ -485,4 +512,6 @@ func deserialize(data) -> void:
 	player_tiles_visited = (d.get("player_tiles_visited", {}) as Dictionary).duplicate()
 	player_minigames_perfect = int(d.get("player_minigames_perfect", 0))
 	player_hard_landings = int(d.get("player_hard_landings", 0))
+	player_rooms = (d.get("player_rooms", {}) as Dictionary).duplicate()
+	player_jobs = (d.get("player_jobs", {}) as Dictionary).duplicate()
 	manual_driver_stops = int(d.get("manual_driver_stops", 0))   # v16.8; alte Saves = 0

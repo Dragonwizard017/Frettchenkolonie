@@ -117,6 +117,33 @@ func gut(g: WorkGame, ware: String) -> Array:
 			var x: float = float(g.HUELSEN[g.huelse])
 			var z: Vector2 = Vector2(x, 0.40) if g.ort.x > 0.30 else Vector2(0.35, 0.74) if g.ort.y > 0.69 else Vector2(g.ort.x + 0.12, 0.74)
 			return [g.zeiger_fuer(g.ort + (z - g.ort).limit_length(0.075)), false]      # nie schneller als 0,8 m/s
+		"HIDE": return [Vector2(g.stelle() - 1.0, 0), g.phase == "raten" and g.wahl == g.stelle()]
+		"SEED":                                                          # vorausrechnen, wo der Samen landet, und gegenhalten
+			if not g.fliegt: return [Vector2.ZERO, false]
+			return [Vector2(clampf(((g.topf_x(g.ziel) - g.x) * 4.0 - g._vx * 0.6 - g.wind) / g.SCHUB, -1, 1), 0), false]
+		"CRADLE": return [Vector2.ZERO, g.moment() and g.weite < 0.29]
+		"SPOT": return [g.zeiger_fuer(g.ort), g.kunst > 0.0 and g.kunst < 0.9 and not g._geworfen]
+		"STARS": return [g.zeiger_fuer(g.sterne[g.weg]) if g.weg < g.laenge else g.zeiger, g.bereit() and g.nah == g.weg and fmod(g.zeit, 0.7) < 0.05]
+		"PLAN":
+			for i in g.loesung:
+				if not (g.loesung[i] as Array).has(g.dreh[i]): return [g.zeiger_fuer(i), g.bereit() and g.wahl == i and fmod(g.zeit, 0.45) < 0.05]
+			return [g.zeiger, false]
+		"SHUNT": return [Vector2(0, 1.0 - g.naechster()) if g.naechster() >= 0 else g.zeiger, false]
+		"RINGS": return [Vector2(float(g.PFLOECKE[g.ziel].x) / g.WEIT, 0), g.bereit() and g.fall().distance_to(g.PFLOECKE[g.ziel]) < 0.06]
+		"CANDLE":
+			if g.ziel >= 0: return [Vector2(g.ziel / 2.0 - 1.0, 0), false]
+			var aus: int = g.brennt.find(false)
+			return [Vector2(aus / 2.0 - 1.0, 0) if aus >= 0 else g.zeiger, aus >= 0 and g.wahl == aus]
+		"POLISH":
+			if g.flecken.is_empty(): return [g.zeiger, false]
+			var f: Dictionary = g.flecken[0]
+			for k in g.flecken:
+				if float(k["rest"]) < float(f["rest"]): f = k
+			return [g.zeiger_fuer((f["p"] as Vector2) + Vector2((0.045 if ordner == "" else 0.10) * sin(g.zeit * 14.0), 0.0)), false]
+		"SLUICE":
+			var h: float = g.soll
+			var t: float = sqrt(clampf(0.36 * g.bedarf * h / (1.7 * (g.OBERWASSER - h)) + (h - g.stand) * 3.0, 0.0, 1.0))
+			return [Vector2(0, t * 2.0 - 1.0), false]
 	return [Vector2.ZERO, false]
 
 func planlos(g: WorkGame) -> Array: return [Vector2(sin(g.zeit * 1.7), cos(g.zeit * 2.3)), randf() < 0.05]
@@ -141,10 +168,13 @@ func _ready() -> void:
 	for id in InteriorData.WAREN:
 		for w in InteriorData.WAREN[id]:
 			nr += 1
-			if a.size() < 2 or str(w) in a[1].split(",") or ("/" in a[1] and nr % int(a[1].get_slice("/", 1)) == int(a[1].get_slice("/", 0)) - 1): await _im_raum(str(id), str(w))
+			if a.size() < 2 or str(w) in a[1].split(",") or ("/" in a[1] and not a[1].begins_with("h/") and nr % int(a[1].get_slice("/", 1)) == int(a[1].get_slice("/", 0)) - 1): await _im_raum(str(id), str(w))
 	if a.size() < 2 or ("WATER_brunnen") in a[1].split(","): await _am_brunnen()
+	var hr: int = -1
 	for id in InteriorData.AM_HAUS:
-		if id != "WELL" and (a.size() < 2 or ("haus_" + id) in a[1].split(",")): await _am_haus(id)
+		if id == "WELL": continue
+		hr += 1
+		if a.size() < 2 or ("haus_" + id) in a[1].split(",") or ("h/" in a[1] and hr % int(a[1].get_slice("/", 2)) == int(a[1].get_slice("/", 1)) - 1): await _am_haus(id)
 	for w in ["WOOD", "STONE", "BERRIES", "WATER", "IRON", "BUILD"]:
 		if a.size() < 2 or (w + "_draussen") in a[1].split(","): await _draussen(w)
 	print("[TEST] FERTIG - %d Fehler" % fehler); get_tree().quit(1 if fehler > 0 else 0)
@@ -316,6 +346,39 @@ func _aufgaben() -> void:
 	var e3: Dictionary = WorkRewards.abrechnen(lager, "PACK", 1.0, 25.0)
 	ok(bool(e3["voll"]) and absf(saege.get_local_storage_total() - 20.0) < 0.1, "PACK: volles Lager, der Rest bleibt im Sägewerk")
 	saege.local_storage = {}; ResourceSys.storage_capacity = 30000.0
+	# Eigene Spiele, dieselbe Wirkung: Rangieren holt Ware, Schleuse gibt Wasser, Plan bringt Baufortschritt, Sternbilder geben Wissen
+	saege.local_storage = {"PLANKS": 9.0}; ResourceSys.resources["PLANKS"] = 0.0
+	var bhf: BuildingEntity = haus("STATION"); WorkRewards.abrechnen(bhf, "SHUNT", 1.0, float(WorkRewards.moeglich(bhf, "SHUNT")["menge"]))
+	ok(absf(float(ResourceSys.resources["PLANKS"]) - 9.0) < 0.1 and WorkRewards.platz(bhf, "SHUNT") > 1000.0, "SHUNT: 9 Bretter abgeholt"); saege.local_storage = {}
+	var damm: BuildingEntity = haus("DAM"); ResourceSys.water = 0.0; var wm: float = float(WorkRewards.moeglich(damm, "SLUICE")["menge"])
+	WorkRewards.abrechnen(damm, "SLUICE", 1.0, wm); ok(wm >= 50.0 and absf(ResourceSys.water - roundf(wm)) < 1.6, "SLUICE: %.0f Wasser" % ResourceSys.water)
+	var gilde: BuildingEntity = haus("ENGINEERS_GUILD"); var grube: BuildingEntity = baugrube(); grube.colony_id = gilde.colony_id
+	WorkRewards.abrechnen(gilde, "PLAN", 1.0, float(WorkRewards.moeglich(gilde, "PLAN")["menge"])); var bau: float = 0.0
+	for q in BuildingSys.get_construction_sites(): bau += (q as BuildingEntity).construction_progress
+	ok(bau > 1.0, "PLAN: Baustellen sind %.0f weiter" % bau)
+	var warte: BuildingEntity = haus("OBSERVATORY"); ResourceSys.science = 0.0
+	WorkRewards.abrechnen(warte, "STARS", 1.0, float(WorkRewards.moeglich(warte, "STARS")["menge"])); ok(ResourceSys.science >= 19.0, "STARS: ohne Nebel %.0f Wissen" % ResourceSys.science)
+	# Försterei: pflanzt echte Bäume, nur auf freiem Waldboden
+	var forst: BuildingEntity = haus("FORESTER"); var boden: Array = []
+	for x in range(-3, 4):
+		for y in range(-3, 4):
+			var k: Dictionary = gc.world[forst.tile_x + x][forst.tile_y + y]
+			if k.get("building") == null: k["biome"] = "FOREST"; k["resource_node"] = null
+	boden = forst.freier_waldboden(gc.world, 0.6)
+	var platz_: float = float(WorkRewards.moeglich(forst, "SEED")["menge"]); var se: Dictionary = WorkRewards.abrechnen(forst, "SEED", 1.0, platz_)
+	var baeume: int = boden.size() - forst.freier_waldboden(gc.world, 0.6).size()
+	ok(is_equal_approx(platz_, WorkRewards.BAEUME) and baeume == int(se["menge"]) and baeume >= 8, "SEED: %d Bäume gepflanzt" % baeume)
+	for q in forst.freier_waldboden(gc.world, 2.0): (q as Dictionary)["resource_node"] = {"type": "WOOD", "amount": 100.0, "max_amount": 100.0, "regen_timer": 0.0, "depleted": false}
+	ok(not (WorkRewards.moeglich(forst, "SEED")["fehlt"] as Array).is_empty(), "SEED: ist alles bewachsen, sagt das Spiel es vorher")
+	var trost: BuildingEntity = haus("GRAVEYARD"); PopMgr.feste = {}
+	ok(WorkRewards.fest_text(WorkRewards.abrechnen(trost, "CANDLE", 1.0, WorkRewards.LAUNE_RUNDE)).contains("Zuversicht"), "CANDLE: spendet Zuversicht, kein Fest"); PopMgr.feste = {}
+	# Erfolge
+	AchievementSys.init()
+	for r in InteriorData.RAUM: AchievementSys.report_player_room(r)
+	for w in WorkGame.SPIELE: AchievementSys.report_player_minigame(1.0, false, false, w)
+	ok(["PLAYER_ROOM_FIRST", "PLAYER_ROOMS_20", "PLAYER_JOBS_12", "PLAYER_JOBS_ALL"].all(func(q): return q in AchievementSys.unlocked), "Erfolge fürs Hineingehen und Mitarbeiten")
+	var ad: Dictionary = JSON.parse_string(JSON.stringify(AchievementSys.serialize())); AchievementSys.init(); AchievementSys.deserialize(ad)
+	ok(AchievementSys.player_jobs.size() == WorkGame.SPIELE.size() and AchievementSys.player_rooms.size() == InteriorData.RAUM.size(), "Erfolge: Fortschritt auch nach dem Laden"); AchievementSys.init()
 	# Laune und Feststimmung
 	var frett: FerretEntity = PopMgr.ferrets[0]; var alt: float = float(frett.needs["happiness"])
 	for f in PopMgr.ferrets: (f as FerretEntity).needs["happiness"] = 40.0
@@ -465,7 +528,7 @@ func _am_haus(id: String) -> void:
 	var d: Vector3 = im._feld.global_position - gc.renderer.tile_to_world3d(b.tile_x, b.tile_y); d.y = 0.0
 	ok(d.length() > 1.2, "%s: Arbeitsplatz steht vor dem Gebäude (%.1f m)" % [id, d.length()])
 	var weg: Array = im._gewaechse.duplicate()
-	if ordner == "": await _abbruch(im, p, "WATER" if w == "PUMP" else w, false)
+	if ordner == "": await _abbruch(im, p, w, false)
 	else: await _vorspielen(im, w, "haus_" + id)
 	ok(im._gewaechse.is_empty() and weg.all(func(n): return n.visible), "%s: %d Bäume und Büsche machten Platz und sind wieder da" % [id, weg.size()])
 	ok(im._feld == null and im._haus == null, "%s: abgeräumt" % id)
@@ -535,9 +598,9 @@ func _im_raum(id: String, w: String) -> void:
 	else: await _vorspielen(im, w)
 
 func bestand(w: String) -> float:
-	if w in ["PACK", "DANCE", "BATH", "STAMP", "SCOUT"]: return 0.0
+	if WorkRewards.ist_laune(w) or WorkRewards._echt(w) in ["PACK", "SCOUT", "BUILD", "SEED"]: return 0.0
 	if w == "BEETE": w = "BERRIES"
-	return ResourceSys.water if w in ["WATER", "PUMP"] else (ResourceSys.science if w == "SCIENCE" else float(ResourceSys.resources.get(w, 0.0)))
+	return ResourceSys.water if w in ["WATER", "PUMP", "SLUICE"] else (ResourceSys.science if w == "SCIENCE" else float(ResourceSys.resources.get(w, 0.0)))
 
 func laeuft_dauerton(im: InteriorManager) -> bool:
 	for t: AudioStreamPlayer in im._toene:

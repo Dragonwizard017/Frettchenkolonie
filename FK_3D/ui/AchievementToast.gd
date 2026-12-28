@@ -8,8 +8,20 @@ extends Control
 const DISPLAY_DURATION := 3.0
 
 func _ready() -> void:
-	AchievementSys.achievement_unlocked_toast.connect(_show_toast)
+	AchievementSys.achievement_unlocked_toast.connect(func(id: String): _wartend.append(id); set_process(true))
+	set_process(false)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+## v16.29: einer nach dem anderen, und nie mitten in ein laufendes Minispiel hinein
+var _wartend: Array = []
+var _zeigt: Control = null
+
+func _process(_dt: float) -> void:
+	if _wartend.is_empty(): set_process(false); return
+	if is_instance_valid(_zeigt): return
+	var im: InteriorManager = get_tree().get_first_node_in_group("innen") as InteriorManager
+	if im != null and im.arbeitet(): return
+	_show_toast(str(_wartend.pop_front()))
 
 func _show_toast(id: String) -> void:
 	if not AchievementSys.ACHIEVEMENTS.has(id): return
@@ -43,7 +55,7 @@ func _show_toast(id: String) -> void:
 	name_lbl.add_theme_color_override("font_color", UITheme.C_ACCENT_HI)
 	vb.add_child(name_lbl)
 
-	add_child(panel)
+	add_child(panel); _zeigt = panel
 	# Zentriert, etwas oberhalb der Bildschirmmitte - deutlich sichtbar, aber
 	# ohne die normale Notification-Zeile darunter zu verdecken (siehe
 	# NotificationLayer.gd, das ab y=80 nach unten wächst).

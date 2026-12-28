@@ -342,7 +342,7 @@ const NODES: Dictionary = {
 	# Minispiele mit dem Tech Tree verknüpfen - vorher hatte Forschung
 	# überhaupt keinen Effekt auf sie. Jeder gibt +15% Ertrag aus JEDEM
 	# Minispiel (stapelt sich additiv, siehe get_global_bonus("minigame_
-	# reward_mult") in MinigameOverlay._finish_current()); alle 6 zusammen
+	# reward_mult") in WorkRewards); alle 6 zusammen
 	# also +90% - ein spürbares Spätspiel-Ziel für Vielspieler.
 	"FORESTRY_11": {
 		"name": "Erfahrene Fäller-Hände", "icon": "🪚", "desc": "Jahrzehntelange Übung beim Holzfällen zahlt sich auch beim Sammeln per Hand aus - mehr Ertrag aus jedem Minispiel.",
@@ -629,7 +629,7 @@ func apply_building_bonuses(b) -> void:
 #   growth_happiness_threshold_reduction, warehouse_search_range_bonus,
 #   health_regen_bonus, growth_rate_bonus, mortality_reduction,
 #   day_length_extend, wood_regen_speed, newborn_health_bonus,
-#   minigame_reward_mult (v14.2, siehe MinigameOverlay._finish_current())
+#   minigame_reward_mult (v14.2, siehe WorkRewards)
 # ══════════════════════════════════════════════════════════════════════════════
 func get_global_bonus(key: String) -> float:
 	var total: float = 0.0

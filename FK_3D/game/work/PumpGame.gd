@@ -23,7 +23,7 @@ var _wort: String = "Ganz hinunterdrücken"
 func _init() -> void:
 	blickpunkt = Vector3(0.05, 0.60, 0.0); feld_kamera = Vector3(0.0, 1.05, 1.95)
 
-func hilfe() -> String: return "Maus auf und ab oder ▲ ▼ im Wechsel: ganz hinunter, ganz hinauf, nicht hetzen"
+func hilfe() -> String: return "Maus auf und ab oder Pfeiltasten im Wechsel: ganz hinunter, ganz hinauf, nicht hetzen"
 func meldung() -> String: return "%s   Druck %d %%" % [_wort, roundi(druck * 100.0)]
 func verlauf() -> float: return maxf(zeit / dauer, float(gezogen) / zuege)
 func guete() -> float: return clampf(geliefert / (zuege * 0.88), 0.0, 1.0)

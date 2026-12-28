@@ -5,7 +5,7 @@ extends Node3D
 
 signal klang(name: String, hoehe: float)
 
-const REQUISITEN: Array = ["res://assets/innen/requisiten.glb", "res://assets/innen/requisiten_dorf.glb", "res://assets/innen/requisiten_eisen.glb"]
+const REQUISITEN: Array = ["res://assets/innen/requisiten.glb", "res://assets/innen/requisiten_dorf.glb", "res://assets/innen/requisiten_eisen.glb", "res://assets/innen/requisiten_abschluss.glb"]
 const SPIELE: Dictionary = {
 	"PLANKS": "res://game/work/SawGame.gd",
 	"STEW": "res://game/work/StewGame.gd",
@@ -34,6 +34,17 @@ const SPIELE: Dictionary = {
 	"STEEL": "res://game/work/BlastGame.gd",
 	"MACHINES": "res://game/work/GearGame.gd",
 	"DYNAMITE": "res://game/work/PowderGame.gd",
+	"HIDE": "res://game/work/HideGame.gd",
+	"SEED": "res://game/work/SeedGame.gd",
+	"CRADLE": "res://game/work/CradleGame.gd",
+	"SPOT": "res://game/work/SpotGame.gd",
+	"STARS": "res://game/work/StarsGame.gd",
+	"PLAN": "res://game/work/PlanGame.gd",
+	"SHUNT": "res://game/work/ShuntGame.gd",
+	"RINGS": "res://game/work/RingsGame.gd",
+	"CANDLE": "res://game/work/CandleGame.gd",
+	"POLISH": "res://game/work/PolishGame.gd",
+	"SLUICE": "res://game/work/SluiceGame.gd",
 }
 const TAETIGKEIT: Dictionary = {"PLANKS": "Bretter sägen", "STEW": "Eintopf rühren", "BREAD": "Brot backen",
 	"COOKED_MEAT": "Braten drehen", "FOOD": "Bunte Schalen füllen", "IRON": "Erzader erlauschen",
@@ -41,7 +52,9 @@ const TAETIGKEIT: Dictionary = {"PLANKS": "Bretter sägen", "STEW": "Eintopf rü
 	"TOOLS": "Heiß schmieden", "SCIENCE": "Versuchsreihe mischen", "BUILD": "Balken einpassen",
 	"WHEAT": "Weizen worfeln", "MEAT": "Ruhige Pfote am Bogen", "PUMP": "Im Takt pumpen", "PACK": "Kisten packen",
 	"DANCE": "Im Takt tanzen", "BATH": "Badewasser mischen", "STAMP": "Anträge stempeln", "BEETE": "Beete pflegen", "SCOUT": "Ausschau halten",
-	"COAL": "Loren beladen", "IRON_BARS": "Eisen gießen", "STEEL": "Blasebalg treten", "MACHINES": "Räderwerk bauen", "DYNAMITE": "Pulver abfüllen"}
+	"COAL": "Loren beladen", "IRON_BARS": "Eisen gießen", "STEEL": "Blasebalg treten", "MACHINES": "Räderwerk bauen", "DYNAMITE": "Pulver abfüllen",
+	"HIDE": "Sockenversteck spielen", "SEED": "Samen landen lassen", "CRADLE": "Wiege schaukeln", "SPOT": "Scheinwerfer führen", "STARS": "Sternbilder verbinden", "PLAN": "Rohrplan legen",
+	"SHUNT": "Wagen rangieren", "RINGS": "Ringe werfen", "CANDLE": "Lichter hüten", "POLISH": "Tafel putzen", "SLUICE": "Schleuse regeln"}
 
 var dauer: float = 25.0
 var zeit: float = 0.0
