@@ -373,6 +373,76 @@ def eingang_district_gate():
         ball(0.026, (s * BR, 0.47, 0.025), "M_Gelb", 0.8, 8)
 
 
+# ── Eisen- und Eisenbahnzeit ────────────────────────────────────────────────
+
+def schienen():
+    for s in (-1, 1):
+        box((0.028, 0.02, 0.34), (s * 0.13, 0.008, 0.17), "M_Metall", 0.004, 1)
+    for z in (0.08, 0.24):
+        box((0.42, 0.02, 0.06), (0, 0.002, z), "M_Holz", 0.006, 1)
+
+
+def eingang_coal_mine():
+    felseingang("M_FelsDunkel")
+    stock("M_Dunkel")
+    schienen()
+    for s in (-1, 1):
+        box((0.11, 0.84, 0.13), (s * 0.375, 0.41, -0.05), "M_Balken", 0.03, 1, rot=(0, 0, s * 4))
+        fels(s * 0.52, 0.0, 0.02, 0.10, "M_Kohle", 0.8, 9)
+        fels(s * 0.60, 0.0, -0.10, 0.08, "M_Kohle", 0.8, 9)
+        fels(s * 0.50, 0.55, -0.10, 0.07, "M_Kohle", 0.9, 9)
+    box((0.96, 0.13, 0.15), (0, 0.84, -0.04), "M_Balken", 0.03, 1)
+    gross((0, 0, -0.10), 90, lambda: roof(R, 0.42, 0.54, 0.88, 1.18, 2, thick=0.07, sag=0.0, spalten=2), 1.0)
+    for s in (-1, 1):                                                   # Schlaegel und Eisen
+        box((0.020, 0.24, 0.018), (0, 0.98, 0.10), "M_Hellholz", 0.004, 1, rot=(0, 0, s * 45))
+        box((0.10, 0.045, 0.030), (s * 0.075, 1.055, 0.105), "M_Metall", 0.006, 1, rot=(0, 0, -s * 45))
+    lampe(0.30, 0.50, 0.03)
+
+
+def ziegelbau(dach, zeichen_):
+    vorbau("M_Ziegel", dach, "M_Ziegel", pfosten="M_Stein")
+    for i in range(7):                                                  # gemauerter Bogen um die Tuer
+        a = math.pi * (i + 0.5) / 7
+        box((0.085, 0.10, 0.05), (0.345 * math.cos(a) * 0.98, TUER_H + 0.315 * math.sin(a), -0.012), "M_Stein" if i % 2 else "M_Platte", 0.012, 1, rot=(0, 0, math.degrees(a) - 90))
+    zeichen_()
+
+
+def eingang_smelter():
+    def z():                                                            # Flamme ueber einem Barren
+        box((0.20, 0.045, 0.03), (0, 0.80, 0.0), "M_Metall", 0.008, 1, top=0.8)
+        lathe([(0, 0.83), (0.048, 0.86), (0.032, 0.92), (0, 0.99)], (0, 0, 0.0), "M_Glut", 9)
+    ziegelbau(B, z)
+
+
+def eingang_blast_furnace():
+    def z():
+        lathe([(0.075, 0.77), (0.055, 0.86), (0.045, 0.93), (0.055, 0.945), (0, 0.945)], (0, 0, 0.0), "M_Dunkel", 12)
+        lathe([(0, 0.94), (0.035, 0.955), (0.022, 1.0), (0, 1.04)], (0, 0, 0.0), "M_Glut", 8)
+    ziegelbau(B, z)
+    for s in (-1, 1):                                                   # Eisenbaender wie am Ofen
+        for y in (0.20, 0.52):
+            box((0.02, 0.045, TIEF - 0.10), (s * (BR + 0.012), y, -TIEF / 2 - 0.02), "M_Dunkel", 0.004, 1)
+
+
+def eingang_machine_factory():
+    def z():
+        rod(0.075, 0.025, (0, 0.88, 0.0), "M_Gelb", "z", 16, 0.004)
+        for i in range(9):
+            a = math.tau * i / 9
+            box((0.038, 0.034, 0.024), (0.082 * math.cos(a), 0.88 + 0.082 * math.sin(a), 0.0), "M_Gelb", 0.004, 1, rot=(0, 0, math.degrees(a)))
+        rod(0.024, 0.035, (0, 0.88, 0.004), "M_Dunkel", "z", 9, 0)
+    ziegelbau(B, z)
+
+
+def eingang_dynamite_workshop():
+    vorbau("M_Fels", B, "M_Holz")
+    for k, m, d in ((1.0, "M_Dunkel", 0.012), (0.80, "M_Gelb", 0.020)):  # Warndreieck
+        finish(mesh("Warn", [(a * k, 0.875 + b * k, c) for c in (-0.01, d) for a, b in ((-0.125, -0.085), (0.125, -0.085), (0, 0.125))], [(0, 1, 2), (3, 4, 5), (0, 1, 4, 3), (1, 2, 5, 4), (2, 0, 3, 5)]), 0, 1, m)
+    lathe([(0, 0.82), (0.026, 0.845), (0.016, 0.885), (0, 0.93)], (0, 0, 0.022), "M_Rot", 8)
+    for i in range(3):                                                  # Pulverfaesser neben der Tuer
+        fass(0.52, 0.0, -0.10 - 0.24 * i, 0.10, 0.24, "M_Rot")
+
+
 def tuerblatt(m, beschlag="M_Dunkel", bretter=False):
     x = TUER_R
     bogen(x, 0.008, 0.025, TUER_R, TUER_H - 0.008, 0.045, m)

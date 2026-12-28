@@ -5,7 +5,7 @@ extends Node3D
 
 signal klang(name: String, hoehe: float)
 
-const REQUISITEN: Array = ["res://assets/innen/requisiten.glb", "res://assets/innen/requisiten_dorf.glb"]
+const REQUISITEN: Array = ["res://assets/innen/requisiten.glb", "res://assets/innen/requisiten_dorf.glb", "res://assets/innen/requisiten_eisen.glb"]
 const SPIELE: Dictionary = {
 	"PLANKS": "res://game/work/SawGame.gd",
 	"STEW": "res://game/work/StewGame.gd",
@@ -29,19 +29,26 @@ const SPIELE: Dictionary = {
 	"STAMP": "res://game/work/StampGame.gd",
 	"BEETE": "res://game/work/PlantGame.gd",
 	"SCOUT": "res://game/work/ScoutGame.gd",
+	"COAL": "res://game/work/CoalGame.gd",
+	"IRON_BARS": "res://game/work/CastGame.gd",
+	"STEEL": "res://game/work/BlastGame.gd",
+	"MACHINES": "res://game/work/GearGame.gd",
+	"DYNAMITE": "res://game/work/PowderGame.gd",
 }
 const TAETIGKEIT: Dictionary = {"PLANKS": "Bretter sägen", "STEW": "Eintopf rühren", "BREAD": "Brot backen",
 	"COOKED_MEAT": "Braten drehen", "FOOD": "Bunte Schalen füllen", "IRON": "Erzader erlauschen",
 	"WOOD": "Holz spalten", "STONE": "Keile setzen", "BERRIES": "Reife Beeren fangen", "WATER": "Eimer hochkurbeln",
 	"TOOLS": "Heiß schmieden", "SCIENCE": "Versuchsreihe mischen", "BUILD": "Balken einpassen",
 	"WHEAT": "Weizen worfeln", "MEAT": "Ruhige Pfote am Bogen", "PUMP": "Im Takt pumpen", "PACK": "Kisten packen",
-	"DANCE": "Im Takt tanzen", "BATH": "Badewasser mischen", "STAMP": "Anträge stempeln", "BEETE": "Beete pflegen", "SCOUT": "Ausschau halten"}
+	"DANCE": "Im Takt tanzen", "BATH": "Badewasser mischen", "STAMP": "Anträge stempeln", "BEETE": "Beete pflegen", "SCOUT": "Ausschau halten",
+	"COAL": "Loren beladen", "IRON_BARS": "Eisen gießen", "STEEL": "Blasebalg treten", "MACHINES": "Räderwerk bauen", "DYNAMITE": "Pulver abfüllen"}
 
 var dauer: float = 25.0
 var zeit: float = 0.0
 var fertig: bool = false
 var zeiger: Vector2 = Vector2.ZERO              # -1..1, x nach rechts, y nach oben
 var tempo: float = 0.0                          # wie schnell der Zeiger bewegt wird
+var tasten_tempo: float = 1.0                   # < 1: der Zeiger gleitet mit den Tasten langsamer (Pulver tragen)
 var gedrueckt: bool = false                     # nur in dem Bild, in dem gedrückt wurde
 var leicht: float = 1.0                         # > 1 = großzügiger (Bandana)
 var kurz: float = 1.0                           # < 1 = weniger zu tun (Augenklappe)

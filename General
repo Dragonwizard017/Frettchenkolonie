@@ -61,6 +61,11 @@ Hinweise weiter unten zu ZIP-Packen, Lock oder Push sind veraltet, wenn sie `AGE
   solange das Minispiel läuft, z. B. der Klotz auf dem Hackklotz.
 - **Dorfzeit-Räume** stehen in `tools/gen_innen_dorf.py`, dazu `requisiten_dorf.glb`. `WorkGame.teil()` sucht erst in `requisiten.glb`, dann dort. Teile, die oft vorkommen
   (Regalware, Pflanzen), mit `stempel()` bauen, sonst dauert ein Raum Minuten.
+- **Räume der Eisen- und Eisenbahnzeit** stehen in `tools/gen_innen_eisen.py`, dazu `requisiten_eisen.glb`. `gen_innen.stollen()` ist die gemeinsame Hülle für Räume unter Tage.
+  Zahnräder, die wirklich ineinandergreifen, baut `rad()` (Zähne = Teilkreis-Radius × 80). `GearGame._drehen()` rechnet den passenden Winkel dazu.
+- **Bewegte Teile im Raum:** Alle stecken in einem Clip `<ID>_Work`, sind aber verschieden lang. `InteriorRoom.gleichlaufend()` wiederholt jede Spur bis zum Ende des Clips.
+  Sonst steht zum Beispiel ein Sägeblatt still, bis die langsamste Bewegung fertig ist.
+- **Zeiger bremsen:** `WorkGame.tasten_tempo` unter 1 lässt den Zeiger mit den Tasten langsamer gleiten (Pulver tragen).
 - **Kleine Dateien:** `tools/klein.py` entfernt beim Export nie sichtbare Flächen und speichert Punkte und Normalen kürzer. Die Muster liegen einmal als
   `assets/innen/strich_*.png` neben den Räumen und gehören mit ins Repo.
 - **Aufgaben ohne eigene Ware:** `WorkRewards.AUFGABEN`: `PUMP` (Wasser), `PACK` (holt fertige Ware aus Betrieben), `DANCE`/`BATH`/`STAMP` (Laune der Kolonie), `BEETE` (Beeren),

@@ -624,36 +624,41 @@ def stuetze(z, b=5.6, h=2.75):
     rod(0.17, b + 0.9, (0, h + 0.08, z), "M_Balken", "x", 10, 0.03)
 
 
-def iron_mine():
-    b, t, h = 11.6, 9.6, 3.9
+def stollen(b, t, h, wand="M_FelsDunkel", brocken="M_Fels", weg="M_Erde"):
+    """Huelle unter Tage: Felswaende, Decke und Boden. Die Tuer liegt wie immer vorn."""
     d = 0.4
     # Huelle: dunkler Fels, davor Brocken in zwei Reihen
-    box((b + 2 * d, h, d), (0, h / 2, -t / 2 - d / 2), "M_FelsDunkel", 0, 1, teilen=3)
+    box((b + 2 * d, h, d), (0, h / 2, -t / 2 - d / 2), wand, 0, 1, teilen=3)
     kol((0, h / 2, -t / 2 - d / 2 + 0.45), (b + 2 * d, h, d + 0.5))
     for s in (-1, 1):
-        box((d, h, t), (s * (b / 2 + d / 2), h / 2, 0), "M_FelsDunkel", 0, 1, teilen=3)
+        box((d, h, t), (s * (b / 2 + d / 2), h / 2, 0), wand, 0, 1, teilen=3)
         kol((s * (b / 2 + d / 2 - 0.4), h / 2, 0), (d + 0.4, h, t))
-    wand_mit_tuer(b, h, t / 2, 0.3, "M_FelsDunkel")
-    box((b + 1, 0.4, t + 1), (0, h + 0.2, 0), "M_FelsDunkel", 0, 1, teilen=4)
+    wand_mit_tuer(b, h, t / 2, 0.3, wand)
+    box((b + 1, 0.4, t + 1), (0, h + 0.2, 0), wand, 0, 1, teilen=4)
     def reihe(n, f):
         for i in range(n):
             f((i + 0.5) / n)
     for y, r in ((0.05, 1.12), (1.35, 1.15), (2.65, 1.12)):
-        reihe(8, lambda q: abs(q - 0.5) * b < 1.9 and y < 2 or fels(-b / 2 + b * q + random.uniform(-0.2, 0.2), y - 0.35, -t / 2 - 0.15, r * random.uniform(0.85, 1.1), "M_Fels", 0.95))
+        reihe(8, lambda q: abs(q - 0.5) * b < 1.9 and y < 2 or fels(-b / 2 + b * q + random.uniform(-0.2, 0.2), y - 0.35, -t / 2 - 0.15, r * random.uniform(0.85, 1.1), brocken, 0.95))
         for s in (-1, 1):
-            reihe(6, lambda q: fels(s * (b / 2 + 0.22), y - 0.35, -t / 2 + t * q + random.uniform(-0.2, 0.2), r * random.uniform(0.85, 1.1), "M_Fels", 0.95))
-        reihe(8, lambda q: abs(q - 0.5) * b < 2.0 and y < 2 or fels(-b / 2 + b * q, y - 0.35, t / 2 + 0.38, r * random.uniform(0.8, 0.95), "M_Fels", 0.95))
+            reihe(6, lambda q: fels(s * (b / 2 + 0.22), y - 0.35, -t / 2 + t * q + random.uniform(-0.2, 0.2), r * random.uniform(0.85, 1.1), brocken, 0.95))
+        reihe(8, lambda q: abs(q - 0.5) * b < 2.0 and y < 2 or fels(-b / 2 + b * q, y - 0.35, t / 2 + 0.38, r * random.uniform(0.8, 0.95), brocken, 0.95))
     for i in range(7):                                                  # Decke
         for k in range(6):
-            fels(-b / 2 + b * (i + 0.5) / 7 + random.uniform(-0.3, 0.3), h - 0.42, -t / 2 + t * (k + 0.5) / 6 + random.uniform(-0.3, 0.3), random.uniform(1.1, 1.35), "M_Fels", 0.5, 11)
+            fels(-b / 2 + b * (i + 0.5) / 7 + random.uniform(-0.3, 0.3), h - 0.42, -t / 2 + t * (k + 0.5) / 6 + random.uniform(-0.3, 0.3), random.uniform(1.1, 1.35), brocken, 0.5, 11)
     # Boden: Lehm mit Steinplatten
-    box((b, 0.10, t + 0.2), (0, -0.05, 0), "M_FelsDunkel", 0, 1, teilen=6)
-    lathe([(2.1, 0), (2.0, 0.012), (0, 0.014)], (0, 0, 0.2), "M_Erde", 26, wobble=0.10)
-    lathe([(1.2, 0), (1.1, 0.010), (0, 0.012)], (-0.3, 0, 3.4), "M_Erde", 20, wobble=0.12)
+    box((b, 0.10, t + 0.2), (0, -0.05, 0), wand, 0, 1, teilen=6)
+    lathe([(2.1, 0), (2.0, 0.012), (0, 0.014)], (0, 0, 0.2), weg, 26, wobble=0.10)
+    lathe([(1.2, 0), (1.1, 0.010), (0, 0.012)], (-0.3, 0, 3.4), weg, 20, wobble=0.12)
     kol((0, -0.5, 0.6), (b + 1.0, 1.0, t + 3.0))
     for i in range(46):
         x, z = random.uniform(-b / 2 + 0.8, b / 2 - 0.8), random.uniform(-t / 2 + 1.0, t / 2 - 0.3)
-        lathe([(random.uniform(0.18, 0.40), 0), (0.16, 0.016), (0, 0.018)], (x, -0.004, z), "M_Fels", random.choice((6, 7, 8)), wobble=0.12)
+        lathe([(random.uniform(0.18, 0.40), 0), (0.16, 0.016), (0, 0.018)], (x, -0.004, z), brocken, random.choice((6, 7, 8)), wobble=0.12)
+
+
+def iron_mine():
+    b, t, h = 11.6, 9.6, 3.9
+    stollen(b, t, h)
     # Blickfang: Erzwand mit Kristallen hinten, davor das Geruest
     for x, y, r in ((-1.35, 1.35, 0.52), (1.30, 1.55, 0.46), (-0.65, 2.45, 0.42), (0.55, 2.60, 0.38), (-1.55, 0.45, 0.36), (1.55, 0.50, 0.40)):
         fels(x, y - r * 0.5, -t / 2 + 0.30, r, "M_Erz", 0.95, 12)
@@ -869,6 +874,8 @@ def bauen(namen, herkunft):
         bpy.context.scene.render.fps = 24
         random.seed(name)
         _kol = 0
+        for m in (herkunft, *(vars(q) for n, q in sys.modules.items() if n == "gen_innen_dorf")):
+            m.get("_stempel", {}).clear()                               # Kopiervorlagen gelten nur fuer einen Raum
         gb.AN = name.upper()
         herkunft[name]()
         schreiben(name, 0.35 if name in KLEIN else 1.1)

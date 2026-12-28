@@ -17,7 +17,8 @@ const ORDNER: String = "res://assets/innen/"
 const BLATT: Dictionary = {"RESEARCH_HUT": "blatt_blau", "SAWMILL": "blatt_holz", "BERRY_GATHERER": "blatt_holz", "CONSTRUCTION_YARD_1": "blatt_holz",
 	"CONSTRUCTION_YARD_1_ADV": "blatt_holz", "QUARRY": "blatt_eisen", "QUARRY_ADV": "blatt_eisen", "IRON_MINE": "blatt_eisen",
 	"FARMHOUSE": "blatt_rot", "HUNTER_HUT": "blatt_holz", "TAVERN": "blatt_rot", "BATHHOUSE": "blatt_blau", "TOWN_HALL": "blatt_blau", "LARGE_STORAGE": "blatt_holz",
-	"GARDEN_ADV": "blatt_holz", "EXPEDITION_CAMP": "blatt_blau", "CONSTRUCTION_YARD_2": "blatt_holz", "DISTRICT_GATE": "blatt_eisen"}
+	"GARDEN_ADV": "blatt_holz", "EXPEDITION_CAMP": "blatt_blau", "CONSTRUCTION_YARD_2": "blatt_holz", "DISTRICT_GATE": "blatt_eisen",
+	"COAL_MINE": "blatt_eisen", "SMELTER": "blatt_eisen", "BLAST_FURNACE": "blatt_eisen", "MACHINE_FACTORY": "blatt_holz", "DYNAMITE_WORKSHOP": "blatt_rot"}
 const SHADER: String = """shader_type spatial;
 render_mode unshaded, cull_disabled, fog_disabled, shadows_disabled;
 uniform sampler2D bild : filter_linear, repeat_disable;
