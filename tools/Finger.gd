@@ -36,6 +36,18 @@ func _ready() -> void:
 	ok(tempo.is_visible_in_tree() and tempo.size.y >= 40.0, "Tempo-Knöpfe im HUD sind da und groß genug für Finger (%d)" % int(tempo.size.y))
 	ok(ov.visible and ov._knoepfe["ZoomRein"]["box"].visible and not ov._knoepfe["Hoch"]["box"].visible, "Kolonie: Zoom ja, Steuerkreuz nein")
 	await warte(90); ok((ui.get_node("GoalPanel").get("_box") as Control).is_visible_in_tree(), "Freddys Aufträge sind auch mit Touch-Knöpfen da")
+	var leiste: Control = ui.get_node("BuildMenu"); var bild: Rect2 = get_viewport().get_visible_rect()
+	for weit in [Vector2i(1560, 720), Vector2i(1280, 720), Vector2i(1280, 960)]:
+		get_window().size = weit; await warte(4)
+		for kat in ["", "WOHNEN"]:
+			leiste.open_category(kat); await warte(4); bild = get_viewport().get_visible_rect()
+			var r: Rect2 = leiste.get_global_rect(); var wo: String = "%dx%d, Karten %s: " % [int(bild.size.x), int(bild.size.y), "auf" if kat != "" else "zu"]
+			ok(r.position.y < 50.0 and r.end.y < bild.size.y * 0.45 and bild.encloses(r), wo + "Bauleiste liegt oben (%s)" % r)
+			ok(not r.intersects(hud.get_node("TopBar").get_global_rect()) and not r.intersects(hud.get_node("RightColumn").get_global_rect()), wo + "Bauleiste verdeckt weder Waren noch rechte Spalte")
+			ok(not (ui.get_node("GoalPanel").get("_box") as Control).get_global_rect().intersects(r), wo + "Auftragstafel frei")
+			_frei(wo.trim_suffix(": "))
+	leiste.open_category("")
+	get_window().size = Vector2i(1280, 720); await warte(4)
 	_frei("Kolonie"); get_window().content_scale_factor = 1.15; await warte(4); _frei("Kolonie, große Schrift")
 	ui.get_node("BuildMenu").open_category("WOHNEN"); await warte(4); _frei("Baumenü offen, große Schrift"); get_window().content_scale_factor = 1.0; await warte(4); _frei("Baumenü offen"); ui.get_node("BuildMenu").open_category(""); await warte(3)
 
@@ -69,6 +81,7 @@ func _ready() -> void:
 	ok(not Input.is_action_pressed("move_up") and not Input.is_action_pressed("fp_jump"), "losgelassen heißt losgelassen")
 	tipp(0, mitte("Hoch"), true); GameState.set_state(GameState.State.PAUSED); await warte(2)
 	ok(not Input.is_action_pressed("move_up") and not ov.visible, "Pause lässt gehaltene Knöpfe los"); GameState.set_state(GameState.State.PLAYING); tipp(0, m, false); await warte(3)
+	await _spiel(m); _texte()
 	tipp(0, mitte("Verlassen"), true); tipp(0, m, false); await warte(3)
 	ok(not bool(gc._fp_mode), "✖ führt zurück zur Kolonie")
 
@@ -85,6 +98,32 @@ func _ready() -> void:
 	ok(not ov.visible and tempo.size.y < 40.0, "ohne Touch: Knöpfe weg, HUD wieder normal")
 	print("[TEST] FERTIG - %d Fehler" % fehler); get_tree().quit(1 if fehler > 0 else 0)
 
+## Minispiel mit Fingern: wischen bewegt nur, kurz tippen und der E-Knopf lösen aus. Eingabe direkt geprüft, ohne ganzes Spiel.
+func _spiel(m: Vector2) -> void:
+	var im: InteriorManager = gc.get("innen"); im.spiel = WorkGame.neu("WOOD"); im.set_process(false); im.set_physics_process(false); await warte(2)
+	ok(not ov._knoepfe["Hoch"]["box"].visible and not ov._knoepfe["Springen"]["box"].visible and ov._knoepfe["Benutzen"]["box"].visible and ov._knoepfe["Verlassen"]["box"].visible, "Minispiel: nur E und ✖ als Knöpfe")
+	im._druck = false; im._zeiger = Vector2.ZERO
+	tipp(0, m, true); zieh(0, m, m + Vector2(90, 0)); tipp(0, m + Vector2(90, 0), false)
+	ok(im._zeiger.x > 0.2 and not im._druck, "Minispiel: wischen bewegt den Zeiger und löst nichts aus")
+	tipp(0, m, true); tipp(0, m, false); ok(im._druck, "Minispiel: kurz tippen löst aus"); im._druck = false
+	tipp(0, mitte("Benutzen"), true); ok(im._druck, "Minispiel: der E-Knopf löst sofort aus"); tipp(0, mitte("Benutzen"), false); im._druck = false
+	im.spiel.free(); im.spiel = null; im.set_process(true); im.set_physics_process(true); await warte(2)
+	ok(ov._knoepfe["Hoch"]["box"].visible, "danach ist das Steuerkreuz wieder da")
+
+## Kein Hinweis darf bei Touch noch Maus oder Tasten nennen
+func _texte() -> void:
+	var tasten := RegEx.create_from_string("Maus|Pfeil(e|tasten)\\b|WASD|\\[[A-Z]+\\]|ESC|[Kk]lick|\\bTaste"); var n: int = 0; var schlecht: Array = []
+	var alle: Array = []
+	for d in DirAccess.get_files_at("res://game/work"):
+		if not d.trim_suffix(".remap").ends_with("Game.gd") or d.begins_with("WorkGame"): continue
+		var sp: WorkGame = load("res://game/work/" + d.trim_suffix(".remap")).new()
+		alle.append(sp.hilfe()); if "phase" in sp: sp.set("phase", 1); alle.append(sp.hilfe())
+		sp.free(); n += 1
+	for t in alle: print("       ", TouchControlsSettings.text(t))
+	for spur in TutorialManager.TRACKS.values(): for s in spur["steps"]: alle.append(s["text"])
+	for t in alle: if tasten.search(TouchControlsSettings.text(t)) != null: schlecht.append(TouchControlsSettings.text(t))
+	ok(n >= 38 and schlecht.is_empty(), "%d Minispiele und die Einführung nennen bei Touch nur Finger und Knöpfe %s" % [n, schlecht])
+
 ## Kein runder Knopf liegt auf HUD-Spalte, Bauleiste oder Auftragstafel, und alle sind im Bild
 func _frei(wo: String) -> void:
 	var gut := true
@@ -92,6 +131,7 @@ func _frei(wo: String) -> void:
 		var box: Control = ov._knoepfe[n]["box"]
 		if not box.visible: continue
 		var r: Rect2 = box.get_global_rect()
+		if r.end.y > get_viewport().get_visible_rect().size.y - 28.0: gut = false; print("       zu nah am unteren Rand: ", n, r)
 		if not get_viewport().get_visible_rect().encloses(r): gut = false; print("       außerhalb: ", n, r)
 		for pfad in ["HUD/RightColumn", "BuildMenu", "GoalPanel"]:
 			var c: Control = ui.get_node(pfad); if pfad == "GoalPanel": c = c.get("_box")

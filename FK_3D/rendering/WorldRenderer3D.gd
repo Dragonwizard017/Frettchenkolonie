@@ -11,7 +11,8 @@ extends Node3D
 # ── Konstanten ────────────────────────────────────────────────────────────────
 const TILE_SIZE:    float = 2.0   # Welteinheiten pro Tile
 const HEIGHT_SCALE: float = 1.2   # Tile-Höhe in Welteinheiten
-const FERRET_Y:     float = 0.35  # Frettchen-Offset über Boden
+const FERRET_Y:     float = 0.02  # Füße knapp über dem Boden (die Füße liegen im Modell genau bei 0)
+const ACKER_Y:      float = 0.07  # auf Feldern stehen sie auf den Furchen (FieldPlants), nicht darin
 
 # Baum-Modell: ersetzt die reine Forest-Einfärbung des Terrains durch echte
 # 3D-Bäume auf jedem Tile mit einem Holz-Resource-Node.
@@ -2078,6 +2079,8 @@ func _ferret_zeigen(fn: Node3D, anim: AnimationPlayer, fe: FerretEntity, p: Vect
 	fn.set_meta("versatz", versatz)
 	var am_platz: bool = steht and versatz.distance_to(ziel) < 0.05
 	var ort: Vector3 = p + versatz + Vector3(0.0, FERRET_Y - fe.dig_depth * 1.1, 0.0)
+	var kachel: Vector2i = world3d_to_tile(ort)
+	if not FarmSys.fields.is_empty() and FarmSys.get_field(kachel.x, kachel.y) != null: ort.y += ACKER_Y
 	var schritt: Vector3 = ort - fn.position; schritt.y = 0.0
 	fn.position = ort
 	if neu: schritt = Vector3.ZERO

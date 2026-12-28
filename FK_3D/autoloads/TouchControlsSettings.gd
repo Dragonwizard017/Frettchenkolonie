@@ -11,6 +11,7 @@ signal changed(is_enabled: bool)
 
 func _ready() -> void:
 	_load()
+	if OS.has_feature("web"): add_child(WebTastatur.new())      # Bildschirmtastatur im Browser
 
 func set_enabled(val: bool) -> void:
 	if enabled == val:
@@ -18,6 +19,29 @@ func set_enabled(val: bool) -> void:
 	enabled = val
 	_save()
 	changed.emit(enabled)
+
+## Bedienhinweise für Finger umschreiben. Die Texte im Spiel nennen Maus und Tasten, die Knöpfe heißen wie im TouchOverlay.
+## Reihenfolge zählt: lange Wendungen zuerst.
+const WORTE: Array = [
+	["Bewege die Kamera mit WASD oder den Pfeiltasten. Mit dem Mausrad zoomst du, mit gedrückter rechter Maustaste ziehst du die Ansicht.",
+		"Mit einem Finger verschiebst du die Karte, mit zwei Fingern zoomst du. Dafür gibt es auch die Knöpfe + und −."],
+	["Unten siehst du die Bauleiste", "Oben siehst du die Bauleiste"], ["Am Boden siehst du eine grün markierte Kachel. Klicke unten auf", "Am Boden siehst du eine grün markierte Kachel. Tippe oben auf"],
+	["Drücke [F], um", "Tippe rechts auf 'Als Frettchen', um"], ["Mit [ESC] oder erneut [F] kommst", "Mit ✖ kommst"], ["Im Frettchenmodus ([F])", "Im Frettchenmodus"],
+	["siehst dich mit der Maus um", "siehst dich mit Wischen um"], ["mit gedrückter Maustaste", "mit dem Finger"],
+	["Maus oder Pfeiltasten nach rechts: gießen, nach links: aufhören", "Nach rechts wischen: gießen, nach links: aufhören"],
+	["Maus auf und ab oder Pfeiltasten im Wechsel", "Auf und ab wischen"], ["Maus auf und ab oder Pfeiltasten", "Auf und ab wischen"],
+	["Maus hoch oder Pfeil nach oben", "Nach oben wischen"], ["mit Maus oder Pfeiltasten", "mit Wischen"],
+	["Maus oder Pfeiltasten", "Wischen"], ["Maus oder Pfeile", "Wischen"], ["Pfeiltasten", "Wischen"],
+	["[E] für", "E-Knopf für"], ["mit [E]", "mit dem E-Knopf"], ["dann [E]", "dann E-Knopf drücken"], ["[E], wenn", "E-Knopf drücken, wenn"],
+	["[E] aufdecken", "aufdecken mit dem E-Knopf"], ["[E] absetzen", "absetzen mit dem E-Knopf"], ["[E] stempeln", "stempeln mit dem E-Knopf"],
+	["[E] hochwerfen, wenn", "Mit dem E-Knopf hochwerfen, wenn"], ["drücke [E]", "drücke den E-Knopf"], ["[E]:", "E-Knopf:"], ["[E] ", "E-Knopf: "], ["[E]", "E-Knopf"],
+	["[W]/[S]", "⬆/⬇"], ["[W]", "⬆"], ["[S]", "⬇"], ["[T]", "Auto-Knopf:"], ["[ESC]", "✖"], ["ESC = ", "✖ = "],
+	["Klicken/Halten", "Tippen oder wischen"], ["ein zweiter Klick", "ein zweiter Tipp"], ["Ein Klick", "Ein Tipp"], ["ein Klick", "ein Tipp"], ["Klicke ", "Tippe "], ["klicke ", "tippe "], ["Klicken ", "Tippen "]]
+
+func text(s: String) -> String:
+	if enabled:
+		for w in WORTE: s = s.replace(w[0], w[1])
+	return s
 
 func toggle() -> void:
 	set_enabled(not enabled)

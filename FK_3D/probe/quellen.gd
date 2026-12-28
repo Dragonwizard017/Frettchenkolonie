@@ -4,24 +4,24 @@ extends Probe
 func titel() -> String: return "Arbeiten direkt an der Quelle"
 
 func neues() -> Array: return [
-	"Bauern laufen jetzt zum Feld und arbeiten dort: mit der Sense ernten, Körner säen, wachsende Felder hacken.",
-	"Beim Ernten fallen die Halme nach und nach. Danach trägt das Frettchen den vollen Korb zum Hof.",
-	"Förster pflanzen jeden Baum selbst an seinem Platz.",
-	"Jäger gehen mit dem Bogen in den Wald und bringen Fleisch zurück.",
-	"Der Bewässerungskanal schickt seine Arbeiter mit der Gießkanne auf die Felder.",
-	"Touch: Die Testliste liegt im Frettchen-Modus nicht mehr unter Pause und ✖.",
+	"Frettchen stehen jetzt auf dem Boden. Vorher schwebten sie mit ihrem Werkzeug ein Stück darüber.",
+	"Als Frettchen bist du so groß wie die anderen und schaust ihnen ins Gesicht.",
+	"Touch: In den Minispielen steht, wie es mit dem Finger geht. Wischen löst nichts mehr aus Versehen aus.",
+	"Touch: Die Bauleiste liegt oben, unten bleibt ein Streifen für das iPhone frei.",
+	"Im Browser auf dem Handy öffnet sich beim Tippen in ein Eingabefeld die Tastatur.",
+	"Bauern, Förster, Jäger und der Bewässerungskanal arbeiten direkt an Feld und Wald.",
 ]
 
 func liste() -> Array: return [
-	{"text": "Dem reifen Feld zusehen: Ein Frettchen läuft hin, mäht mit der Sense, und die Halme fallen dabei nach und nach.", "wo": "reif"},
-	{"text": "Nach zwei Feldern trägt es einen vollen Korb zum Bauernhof.", "wo": "hof"},
-	{"text": "Den leeren Furchen zusehen: Ein Frettchen streut dort Körner, danach kommt das erste Grün.", "wo": "leer"},
-	{"text": "Dem grünen Feld zusehen: Zwei Frettchen vom Kanal gießen es. Ist alles geerntet und gesät, hacken die Bauern dort.", "wo": "gruen"},
-	{"text": "Im Wald pflanzen die Förster. Der Baum erscheint genau dort, wo gebuddelt wurde.", "wo": "wald"},
-	{"text": "Die Jäger gehen in den Wald, schießen mit dem Bogen und kommen mit Fleisch zurück.", "wo": "jagd"},
-	{"text": "Holzfäller, Steinbruch und Beerensammler arbeiten an Baum, Fels und Busch.", "wo": "sammler"},
-	{"text": "Als Frettchen neben den Bauern stellen: Sehen Sense, Saatkorb und Bogen aus der Nähe gut aus?", "wo": "reif", "frettchen": true},
-	{"text": "Auf 3x stellen: Laufen und Arbeiten passen immer noch zusammen."},
+	{"text": "Als Frettchen neben den Bauern stellen: Füße, Sense und Saatkorb sind dort, wo sie hingehören, nichts schwebt.", "wo": "reif", "frettchen": true},
+	{"text": "Als Frettchen neben den Jägern: Bist du jetzt ungefähr so groß wie die anderen?", "wo": "jagd", "frettchen": true},
+	{"text": "Als Frettchen durch eine Haustür hinein und wieder hinaus: Der Übergang ist weiter ohne Ruck.", "wo": "hof", "frettchen": true},
+	{"text": "iPhone: Die Bauleiste liegt oben. Beim Bauen meldet sich die Leiste zum Apps-Wechseln nicht mehr."},
+	{"text": "iPhone: Oben auf Suchen tippen. Die Tastatur kommt, und nach dem Tippen passen die Gebäude."},
+	{"text": "iPhone: Im Hauptmenü auf Neue Welt starten: Dort lässt sich ein Name eintippen."},
+	{"text": "Touch: Am Beerenbusch pflücken. Der Hinweis nennt Wischen, und Wischen bewegt den Korb.", "wo": "sammler", "frettchen": true},
+	{"text": "Touch: Beim Holzfällen dreht Wischen den Klotz, der E-Knopf oder kurzes Tippen schlägt zu.", "wo": "wald", "frettchen": true},
+	{"text": "Von oben zusehen: Bauern, Förster und Jäger arbeiten weiter an ihren Plätzen.", "wo": "reif"},
 ]
 
 func welt() -> void:

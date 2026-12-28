@@ -169,6 +169,16 @@ sind aber gültiges GDScript (von Godot selbst korrekt geparst):
   `INSTANCE_CUSTOM`, Höhe, Farbe, Wind und Schnee macht `assets/shaders/crops.gdshader`. `WorldRenderer3D.refresh_fields()` frischt auf
   (alle 2 s, beim Anlegen und Entfernen, nach dem Laden); ändert sich das Gelände, setzt `refresh_terrain()` alles neu.
 
+## Touch auf dem iPhone (seit v16.34)
+- **Bauleiste:** mit Touch oben (`BuildMenu._lage()`), sonst unten. Fenster fragen `UITheme.free_top()` und `free_bottom()`, nie feste Höhen.
+  Unten bleiben `UITheme.TOUCH_UNTEN` Pixel frei: Dort wechselt das iPhone die Apps.
+- **Bedienhinweise:** Texte nennen weiter Maus und Tasten. `TouchControlsSettings.text()` schreibt sie bei Touch um (Tabelle `WORTE`). Neue
+  Minispiele brauchen nichts extra, `tools/Finger.tscn` meldet Texte, die noch Tasten nennen.
+- **Minispiele:** Wischen bewegt nur, ausgelöst wird mit dem E-Knopf (sofort) oder kurzem Tippen (beim Loslassen).
+- **Tastatur im Browser:** `ui/WebTastatur.gd` legt ein echtes Eingabefeld der Webseite über das Spiel, sobald man mit dem Finger ein `LineEdit`
+  oder `TextEdit` antippt. Beim Web-Export `experimental_virtual_keyboard` aus lassen, sonst kommen zwei.
+- **Höhe der Frettchen:** Die Füße liegen im Modell bei 0, `WorldRenderer3D.FERRET_Y` ist deshalb fast 0. Der Spieler schaut aus `PlayerController.EYE_HEIGHT`.
+
 ## Arbeit an der Quelle (seit v16.34)
 - `systems/FieldWork.gd`: Was Bauernhof (ernten, säen, hacken), Försterei, Jagdhütte und Bewässerung draußen tun, wo und wie lange. Den Ablauf
   (hinlaufen, arbeiten, Korb heimtragen) macht `FerretEntity._update_draussen()`. Das Feld oder der Baum ändert sich erst, wenn das Frettchen fertig ist.

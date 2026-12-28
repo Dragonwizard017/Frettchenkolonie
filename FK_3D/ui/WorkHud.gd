@@ -34,13 +34,13 @@ func _reihe(text: String) -> ProgressBar:
 
 func zeigen(spiel: WorkGame, ware: String) -> void:
 	_spiel = spiel
-	_titel.text = "%s %s   ·   [ESC] abbrechen" % [WorkRewards.zeichen(ware), WorkGame.TAETIGKEIT[ware]]
+	_titel.text = TouchControlsSettings.text("%s %s   ·   [ESC] abbrechen" % [WorkRewards.zeichen(ware), WorkGame.TAETIGKEIT[ware]])
 	_balken.visible = true; _hilfe.visible = true
 	_meldung.add_theme_color_override("font_color", UITheme.C_TEXT)
 	stand(); show()
 
 func stand() -> void:
-	_meldung.text = _spiel.meldung(); _hilfe.text = _spiel.hilfe()
+	_meldung.text = _spiel.meldung(); _hilfe.text = TouchControlsSettings.text(_spiel.hilfe())
 	_zeit.value = 1.0 - _spiel.verlauf(); _guete.value = _spiel.guete()
 
 func ergebnis(wort: String, zeile: String, gut: bool) -> void:

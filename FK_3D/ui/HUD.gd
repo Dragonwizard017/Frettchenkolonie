@@ -184,12 +184,12 @@ func _place_popups() -> void:
 		# links außen, damit die Meldungen in der Bildmitte nichts verdecken; neben einer offenen Gebäude-Info unter dem Knopf
 		var bi := get_node_or_null("../BuildingInfo") as Control
 		var frei: bool = bi == null or not bi.visible or bi.get_global_rect().position.y > 50.0 + _waren.size.y
-		_waren.global_position = Vector2(8.0 if frei else minf(_waren_btn.get_global_rect().position.x, get_viewport_rect().size.x - _waren.size.x - 8.0), 42.0)
+		_waren.global_position = Vector2(8.0 if frei else minf(_waren_btn.get_global_rect().position.x, get_viewport_rect().size.x - _waren.size.x - 8.0), UITheme.free_top(self) + 8.0)
 	if _gruppe != "" and _flyout.visible:
 		_flyout.reset_size()
 		var gb: Rect2 = (_grp_btns[_gruppe] as Control).get_global_rect()
 		var links: float = (_extra_buttons.get_parent() as Control).get_global_rect().position.x
-		_flyout.global_position = Vector2(links - _flyout.size.x - 6.0, minf(gb.position.y - 6.0, UITheme.free_bottom(self) - _flyout.size.y - 8.0))
+		_flyout.global_position = Vector2(links - _flyout.size.x - 6.0, minf(maxf(gb.position.y - 6.0, UITheme.free_top(self) + 8.0), UITheme.free_bottom(self) - _flyout.size.y - 8.0))
 
 ## v16.21: Knöpfe erscheinen erst, wenn es dahinter etwas zu tun gibt (siehe FeatureGate).
 ## Eine Gruppe ohne sichtbaren Knopf bleibt ganz weg.

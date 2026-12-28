@@ -35,13 +35,13 @@ const COYOTE_TIME: float = 0.12
 const MOUSE_SENS:    float = 0.0028
 const PITCH_MIN_DEG: float = -75.0
 const PITCH_MAX_DEG: float =  75.0
-const EYE_HEIGHT:    float = 0.55   # über dem Körper-Ursprung - "Ferret-Cam"
+const EYE_HEIGHT:    float = 0.85   # über dem Boden: fast auf Augenhöhe mit den anderen, wenn sie aufrecht arbeiten (Kopf bei 1,06)
 
 # Feature (v12.1): gleicher Boden-Offset wie bei den NPC-Frettchen
-# (WorldRenderer3D.FERRET_Y = 0.35) - fürs Tile-Höhen-Snapping beim
+# (WorldRenderer3D.FERRET_Y) - fürs Tile-Höhen-Snapping beim
 # Laufbefehl (_process_external_walk()), damit das Frettchen-Ich optisch
 # genauso "auf" dem Terrain steht wie die NPCs, nicht im Boden versinkt.
-const FOOT_OFFSET: float = 0.35
+const FOOT_OFFSET: float = WorldRenderer3D.FERRET_Y
 const FOV: float = 80.0
 
 const FERRET_SCENE: PackedScene = preload("res://assets/ferret.glb")

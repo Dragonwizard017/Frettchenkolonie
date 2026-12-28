@@ -375,6 +375,17 @@ func _quellen() -> void:
 	ok(geerntet == 24 and FarmSys.get_district_stats(did)["growing"] == 24, "alle 24 reifen Felder in 90 s geerntet und neu gesät (%d, fertig nach %.0f s)" % [geerntet, zeit])
 	ok(fern[0] == 0, "jedes Feld wird von einem Frettchen vor Ort bestellt (%d aus der Ferne)" % fern[0])
 	ok(doppelt[0] == 0, "nie zwei Frettchen am selben Feld")
+	# Füße am Boden, Blick des Spielers etwa auf Kopfhöhe (v16.34: sie schwebten 35 cm)
+	var r: WorldRenderer3D = gc.renderer; var hoch: float = 0.0
+	r.update_ferrets(PopMgr.ferrets, 0.05)
+	for i in PopMgr.ferrets.size():
+		var fn: Node3D = r._ferret_nodes[i]; var k: Vector2i = r.world3d_to_tile(fn.position)
+		if PopMgr.ferrets[i].dig_depth <= 0.0: hoch = maxf(hoch, absf(fn.position.y - r.tile_to_world3d(k.x, k.y).y))
+	ok(PopMgr.ferrets.size() > 0 and hoch < 0.12, "Frettchen stehen auf dem Boden (%.2f m darüber)" % hoch)
+	# Tastatur im Browser: Text landet wie getippt im Spielfeld
+	var le := LineEdit.new(); le.max_length = 5; var gemeldet: Array = []; le.text_changed.connect(func(t): gemeldet.append(t))
+	WebTastatur.uebernehmen(le, "Brunnen"); WebTastatur.uebernehmen(le, "Brunnen"); ok(le.text == "Brunn" and gemeldet == ["Brunn"], "Browser-Tastatur: Text kommt einmal an, höchstens so lang wie erlaubt"); le.free()
+	ok(PlayerController.EYE_HEIGHT > 0.8 and PlayerController.EYE_HEIGHT < 1.06, "Spieler schaut fast auf Kopfhöhe der anderen")
 	# Wachsen alle Felder, wird gehackt. Ein entferntes Feld bricht die Arbeit ab
 	_arbeite([hof], 0.1, 60)
 	ok(hof.assigned_workers.all(func(f): return f.aufgabe == "PFLEGEN"), "wachsende Felder werden gepflegt")

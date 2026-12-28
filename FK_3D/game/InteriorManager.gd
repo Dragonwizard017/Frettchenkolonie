@@ -594,10 +594,16 @@ func _arbeit_ende() -> void:
 	player.camera.transform = Transform3D(Basis(Vector3.RIGHT, player._pitch), Vector3(0.0, PlayerController.EYE_HEIGHT * player.duck, 0.0))
 	player.movement_enabled = bool(gc.get("_fp_mode"))
 
+var _tipp: float = -1.0                         # Weg des Fingers seit dem Aufsetzen, -1 = keiner da
 ## Maus, Finger und Tasten während der Arbeit. true = verbraucht.
 func eingabe(e: InputEvent) -> bool:
 	if spiel == null: return false
-	if e is InputEventMouseMotion and e.device == InputEvent.DEVICE_ID_EMULATION: return true      # zählt schon als ScreenDrag
+	if e is InputEventMouse and e.device == InputEvent.DEVICE_ID_EMULATION: return true      # kommt vom Finger, zählt unten als Wischen oder Tippen
+	if e is InputEventScreenTouch:                                        # kurz tippen = [E]. Wischen darf nichts auslösen, deshalb zählt erst das Loslassen
+		if (e as InputEventScreenTouch).pressed: _tipp = 0.0
+		elif _tipp >= 0.0 and _tipp < 14.0: _druck = true; _tipp = -1.0
+		return false                                                      # der GameController zählt die Finger mit
+	if e is InputEventScreenDrag: _tipp += (e as InputEventScreenDrag).relative.length()
 	if e is InputEventMouseMotion: _zeiger += (e as InputEventMouseMotion).relative * Vector2(1, -1) * 0.0032
 	elif e is InputEventScreenDrag: _zeiger += (e as InputEventScreenDrag).relative * Vector2(1, -1) * 0.0045
 	elif e is InputEventMouseButton:
