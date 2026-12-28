@@ -19,7 +19,6 @@ const MAX_ANMELDUNG: int = 512
 const MAX_GAESTE: int = 3                        # je Raum, mit Gastgeber also 4
 const ANMELDEZEIT: int = 8000                    # ms
 const RUHEZEIT: int = 30000                      # ms ohne Nachricht
-const FEHLVERSUCHE: int = 5
 const SPERRE: int = 60000                        # ms
 const STAU: int = 6 * 1024 * 1024                # so viel darf für eine langsame Leitung warten
 ## Bytes und Nachrichten je Sekunde, das Dreifache darf auf einmal kommen
@@ -27,6 +26,7 @@ const TEMPO: Dictionary = {"gastgeber": [3 * 1024 * 1024, 400], "gast": [32 * 10
 
 var max_raeume: int = 8
 var max_verbindungen: int = 40
+var fehlversuche: int = 5                        # je Adresse, danach SPERRE. Hinter Tailscale kommen alle von einer Adresse, siehe server/
 var _server: TCPServer = null
 var _leute: Array = []                           # {"ws","adresse","seit","zuletzt","rolle","raum","nr","bytes","anzahl","gerechnet"}
 var _raeume: Dictionary = {}                     # Code -> {"gastgeber": Person, "gaeste": {Nr: Person}}
@@ -123,7 +123,7 @@ func _anmelden(p: Dictionary, b: PackedByteArray, jetzt: int) -> void:
 			if not _raeume.has(raum):
 				var f: Array = _fehl.get(p["adresse"], [0, 0])
 				f[0] = int(f[0]) + 1
-				if int(f[0]) >= FEHLVERSUCHE: f = [0, jetzt + SPERRE]
+				if int(f[0]) >= fehlversuche: f = [0, jetzt + SPERRE]
 				_fehl[p["adresse"]] = f
 				_trennen(p, 4001, "Diesen Raum gibt es nicht"); return
 			var r: Dictionary = _raeume[raum]; var nr: int = 1

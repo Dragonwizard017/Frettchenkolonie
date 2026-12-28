@@ -1,0 +1,11 @@
+; Nur der Vermittler, ohne Spiel. Siehe README.md
+config_version=5
+
+[application]
+config/name="Frettchenkolonie Vermittler"
+run/main_scene="res://start.tscn"
+run/low_processor_mode=false
+
+[debug]
+file_logging/enable_file_logging=false
+file_logging/enable_file_logging.pc=false
