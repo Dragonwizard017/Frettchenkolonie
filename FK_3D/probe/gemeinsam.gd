@@ -11,6 +11,7 @@ func neues() -> Array: return [
 ]
 
 func liste() -> Array: return [
+	{"text": "Als Frettchen dicht hinter und neben Häusern vorbeilaufen: Man bleibt draußen und fällt nirgends durch.", "wo": "platz"},
 	{"text": "Allein: bauen, verkaufen, speichern und laden geht wie immer.", "wo": "platz"},
 	{"text": "Raum eröffnen, mit dem zweiten Gerät „Zusammen spielen“ wählen: Beim Gastgeber erscheint oben eine Karte mit der Frage."},
 	{"text": "„Mitspielen lassen“: Der Gast bekommt sofort die Bauleiste und baut ein Haus.", "wo": "platz"},

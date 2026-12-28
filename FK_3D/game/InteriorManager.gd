@@ -233,11 +233,14 @@ func _schwelle() -> void:
 		# In der Türöffnung darf man durch die Gebäudewand, mit leichter Führung zur Mitte
 		var frei: bool = portal.offen > 0.5 and l.z < 0.9 and l.z > -0.2 and absf(l.x) < DoorPortal.R * 1.25 and absf(fuss.y) < 0.8
 		player.gebaeude_durchlassen(frei)
-	if portal.offen > 0.3 and absf(l.z) < 0.35:
+	if drinnen and (fuss.z > 1.0 or fuss.y < -2.0):                  # neben den Raum geraten: dort ist kein Boden
+		_hinausstellen(); return
+	var davor: bool = absf(l.x) < DoorPortal.R * 1.6 and absf(fuss.y) < 0.8 * s      # nur in der Öffnung, nicht irgendwo neben dem Haus auf gleicher Höhe
+	if davor and portal.offen > 0.3 and absf(l.z) < 0.35:
 		_fuehren(t, l.x * s, s)
 		l = t.affine_inverse() * player.camera.global_position / s
 	var z: float = -l.z if drinnen else l.z                          # > 0 = noch auf dieser Seite
-	var durch: bool = _z_vorher > 0.0 and z <= 0.0 and absf(l.x) < DoorPortal.R * 1.4 and portal.offen > 0.3
+	var durch: bool = _z_vorher > 0.0 and z <= 0.0 and davor and absf(l.x) < DoorPortal.R * 1.4 and portal.offen > 0.3
 	_z_vorher = z
 	if durch: _wechseln(not drinnen)
 
