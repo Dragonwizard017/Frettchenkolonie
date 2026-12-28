@@ -112,6 +112,13 @@ func _kulisse() -> void:
 		var b = BuildingSys.build_free(g[0], mitte.x + g[1], mitte.y + g[2], gc.world)
 		if b == null: print("[FILM] FEHLT ", g)
 		_tile(mitte.x + g[1], mitte.y + g[2])["path"] = null
+	if not wild:      # Acker neben dem Bauernhof
+		for dx in range(-9, -6): for dy in range(-7, -2):
+			var ft: Dictionary = _tile(mitte.x + dx, mitte.y + dy)
+			if Vector2(dx, dy).length() > 10.3 or ft.get("building") != null or ft["biome"] == "BEACH": continue
+			ft["resource_node"] = null; ft["biome"] = "PLAINS"
+			FarmSys.register_field(mitte.x + dx, mitte.y + dy, 0)
+		_acker(1.0)
 	r.build_world()
 	for g in DORF:
 		var n: Node3D = r._building_nodes.get("%d,%d" % [mitte.x + g[1], mitte.y + g[2]])
@@ -120,6 +127,13 @@ func _kulisse() -> void:
 		var zu := Vector2(-g[1], -g[2])
 		n.rotation.y = roundf(atan2(zu.x, zu.y) / (PI / 2.0)) * PI / 2.0
 	_besetzung()
+
+## Getreide auf allen Feldern: 0 = leer, 1 = reif (die hinterste Reihe bleibt grün)
+func _acker(u: float) -> void:
+	for k in FarmSys.fields:
+		var f: Dictionary = FarmSys.fields[k]
+		var g: float = minf(u, 0.55) if int(f["tile_x"]) == mitte.x - 7 else u
+		f["growth"] = g; f["state"] = "EMPTY" if g <= 0.0 else ("READY" if g >= 1.0 else "GROWING")
 
 ## Kachelkoordinaten relativ zur Mitte -> Welt
 func ort(p: Vector2, hoehe: float = 0.0) -> Vector3:
@@ -232,6 +246,8 @@ func _schwarz(a: float) -> void: blende.color = Color(0, 0, 0, clampf(a, 0.0, 1.
 ## Menü-Intro: Anflug, über den Platz, bei den Frettchen, zum Rathaus, Überblendung ins Menübild
 func _menu(t: float) -> void:
 	_schwarz(maxf(1.0 - t / 0.8, 0.0))
+	for i in DORF.size():      # stünde beim Lagerfeuer genau vor der Kamera
+		if DORF[i] == ["DECO_LANTERN", -2, 2] and haeuser[i] != null: haeuser[i].visible = t < 15.0 or t >= 20.5
 	if t < 9.0: _fahrt(t, [[0.0, Vector3(34, 19, 40), Vector3(0, 0, -2), 46.0], [5.0, Vector3(20, 13, 30), Vector3(0, 0.5, -1), 46.0], [9.0, Vector3(5, 7.5, 23), Vector3(-1, 1, -2), 46.0]])
 	elif t < 15.0: _fahrt(t, [[9.0, Vector3(-7.5, 1.9, 5.6), Vector3(-1, 1.0, -3), 48.0], [15.0, Vector3(-0.6, 2.3, 6.6), Vector3(1.0, 1.2, -6), 48.0]])
 	elif t < 20.5: _fahrt(t, [[15.0, Vector3(-4.6, 1.5, 6.6), Vector3(-2.0, 0.8, 0.6), 38.0], [20.5, Vector3(-1.0, 1.2, 5.6), Vector3(-2.0, 0.8, 0.4), 38.0]])
@@ -260,6 +276,7 @@ func _story(t: float) -> void:
 			var n: Node3D = frettchen[i]["n"]; n.rotation.y = PI + (i - 2.5) * 0.25
 			if t > 11.5 and frettchen[i]["clip"] == "Idle": frettchen[i]["clip"] = "Jump_Joy"; (frettchen[i]["ap"] as AnimationPlayer).play("Jump_Joy"); (frettchen[i]["ap"] as AnimationPlayer).pause()
 	else:
+		_acker(clampf((t - 17.0) / 6.0, 0.0, 1.0)); r.refresh_fields()
 		# Häuser wachsen nacheinander aus dem Boden, von innen nach außen
 		for i in haeuser.size():
 			var h: Node3D = haeuser[i]
