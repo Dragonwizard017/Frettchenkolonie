@@ -113,3 +113,12 @@ void fragment() {
 	ROUGHNESS = mix(base_roughness, 0.55, snow);
 	SPECULAR = mix(0.25, 0.6, snow);
 }
+
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+// Browser und Handy: Licht mit Schatten wird als eigene Schicht dazugezählt, ebener Boden wäre sonst neongrün.
+// boden_sonne stellt GraphicsSettings.sonne_schatten() ein: 1, wenn die Sonne keinen Schatten wirft
+global uniform float boden_sonne;
+void light() {
+	DIFFUSE_LIGHT += clamp(dot(NORMAL, LIGHT), 0.0, 1.0) * ATTENUATION * LIGHT_COLOR / PI * (LIGHT_IS_DIRECTIONAL ? boden_sonne : 1.0);
+}
+#endif

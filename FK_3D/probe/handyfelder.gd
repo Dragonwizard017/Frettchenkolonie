@@ -1,18 +1,21 @@
 extends Probe
-## Probierwelt zu "Felder auf dem Handy heller"
+## Probierwelt zu "Felder und Wiese auf dem Handy in den Farben vom PC"
 
-func titel() -> String: return "Hellere Felder auf dem Handy"
+func titel() -> String: return "Farben auf dem Handy wie am PC"
 
 func neues() -> Array: return [
 	"Im Browser und auf dem Handy waren die Felder fast schwarz. Jetzt haben sie dort dieselben Farben wie am PC.",
-	"Am PC sehen die Felder aus wie vorher.",
+	"Die Wiese war dort neongrün. Jetzt ist sie so grün wie am PC.",
+	"Am PC sieht alles aus wie vorher.",
 ]
 
 func liste() -> Array: return [
 	{"text": "iPhone: Die leeren Furchen sind braun, nicht mehr schwarz.", "wo": "leer"},
 	{"text": "iPhone: Das wachsende Feld ist grün, das reife goldgelb.", "wo": "gruen"},
 	{"text": "iPhone: Als Frettchen am reifen Feld stehen. Die Farben stimmen auch aus der Nähe.", "wo": "reif", "frettchen": true},
-	{"text": "PC: Die Felder sehen aus wie vorher.", "wo": "reif"},
+	{"text": "iPhone: Die Wiese ist nicht mehr grell, und Schatten sind gut zu sehen."},
+	{"text": "iPhone: Abends und nachts zusehen (3x): Boden und Häuser passen zusammen."},
+	{"text": "PC: Felder und Wiese sehen aus wie vorher.", "wo": "reif"},
 	{"text": "iPhone: Im Hauptmenü auf Neue Welt starten: Dort lässt sich ein Name eintippen."},
 ]
 
