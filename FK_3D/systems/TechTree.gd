@@ -419,6 +419,7 @@ var unlocked_epochs: Array = []
 var total_spent: float = 0.0
 
 func init() -> void:
+	_bonus_anzahl = -1
 	unlocked = []
 	unlocked_epochs = ["EPOCH_1"]
 	total_spent = 0.0
@@ -631,15 +632,26 @@ func apply_building_bonuses(b) -> void:
 #   day_length_extend, wood_regen_speed, newborn_health_bonus,
 #   minigame_reward_mult (v14.2, siehe WorkRewards)
 # ══════════════════════════════════════════════════════════════════════════════
+## Wird je Frettchen und Bild mehrfach gefragt, deshalb einmal zusammenrechnen und merken, bis sich die Forschung ändert.
 func get_global_bonus(key: String) -> float:
-	var total: float = 0.0
+	if _bonus_anzahl != unlocked.size() or (_bonus_anzahl > 0 and _bonus_letzter != str(unlocked[-1])): _boni_rechnen()
+	return _boni.get(key, 0.0)
+
+var _boni: Dictionary = {}
+var _bonus_anzahl: int = -1
+var _bonus_letzter: String = ""
+
+func _boni_rechnen() -> void:
+	_boni.clear()
+	_bonus_anzahl = unlocked.size()
+	_bonus_letzter = "" if unlocked.is_empty() else str(unlocked[-1])
 	for tid in unlocked:
 		if not NODES.has(tid): continue
 		for eff in (NODES[tid] as Dictionary).get("effects", []):
 			var e: Dictionary = eff
-			if str(e.get("type","")) == "global" and str(e.get("key","")) == key:
-				total += float(e.get("value", 0.0))
-	return total
+			if str(e.get("type","")) != "global": continue
+			var k: String = str(e.get("key",""))
+			_boni[k] = float(_boni.get(k, 0.0)) + float(e.get("value", 0.0))
 
 # ══════════════════════════════════════════════════════════════════════════════
 # Gebäude-UMBAU (Rebuild) - Nachschlagen, ob/wofür ein Gebäudetyp umgebaut
@@ -667,6 +679,7 @@ func serialize() -> Dictionary:
 	}
 
 func deserialize(data) -> void:
+	_bonus_anzahl = -1
 	# Abwärtskompatibilität: alte Saves (vor diesem Feature) speicherten hier
 	# ein einfaches Array aus Epochen-IDs statt eines Dictionarys.
 	if data is Array:
