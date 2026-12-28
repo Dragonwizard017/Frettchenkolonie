@@ -17,6 +17,8 @@ var dev_mode: bool = false
 var gast: bool = false                    # Mehrspieler: wir sehen die Welt eines anderen und dürfen nichts verändern (setzt nur Mehrspieler)
 var gast_baut: bool = false               # Mehrspieler: Der Gastgeber erlaubt uns das Mitbauen (setzt nur Mehrspieler)
 var umleiten: Callable = Callable()       # Mehrspieler: Meldungen gehen an den Gast, dessen Wunsch gerade ausgeführt wird (setzt nur Auftraege)
+var gast_gruendet: bool = false           # Mehrspieler: Wir dürfen uns einen Platz für die eigene Kolonie aussuchen (setzt nur Mehrspieler)
+var an_team: Callable = Callable()        # Mehrspieler: Meldungen aus der Kolonie eines Freundes, (Team, Text, Farbe)
 var dev_all_buildings: bool = false
 ## v16.5 (Dev-Modus): ignoriert das Lager-Limit beim Einlagern (ResourceSys.add), z. B. damit Züge im Test immer entladen können.
 var dev_unlimited_storage: bool = false
@@ -72,6 +74,9 @@ func cancel_placement() -> void:
 # ── Hilfsmethoden ─────────────────────────────────────────────────────────────
 func notify(msg: String, color: Color = Color(0.18, 0.38, 0.18, 0.92)) -> void:
 	if umleiten.is_valid(): umleiten.call(msg, color); return
+	if not gast and ResourceSys.team != 0:                       # gerade wird die Kolonie eines Freundes berechnet, das geht nur ihn etwas an
+		if an_team.is_valid(): an_team.call(ResourceSys.team, msg, color)
+		return
 	notification_requested.emit(msg, color)
 
 func set_state(s: State) -> void:

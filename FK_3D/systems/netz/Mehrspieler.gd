@@ -1,7 +1,8 @@
 class_name Mehrspieler
 extends Node
-## Mehrspieler, Stufe 3: Gäste sehen die Welt des Gastgebers live und laufen als Frettchen mit. Wer mitspielen darf, baut auch mit.
+## Mehrspieler, Stufe 4: Gäste sehen die Welt des Gastgebers live und laufen als Frettchen mit. Wer mitspielen darf, baut auch mit.
 ## Der Gastgeber merkt sich jeden in seinem Spielstand (bekannte): Beim nächsten Mal hat er dasselbe Recht, dieselbe Farbe und denselben Platz.
+## Oder er bekommt eine eigene Kolonie auf derselben Karte ("team" ab 1, siehe ColonySystem). Ist er nicht da, ruht sie.
 ## Hängt am GameController.
 ##
 ## Der Gastgeber rechnet alles, der Gast rechnet nichts selbst (GameController._gast_process) (GameState.gast) und verändert nichts selbst.
@@ -21,7 +22,7 @@ const POS_BYTES: int = 22                         # Art, Ort, Blick, sichtbar, K
 const SCHLUESSEL: int = 16                        # Bytes, daran erkennt der Gastgeber einen Gast wieder
 const MAX_BEKANNTE: int = 50
 const STUMM: int = 4000                           # ms ohne Nachricht, dann darf derselbe Schlüssel den alten Platz übernehmen
-const STAND: int = 4                              # Gastgeber und Gast brauchen denselben (der Vermittler prüft das nicht)
+const STAND: int = 5                              # Gastgeber und Gast brauchen denselben (der Vermittler prüft das nicht)
 const MAX_WUNSCH: int = 4000                      # Bytes je Nachricht
 const WUNSCH_TEMPO: float = 40.0                  # Wünsche je Sekunde und Gast, das Dreifache auf einmal
 const TAKT: float = 0.125
@@ -39,11 +40,13 @@ var nr: int = 0
 var mein_name: String = "Frettchen"
 var spieler: Dictionary = {}                      # Nr -> {"name", "pos", "yaw", "sichtbar", "bereit", "haus"}; 0 = Gastgeber. haus = Kachel des Gebäudes, in dem
                                                   # er gerade ist, pos zählt dann ab der Tür des Raums. DRAUSSEN = nicht drinnen.
-                                                  # "farbe" (FerretLook.SPIELER), "baut" = darf mitbauen, "bittet" = wartet auf Antwort
+                                                  # "farbe" (FerretLook.SPIELER), "baut" = darf mitbauen, "bittet" = wartet auf Antwort,
+                                                  # "eigen" = und zwar auf eine eigene Kolonie, "team" = 0 spielt beim Gastgeber mit, ab 1 eigene Kolonie
 const DRAUSSEN := Vector2i(-1, -1)
-var bekannte: Dictionary = {}                     # Gastgeber, liegt im Spielstand: Prüfsumme des Schlüssels -> {"name", "baut", "farbe", "x", "z"}
+var bekannte: Dictionary = {}                     # Gastgeber, liegt im Spielstand: Prüfsumme des Schlüssels -> {"name", "baut", "farbe", "team", "x", "z"}
 var schluessel: String = ""                       # Gast: eigener Schlüssel (hex), bleibt auf diesem Gerät
-var will_mitspielen: bool = true                  # Gast: beim Beitreten gleich um Erlaubnis bitten
+enum { ZUSEHEN, ZUSAMMEN, EIGENE }
+var wunsch: int = ZUSAMMEN                        # Gast: worum er beim Beitreten bittet
 var vermittler: Vermittler = null                 # nur wenn er in diesem Spiel läuft
 
 var war_gast: bool = false                        # für die Anzeige, nachdem die Verbindung weg ist
@@ -53,6 +56,7 @@ var _seit: int = 0
 var _t_takt: float = 0.0
 var _t_neu: float = 0.0
 var _anfrage: NetzAnfrage = null
+var _karte: NetzGruenden = null
 var _figuren: Dictionary = {}                     # Nr -> Mitspieler
 # Gastgeber
 var _nummern: Dictionary = {}                     # Frettchen (instance id) -> kurze Nummer
@@ -81,6 +85,7 @@ var _takt_alt: Dictionary = {}                    # letzter Takt, während die W
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	gc = get_parent()
+	GameState.an_team = _an_team
 	GameState.state_changed.connect(func(s: GameState.State):
 		if s == GameState.State.MAIN_MENU and stand in ["drin", "laedt"]: verlassen())
 
@@ -136,6 +141,7 @@ func _aufraeumen() -> void:
 	if rolle == "gastgeber": alle_merken()
 	if vermittler != null: vermittler.beenden(); vermittler.queue_free(); vermittler = null
 	if GameState.gast: _sperren(false)
+	ColonySys.wach = {}                                          # ohne Raum ruhen die Kolonien der Freunde
 	rolle = ""; stand = "aus"; code = ""; nr = 0; _faerben(-1)
 	for f in _figuren.values(): (f as Node).queue_free()
 	for d in [_figuren, spieler, _nummern, _bekannt, _haus, _leute, _raus, _frettchen, _ziel, _zuege, _takt_alt]: (d as Dictionary).clear()
@@ -184,7 +190,7 @@ func _text(b: PackedByteArray) -> void:
 		"drin":
 			if rolle != "gast": return
 			nr = n; stand = "laedt"
-			var an := PackedByteArray([P_ANMELDEN]); an.append_array(schluessel.hex_decode()); an.append(1 if will_mitspielen else 0); _ws.send(an)
+			var an := PackedByteArray([P_ANMELDEN]); an.append_array(schluessel.hex_decode()); an.append(wunsch); _ws.send(an)
 		"kommt":
 			if rolle != "gastgeber" or n < 1 or n > Vermittler.MAX_GAESTE: return
 			spieler[n] = _neuer_spieler(Vermittler.name_saeubern(str(d.get("name", ""))))
@@ -203,7 +209,7 @@ func _faerben(n: int) -> void:
 
 static func _neuer_spieler(n: String) -> Dictionary:
 	return {"name": n, "pos": Vector3.ZERO, "yaw": 0.0, "sichtbar": false, "haus": DRAUSSEN, "bereit": false, "guthaben": WUNSCH_TEMPO * 3.0,
-		"farbe": 0, "baut": false, "bittet": false, "wer": "", "seit": Time.get_ticks_msec(), "zuletzt": Time.get_ticks_msec(), "gebeten": 0, "platz": Vector3.INF, "welt": false}
+		"farbe": 0, "baut": false, "bittet": false, "eigen": false, "team": 0, "wer": "", "seit": Time.get_ticks_msec(), "zuletzt": Time.get_ticks_msec(), "gebeten": 0, "platz": Vector3.INF, "welt": false}
 
 # ── Anmelden, Rechte, Wiederkommen (Gastgeber) ──────────────────────────────
 
@@ -224,8 +230,8 @@ func _freie_farbe(fuer: int, wunsch: int) -> int:
 		if not weg.has(i): return i
 	return 1
 
-func _anmelden(n: int, key: PackedByteArray, bittet: bool) -> void:
-	var s: Dictionary = spieler[n]
+func _anmelden(n: int, key: PackedByteArray, will: int) -> void:
+	var s: Dictionary = spieler[n]; var bittet: bool = will != ZUSEHEN
 	if s["welt"]: return
 	s["welt"] = true
 	var wer: String = key.hex_encode().sha256_text()             # im Spielstand steht nur die Prüfsumme
@@ -237,9 +243,12 @@ func _anmelden(n: int, key: PackedByteArray, bittet: bool) -> void:
 		_ws.send_text(JSON.stringify({"t": "raus", "nr": m}))
 	s["wer"] = wer
 	var alt: Dictionary = bekannte.get(wer, {}) if wer != "" else {}
+	s["team"] = int(alt.get("team", 0))
+	if will == ZUSAMMEN and ColonySys.team_ids(s["team"]).is_empty(): s["team"] = 0      # hatte noch nichts gegründet und will jetzt doch zusammen spielen
 	if alt.is_empty(): s["bittet"] = bittet
 	else:
-		s["baut"] = alt["baut"]; s["bittet"] = bittet and not alt["baut"]; s["platz"] = Vector3(alt["x"], 0.0, alt["z"]) if alt.has("x") else Vector3.INF
+		s["baut"] = alt["baut"]; s["bittet"] = bittet and (not alt["baut"] or (will == EIGENE and s["team"] == 0)); s["platz"] = Vector3(alt["x"], 0.0, alt["z"]) if alt.has("x") else Vector3.INF
+	s["eigen"] = s["bittet"] and will == EIGENE and s["team"] == 0
 	s["farbe"] = _freie_farbe(n, int(alt.get("farbe", s["farbe"]))); _figur_weg(n)
 	_welt_schicken(n)
 	GameState.notify(("%s ist wieder da." if not alt.is_empty() else "%s ist dabei.") % s["name"])
@@ -248,22 +257,44 @@ func _anmelden(n: int, key: PackedByteArray, bittet: bool) -> void:
 
 func _bitte_melden(n: int) -> void:
 	spieler[n]["gebeten"] = Time.get_ticks_msec()
-	if gc.get("_fp_mode"): GameState.notify("%s möchte mitspielen. Antworten kannst du in der Kolonie-Ansicht." % spieler[n]["name"])
+	if gc.get("_fp_mode"): GameState.notify("%s möchte %s. Antworten kannst du in der Kolonie-Ansicht." % [spieler[n]["name"], "eine eigene Kolonie gründen" if spieler[n]["eigen"] else "mitspielen"])
 
 ## Antwort des Gastgebers, auch später jederzeit umschaltbar
 func erlauben(n: int, an: bool) -> void:
 	if rolle != "gastgeber" or n == 0 or not spieler.has(n): return
 	var s: Dictionary = spieler[n]
-	if s["bittet"] and not an: _schicken(n, packen(P_ANTWORT, {"fertig": [], "texte": [["Der Gastgeber möchte, dass du erst einmal zuschaust.", Color(0.85, 0.55, 0.15)]]}))
-	s["baut"] = an; s["bittet"] = false; _merken(n); geaendert.emit()
+	var eigen: bool = s["bittet"] and s["eigen"]
+	if s["bittet"] and not an:
+		_schicken(n, packen(P_ANTWORT, {"fertig": [], "texte": [["Der Gastgeber möchte gerade keine weitere Kolonie." if eigen else "Der Gastgeber möchte, dass du erst einmal zuschaust.", Color(0.85, 0.55, 0.15)]]}))
+	if eigen and an and s["team"] == 0: s["team"] = _freies_team()
+	s["baut"] = an or (eigen and s["baut"]); s["bittet"] = false; s["eigen"] = false; _merken(n); geaendert.emit()
+
+func _freies_team() -> int:
+	var t: int = 0
+	for e in bekannte.values() + spieler.values() + ColonySys.colonies.values(): t = maxi(t, int((e as Dictionary).get("team", 0)))
+	return t + 1
+
+## Meldung aus der Kolonie eines Freundes (GameState.notify): nur an ihn
+func _an_team(t: int, text: String, farbe: Color) -> void:
+	if rolle != "gastgeber" or _ws == null: return
+	for n in spieler:
+		if n != 0 and spieler[n]["team"] == t and spieler[n]["bereit"]: _schicken(n, packen(P_ANTWORT, {"fertig": [], "texte": [[text, farbe]]}))
+
+func _wache_stellen() -> void:
+	var wach: Dictionary = {}
+	for n in spieler:
+		if spieler[n]["team"] > 0 and spieler[n]["bereit"] and spieler[n]["baut"]: wach[spieler[n]["team"]] = true
+	ColonySys.wach = wach
 
 func _merken(n: int) -> void:
 	var s: Dictionary = spieler.get(n, {})
 	if n == 0 or s.is_empty() or s["wer"] == "": return
-	var e: Dictionary = {"name": s["name"], "baut": s["baut"], "farbe": s["farbe"]}
+	var e: Dictionary = {"name": s["name"], "baut": s["baut"], "farbe": s["farbe"], "team": s["team"]}
 	if (s["platz"] as Vector3).is_finite(): e["x"] = snappedf(s["platz"].x, 0.1); e["z"] = snappedf(s["platz"].z, 0.1)
 	bekannte.erase(s["wer"]); bekannte[s["wer"]] = e                # zuletzt gesehen steht hinten
-	while bekannte.size() > MAX_BEKANNTE: bekannte.erase(bekannte.keys()[0])
+	while bekannte.size() > MAX_BEKANNTE:
+		var ohne: Array = bekannte.keys().filter(func(k): return int(bekannte[k].get("team", 0)) == 0)      # wer eine Kolonie hat, wird zuletzt vergessen
+		bekannte.erase(ohne[0] if not ohne.is_empty() else bekannte.keys()[0])
 
 func alle_merken() -> void:
 	for n in spieler: _merken(n)
@@ -279,7 +310,7 @@ func deserialize(d: Variant) -> void:
 	for k in d:
 		var e: Variant = d[k]
 		if not k is String or (k as String).length() != 64 or not e is Dictionary or not e.get("baut") is bool or bekannte.size() >= MAX_BEKANNTE: continue
-		var neu: Dictionary = {"name": Vermittler.name_saeubern(str(e.get("name", ""))), "baut": e["baut"], "farbe": clampi(int(e.get("farbe", 1)), 1, FerretLook.SPIELER.size() - 1)}
+		var neu: Dictionary = {"name": Vermittler.name_saeubern(str(e.get("name", ""))), "baut": e["baut"], "farbe": clampi(int(e.get("farbe", 1)), 1, FerretLook.SPIELER.size() - 1), "team": maxi(0, int(e.get("team", 0)))}
 		if (e.get("x") is float or e.get("x") is int) and (e.get("z") is float or e.get("z") is int) and is_finite(e["x"]) and is_finite(e["z"]): neu["x"] = float(e["x"]); neu["z"] = float(e["z"])
 		bekannte[k] = neu
 
@@ -314,9 +345,10 @@ func _vom_gast(b: PackedByteArray) -> void:
 	if b.size() < 2 or not spieler.has(int(b[0])) or b[0] == 0: return
 	var s: Dictionary = spieler[int(b[0])]
 	s["zuletzt"] = Time.get_ticks_msec()
-	if b[1] == P_ANMELDEN and b.size() == SCHLUESSEL + 3: _anmelden(int(b[0]), b.slice(2, 2 + SCHLUESSEL), b[2 + SCHLUESSEL] == 1); return
-	if b[1] == P_BITTE and b.size() == 2:
-		if s["welt"] and not s["baut"] and not s["bittet"] and Time.get_ticks_msec() - int(s["gebeten"]) > 10000: s["bittet"] = true; _bitte_melden(int(b[0])); geaendert.emit()
+	if b[1] == P_ANMELDEN and b.size() == SCHLUESSEL + 3: _anmelden(int(b[0]), b.slice(2, 2 + SCHLUESSEL), clampi(b[2 + SCHLUESSEL], 0, 2)); return
+	if b[1] == P_BITTE and b.size() == 3:
+		var eigen: bool = b[2] == EIGENE
+		if s["welt"] and (s["team"] == 0 if eigen else not s["baut"]) and not s["bittet"] and Time.get_ticks_msec() - int(s["gebeten"]) > 10000: s["bittet"] = true; s["eigen"] = eigen; _bitte_melden(int(b[0])); geaendert.emit()
 		return
 	if b[1] == P_BEREIT and b.size() == 2: s["bereit"] = true; geaendert.emit(); return
 	if b[1] == P_WUNSCH: _wunsch_pruefen(int(b[0]), b.slice(2)); return
@@ -347,9 +379,25 @@ func _wunsch_pruefen(gast: int, b: PackedByteArray) -> void:
 		s["guthaben"] -= 1.0
 		if not w is Array or (w as Array).is_empty(): continue
 		if not s["baut"]: meldungen = [["Du schaust gerade nur zu.", Color(0.85, 0.55, 0.15)]]; break
+		if w[0] is String and w[0] == "gruenden":
+			if Auftraege.gueltig(w[0], (w as Array).slice(1)) and _gruenden(gast, w[1], w[2], meldungen): fertig.append(w[0])
+			continue
+		if ColonySys.team_von(v[0]) != s["team"]: continue                    # jeder nur in seiner Kolonie
 		if Auftraege.da.fuer(v[0], w[0], (w as Array).slice(1), meldungen): fertig.append(w[0])
 	if not fertig.is_empty(): GameState.hud_update_requested.emit()
 	if not fertig.is_empty() or not meldungen.is_empty(): _schicken(gast, packen(P_ANTWORT, {"fertig": fertig, "texte": meldungen}))
+
+func _gruenden(gast: int, x: int, y: int, meldungen: Array) -> bool:
+	var s: Dictionary = spieler[gast]
+	if s["team"] == 0 or not ColonySys.team_ids(s["team"]).is_empty(): return false
+	var warum: String = gc.call("platz_gruenden", x, y)
+	if warum == "" and int(gc.call("gruenden_fuer", s["team"], ("Dorf von " + str(s["name"])).left(Auftraege.MAX_TEXT), x, y)) >= 0:
+		_wache_stellen(); eilig(Vector2i(x, y)); _merken(gast)
+		meldungen.append(["🏛️ Deine Kolonie ist gegründet! Fünf Frettchen sind schon eingezogen.", Color(0.45, 0.85, 0.5)])
+		GameState.notify("🏛️ %s hat eine eigene Kolonie gegründet!" % s["name"], Color(0.45, 0.85, 0.5))
+		return true
+	meldungen.append([warum if warum != "" else "Hier geht es leider nicht.", Color(0.85, 0.55, 0.15)])
+	return false
 
 ## Nach einem Auftrag: das Ergebnis soll nicht erst mit der nächsten Runde bei den Gästen ankommen
 func eilig(kachel: Vector2i) -> void:
@@ -372,7 +420,7 @@ func _eiliges_schicken() -> void:
 
 func _gastgeber(dt: float) -> void:
 	if gc.get("world_gen") == null: return
-	spieler[0].merge(_ich(), true)
+	spieler[0].merge(_ich(), true); _wache_stellen()
 	for n in spieler.keys():                                     # alte Spielfassung, die sich nicht anmeldet: Mit der Welt merkt sie selbst, dass es nicht passt
 		if n != 0 and not spieler[n]["welt"] and Time.get_ticks_msec() - int(spieler[n]["seit"]) > 5000: spieler[n]["welt"] = true; _welt_schicken(n)
 	for n in spieler: spieler[n]["guthaben"] = minf(WUNSCH_TEMPO * 3.0, float(spieler[n]["guthaben"]) + WUNSCH_TEMPO * dt)
@@ -466,7 +514,7 @@ func _takt_bauen() -> Dictionary:
 	var sp: Dictionary = {}
 	for n in spieler:
 		var s: Dictionary = spieler[n]
-		sp[n] = [s["name"], s["pos"], s["yaw"], s["sichtbar"], s["haus"], s["farbe"], s["baut"], s["bittet"]]
+		sp[n] = [s["name"], s["pos"], s["yaw"], s["sichtbar"], s["haus"], s["farbe"], s["baut"], s["bittet"], s["team"], s["eigen"]]
 	return {"zeit": DayNight.time, "tag": DayNight.day_count, "tempo": GameState.game_speed if GameState.is_playing() else 0.0, "ids": ids, "z": z, "worte": PackedStringArray(worte.keys()), "zuege": zuege, "spieler": sp}
 
 func _kachel(t: Dictionary) -> Dictionary:
@@ -503,7 +551,7 @@ func _bloecke_pruefen(aus: Dictionary) -> void:
 	var bahn: Dictionary = RailSys.serialize(); bahn.erase("trains")
 	var bloecke: Dictionary = {"lager": ResourceSys.serialize(), "forschung": TechTreeSys.serialize(), "kolonien": ColonySys.serialize(), "bezirke": DistrictSys.serialize(),
 		"felder": felder, "jahr": SeasonSys.serialize(), "duerre": DroughtSys.serialize(), "karte": ExploreSys.serialize(), "bahn": bahn, "nachbarn": NeighborSys.serialize(),
-		"reisen": {"liste": _reisen()},
+		"reisen": {"liste": _reisen()}, "ziele": GoalSys.serialize(),
 		"laune": {"alle": PopMgr.total_happiness, "je": PopMgr.colony_happiness.duplicate()}}
 	(bloecke["duerre"] as Dictionary)["timer"] = snappedf(float((bloecke["duerre"] as Dictionary)["timer"]), 5.0)
 	for k in bloecke:
@@ -593,6 +641,7 @@ func _wuensche_schicken() -> void:
 func _antwort(d: Dictionary) -> void:
 	if not d.get("fertig") is Array or not d.get("texte") is Array: return
 	if "bauen" in d["fertig"]: gc.call("gebaut")
+	if GameState.gast_gruendet and not "gruenden" in d["fertig"]: get_tree().call_group("gruenden", "nochmal")
 	for t in (d["texte"] as Array).slice(0, 8):
 		if t is Array and (t as Array).size() == 2 and t[0] is String and t[1] is Color: GameState.notify((t[0] as String).left(300), t[1])
 
@@ -630,6 +679,8 @@ func lade_schritte(d: Dictionary, ctx: Dictionary) -> Array:
 		_frettchen = {}
 		for i in mini(PopMgr.ferrets.size(), (d["nummern"] as Array).size()): _frettchen[int(d["nummern"][i])] = PopMgr.ferrets[i]
 		stand = "drin"
+		if _karte == null: _karte = NetzGruenden.new(self); gc.get_node("GameUI/UIRoot").add_child(_karte)
+		if ColonySys.fremd(0): ColonySys.set_active(0, true)
 		_neben_rathaus()
 		if d.get("platz") is Vector3: _an_platz(d["platz"])
 		for n in _wartend: _neues_anwenden(n)
@@ -660,31 +711,43 @@ func _an_platz(o: Vector3) -> void:
 	gc.set("_cam_target", Vector3(o.x, 0.0, o.z)); gc.call("_apply_camera")
 
 ## Als Gast den Gastgeber bitten, mitspielen zu dürfen
-func bitten() -> void:
-	if rolle == "gast" and stand == "drin" and not GameState.gast_baut: _ws.send(PackedByteArray([P_BITTE]))
+func bitten(um: int = ZUSAMMEN) -> void:
+	if rolle == "gast" and stand == "drin": _ws.send(PackedByteArray([P_BITTE, um]))
 
 ## Beim Gast ist alles aus, was die Welt verändern würde. In Gebäude gehen darf er, nur dort arbeiten nicht (InteriorManager.ziel_ware).
 func _sperren(an: bool) -> void:
-	GameState.gast = an; GameState.gast_baut = false
+	GameState.gast = an; GameState.gast_baut = false; GameState.gast_gruendet = false
+	if _karte != null: _karte.zeigen()
 	var werkzeuge: Node = gc.get_node_or_null("GameUI/UIRoot/DevToolsPanel")
 	if werkzeuge != null: werkzeuge.call("_refresh")
 	if an: GameState.cancel_placement(); MenuManager.close_all()
 	for c in _gesperrt(): c.process_mode = Node.PROCESS_MODE_DISABLED if an else Node.PROCESS_MODE_INHERIT; c.visible = not an and (c.name != "BuildMenu" or GameState.is_playing())
 
 ## Der Gastgeber hat das Mitbauen erlaubt oder verboten
-func _recht(an: bool) -> void:
-	if GameState.gast_baut == an: return
-	GameState.gast_baut = an; _wuensche = []
+func _recht(an: bool, team: int) -> void:
+	var meine: Array = ColonySys.team_ids(team)
+	var gruendet: bool = an and team > 0 and meine.is_empty()
+	if not meine.is_empty() and ColonySys.mein_team() != team:   # eigene Kolonie ist da (oder nicht mehr): dorthin wechseln
+		GameState.cancel_placement(); GameState.building_deselected.emit()
+		ColonySys.set_active(meine[0], true); GoalSys.use_team(team); _wuensche = []
+		gc.call("hinschauen", ColonySys.get_hall_tile(meine[0]))
+	if GameState.gast_baut == an and GameState.gast_gruendet == gruendet: return
+	var neu: bool = GameState.gast_baut != an
+	GameState.gast_baut = an; GameState.gast_gruendet = gruendet; _wuensche = []
+	for p in ["BuildMenu", "GoalPanel"]:
+		var c: Control = gc.get_node_or_null("GameUI/UIRoot/" + p) as Control
+		if c != null: c.process_mode = Node.PROCESS_MODE_INHERIT if an and not gruendet else Node.PROCESS_MODE_DISABLED
+	_karte.zeigen(); an = an and not gruendet
 	var leiste: Control = gc.get_node_or_null("GameUI/UIRoot/BuildMenu") as Control
-	if leiste != null: leiste.process_mode = Node.PROCESS_MODE_INHERIT if an else Node.PROCESS_MODE_DISABLED; leiste.visible = an and not bool(gc.get("_fp_mode"))
+	if leiste != null: leiste.visible = an and not bool(gc.get("_fp_mode"))
 	if not an: GameState.cancel_placement(); MenuManager.close_all(); GameState.building_deselected.emit()
 	GameState.build_menu_update_requested.emit(); GameState.hud_update_requested.emit()
-	GameState.notify("Du spielst jetzt mit!" if an else "Du schaust jetzt nur noch zu.")
+	if neu and not gruendet: GameState.notify("Du spielst jetzt mit!" if an else "Du schaust jetzt nur noch zu.")
 
 func _gesperrt() -> Array:
 	var aus: Array = []
 	for p in ["BuildMenu", "GoalPanel", "StoryPanel", "HUD/RightColumn/SpeedPanel"]:
-		if p == "BuildMenu" and GameState.gast_baut: continue
+		if p in ["BuildMenu", "GoalPanel"] and GameState.gast_baut and not GameState.gast_gruendet: continue
 		var c: Control = gc.get_node_or_null("GameUI/UIRoot/" + p) as Control
 		if c != null: aus.append(c)
 	return aus
@@ -762,7 +825,7 @@ func _takt_anwenden(d: Dictionary) -> void:
 	PopMgr.ferrets = liste
 	_zuege_anwenden(d["zuege"])
 	_spieler_anwenden(d["spieler"])
-	_recht(spieler.has(nr) and spieler[nr]["baut"])
+	if spieler.has(nr): _recht(spieler[nr]["baut"], spieler[nr]["team"])
 
 func _zuege_anwenden(l: Array) -> void:
 	var alt: Dictionary = {}; var neu: Array = []; var zuege: Dictionary = {}
@@ -787,14 +850,14 @@ func _zuege_anwenden(l: Array) -> void:
 func _spieler_anwenden(d: Dictionary) -> void:
 	var neu: Dictionary = {}
 	for n in d:
-		if not n is int or n < 0 or n > Vermittler.MAX_GAESTE or not d[n] is Array or (d[n] as Array).size() != 8: continue
+		if not n is int or n < 0 or n > Vermittler.MAX_GAESTE or not d[n] is Array or (d[n] as Array).size() != 10: continue
 		var s: Array = d[n]
-		if not (s[0] is String and s[1] is Vector3 and s[2] is float and s[3] is bool and s[4] is Vector2i and s[5] is int and s[6] is bool and s[7] is bool) or not (s[1] as Vector3).is_finite() or not is_finite(s[2]): continue
-		neu[n] = {"name": Vermittler.name_saeubern(s[0]), "pos": s[1], "yaw": s[2], "sichtbar": s[3], "haus": s[4], "farbe": clampi(s[5], 0, FerretLook.SPIELER.size() - 1), "baut": s[6], "bittet": s[7], "bereit": true}
+		if not (s[0] is String and s[1] is Vector3 and s[2] is float and s[3] is bool and s[4] is Vector2i and s[5] is int and s[6] is bool and s[7] is bool and s[8] is int and s[9] is bool) or not (s[1] as Vector3).is_finite() or not is_finite(s[2]): continue
+		neu[n] = {"name": Vermittler.name_saeubern(s[0]), "pos": s[1], "yaw": s[2], "sichtbar": s[3], "haus": s[4], "farbe": clampi(s[5], 0, FerretLook.SPIELER.size() - 1), "baut": s[6], "bittet": s[7], "team": maxi(0, s[8]), "eigen": s[9], "bereit": true}
 	var anders: bool = neu.keys() != spieler.keys()
 	for n in neu:
 		if spieler.has(n) and spieler[n]["farbe"] != neu[n]["farbe"]: _figur_weg(n)
-		anders = anders or spieler[n]["baut"] != neu[n]["baut"] or spieler[n]["bittet"] != neu[n]["bittet"]
+		anders = anders or spieler[n]["baut"] != neu[n]["baut"] or spieler[n]["bittet"] != neu[n]["bittet"] or spieler[n]["team"] != neu[n]["team"]
 	if neu.has(nr): _faerben(neu[nr]["farbe"])
 	spieler = neu
 	for n in _figuren.keys():
@@ -810,7 +873,10 @@ func _neues_anwenden(d: Dictionary) -> void:
 		var meine: int = ColonySys.active_id
 		ColonySys.deserialize(d["kolonien"])
 		if ColonySys.has_colony(meine): ColonySys.active_id = meine
-	if d.has("lager"): ResourceSys.deserialize(d["lager"]); ResourceSys.use_colony(ColonySys.active_id)
+	if d.has("lager"): ResourceSys.deserialize(d["lager"])
+	if d.has("ziele"): GoalSys.deserialize(d["ziele"])
+	if d.has("lager") or d.has("kolonien") or d.has("forschung"): ResourceSys.use_colony(ColonySys.active_id)
+	GoalSys.use_team(ColonySys.mein_team())
 	if d.has("bezirke"): DistrictSys.deserialize(d["bezirke"])
 	if d.has("nachbarn"): NeighborSys.deserialize(d["nachbarn"])
 	if d.has("reisen") and d["reisen"].get("liste") is Array and (d["reisen"]["liste"] as Array).all(func(e): return e is Dictionary and e.get("ferrets") is Array and (e["ferrets"] as Array).all(func(f): return f is Dictionary)): _reisen_anwenden(d["reisen"]["liste"])
@@ -819,7 +885,7 @@ func _neues_anwenden(d: Dictionary) -> void:
 	if d.has("duerre"): DroughtSys.deserialize(d["duerre"]); DroughtSys.update(0.0)
 	if d.has("laune"):
 		PopMgr.total_happiness = float(d["laune"].get("alle", 50.0))
-		if d["laune"].get("je") is Dictionary: PopMgr.colony_happiness = d["laune"]["je"]
+		if d["laune"].get("je") is Dictionary: PopMgr.colony_happiness = d["laune"]["je"]; PopMgr.total_happiness = float(d["laune"]["je"].get(ColonySys.active_id, PopMgr.total_happiness))
 	if d.has("karte") and (not bool(d["karte"].get("enabled", false)) or (d["karte"].get("w") == r.world_w and d["karte"].get("h") == r.world_h)): ExploreSys.deserialize(d["karte"])
 	if d.has("bahn"):
 		var zuege: Array = RailSys.trains

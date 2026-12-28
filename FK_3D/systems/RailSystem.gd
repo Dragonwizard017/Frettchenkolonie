@@ -209,9 +209,16 @@ func create_line() -> int:
 	lines[id] = {
 		"name": "Linie %d" % id,
 		"color": (LINE_COLORS[(id - 1) % LINE_COLORS.size()] as Array).duplicate(),
-		"stops": [], "shipments": [], "delivered": 0.0
+		"stops": [], "shipments": [], "delivered": 0.0, "team": ColonySys.mein_team()
 	}
 	return id
+
+## Linie des eigenen Spielers?
+func meine_linie(id: int) -> bool:
+	return lines.has(id) and int((lines[id] as Dictionary).get("team", 0)) == ColonySys.mein_team()
+
+func meine_linien() -> Array:
+	return lines.keys().filter(meine_linie)
 
 func delete_line(id: int) -> void:
 	lines.erase(id)
@@ -343,7 +350,13 @@ func _blocked(t: TrainEntity, why: String) -> void:
 		GameState.notify("🚂 Zug %d (%s): %s" % [t.id, str((lines.get(t.line_id, {}) as Dictionary).get("name", "?")), why], Color(0.85, 0.55, 0.15))
 
 func update(dt: float) -> void:
-	for t in trains: _update_train(t as TrainEntity, dt)
+	var allein: bool = ColonySys.teams().size() < 2
+	for t in trains:
+		var cid: int = (t as TrainEntity).colony_id
+		if ColonySys.ruht(cid): continue
+		if not allein and ColonySys.has_colony(cid): ResourceSys.use_colony(cid)      # Meldungen gehen an den, dem der Zug gehört
+		_update_train(t as TrainEntity, dt)
+	if not allein: ResourceSys.use_colony(ColonySys.active_id)
 
 func _update_train(t: TrainEntity, dt: float) -> void:
 	if RailSys.riding != null and RailSys.riding == t:
@@ -554,7 +567,7 @@ func deserialize(data) -> void:
 			var sd: Dictionary = sh
 			ships.append({"res": str(sd.get("res", "")), "from": int(sd.get("from", 0)), "to": int(sd.get("to", 0))})
 		ln["shipments"] = ships
-		ln["delivered"] = float(ln.get("delivered", 0.0))
+		ln["delivered"] = float(ln.get("delivered", 0.0)); ln["team"] = maxi(0, int(ln.get("team", 0)))
 		lines[int(k)] = ln
 	for td in (d.get("trains", []) as Array):
 		trains.append(TrainEntity.deserialize(td as Dictionary))

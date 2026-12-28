@@ -212,6 +212,7 @@ func _lg_restore(slot_name: String, game_ctrl: Node, data: Dictionary) -> void:
 	game_ctrl.current_world_name = str(data.get("colony_name", slot_name))
 	# v16.0: Rathaus/Gebiet für alte Saves nachrüsten, dann die gespeicherte
 	# aktive Kolonie wieder zur "aktuellen" machen (deserialize setzt Pool 0).
+	BuildingSys.recalculate_all_bonuses()                    # jetzt sind auch die Kolonien da: jedes Gebäude bekommt die Forschung seines Spielers
 	if game_ctrl.has_method("migrate_colonies_after_load"):
 		game_ctrl.call("migrate_colonies_after_load")
 	ResourceSys.use_colony(ColonySys.active_id)
@@ -276,13 +277,24 @@ func read_fkw_preview(path: String) -> Dictionary:
 	file.close()
 	return FKWCodec.read_head(buf)
 
+## Zum Weitergeben: Die Welt gehört danach ganz dem, der sie öffnet. Namen und Kennungen der Freunde bleiben hier, ihre Kolonien gehen mit.
+static func _nur_einer(data: Dictionary) -> void:
+	data.erase("mitspieler")
+	for k in ["colonies", "rail"]:
+		var liste: Variant = (data.get(k, {}) as Dictionary).get("lines" if k == "rail" else "colonies", {})
+		if liste is Dictionary:
+			for id in liste:
+				if liste[id] is Dictionary: (liste[id] as Dictionary).erase("team")
+	for k in [["tech", "teams"], ["goals", "teams"], ["resources", "wissen"]]:
+		if data.get(k[0]) is Dictionary: (data[k[0]] as Dictionary).erase(k[1])
+
 ## Die Datei aus einem bestehenden Slot als .fkw exportieren (Welt-Auswahl).
 ## Rueckgabe: "" bei Erfolg, sonst deutsche Fehlermeldung.
 func export_fkw_file(slot_name: String, out_path: String) -> String:
 	var data: Dictionary = read_save_dict(slot_name)
 	if data.is_empty():
 		return "Der Spielstand '%s' konnte nicht gelesen werden." % slot_name
-	data.erase("mitspieler")                          # die Namen der Freunde gehen beim Weitergeben niemanden etwas an
+	_nur_einer(data)
 	var buf: PackedByteArray = FKWCodec.encode(data)
 	if buf.is_empty():
 		return "Die Welt konnte nicht gepackt werden (keine Welt-Daten vorhanden)."
@@ -300,7 +312,7 @@ func export_current_fkw(game_ctrl: Node, out_path: String) -> String:
 		slot = str(game_ctrl.get("current_world_name"))
 		if slot.is_empty(): slot = "Kolonie"
 	var data: Dictionary = build_save_dict(slot, game_ctrl)
-	data.erase("mitspieler")                          # die Namen der Freunde gehen beim Weitergeben niemanden etwas an
+	_nur_einer(data)      # die Namen der Freunde gehen beim Weitergeben niemanden etwas an
 	var buf: PackedByteArray = FKWCodec.encode(data)
 	if buf.is_empty():
 		return "Die Welt konnte nicht gepackt werden (keine Welt-Daten vorhanden)."
@@ -346,7 +358,7 @@ func import_fkw_bytes(buf: PackedByteArray) -> String:
 	save_data["slot"] = slot
 	# Der Slot traegt den Namen der importierten Welt; der Spiecherzeitpunkt
 	# (timestamp) bleibt der der Export-Datei.
-	save_data.erase("mitspieler")                     # eine fremde Datei darf niemandem Rechte geben
+	_nur_einer(save_data)                             # eine fremde Datei darf niemandem Rechte geben
 	if not write_save_dict(slot, save_data):
 		return "Der importierte Spielstand konnte nicht gespeichert werden."
 	GameState.notify("Welt importiert: " + str(save_data.get("colony_name", slot)))

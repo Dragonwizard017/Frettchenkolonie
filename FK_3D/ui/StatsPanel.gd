@@ -19,12 +19,12 @@ func _refresh() -> void:
 	var cb := Button.new(); cb.text="X"; cb.pressed.connect(hide); hdr.add_child(cb)
 	vb.add_child(HSeparator.new())
 	var stats: Array = [
-		["Frettchen", str(PopMgr.get_count())],
+		["Frettchen", str(PopMgr.ferrets.filter(func(f): return not ColonySys.fremd(f.colony_id)).size())],
 		["Glück", "%.0f%%" % PopMgr.total_happiness],
 		["Epoche", str(TechTreeSys.get_epoch())],
 		["Tag", str(DayNight.day_count+1)],
 		["Saison", SeasonSys.get_season_name()],
-		["Gebäude", str(BuildingSys.buildings.size())],
+		["Gebäude", str(BuildingSys.buildings.filter(func(b): return not ColonySys.fremd(b.colony_id)).size())],
 		["Lager", "%d/%d" % [int(ResourceSys.get_total_stored()), int(ResourceSys.storage_capacity)]],
 		["Wasser", "%d/%d" % [int(ResourceSys.water), int(ResourceSys.water_capacity)]],
 		["Verstorben", str(PopMgr.dead_ferrets.size())],

@@ -29,7 +29,8 @@ func _res_label(res: String) -> String:
 
 func _station_options() -> Array:
 	var out: Array = []
-	for b in RailSys.get_buildings_of("STATION"): out.append(b)
+	for b in RailSys.get_buildings_of("STATION"):
+		if not ColonySys.fremd((b as BuildingEntity).colony_id): out.append(b)
 	return out
 
 func _stop_name(k: int) -> String:
@@ -60,8 +61,8 @@ func _opt() -> OptionButton:
 
 func _refresh() -> void:
 	for c in get_children(): c.queue_free()
-	if not RailSys.lines.has(_selected):
-		var ids: Array = RailSys.lines.keys(); ids.sort()
+	if not RailSys.meine_linie(_selected):
+		var ids: Array = RailSys.meine_linien(); ids.sort()
 		_selected = int(ids[0]) if not ids.is_empty() else -1
 	var vb := VBoxContainer.new(); vb.add_theme_constant_override("separation", 6); add_child(vb)
 
@@ -70,7 +71,7 @@ func _refresh() -> void:
 
 	# Linienwahl
 	var tabs := HFlowContainer.new(); vb.add_child(tabs)
-	var ids2: Array = RailSys.lines.keys(); ids2.sort()
+	var ids2: Array = RailSys.meine_linien(); ids2.sort()
 	for id_v in ids2:
 		var lid: int = int(id_v)
 		var tb := Button.new(); tb.text = str((RailSys.lines[lid] as Dictionary)["name"])
@@ -197,7 +198,7 @@ func _rename_line(line_id: int, new_name: String) -> void:
 func _neue_linie() -> void:
 	var alt: Array = RailSys.lines.keys()
 	Auftraege.tun("linie_neu")
-	for id in RailSys.lines:
+	for id in RailSys.meine_linien():
 		if not id in alt: _selected = int(id)
 	_refresh()
 
@@ -213,7 +214,7 @@ func _trains_of(line_id: int) -> Array:
 func _add_depot_trains(inner: VBoxContainer) -> void:
 	var parked: Array = []
 	for t in RailSys.trains:
-		if (t as TrainEntity).line_id < 0: parked.append(t)
+		if (t as TrainEntity).line_id < 0 and not ColonySys.fremd((t as TrainEntity).colony_id): parked.append(t)
 	if parked.is_empty(): return
 	inner.add_child(_label("Züge im Depot", 12, UITheme.C_ACCENT_HI))
 	for t in parked:
@@ -229,7 +230,7 @@ func _add_depot_trains(inner: VBoxContainer) -> void:
 		r.add_child(sell)
 
 func _add_buy_row(inner: VBoxContainer) -> void:
-	var depots: Array = RailSys.get_buildings_of("DEPOT")
+	var depots: Array = RailSys.get_buildings_of("DEPOT").filter(func(d): return not ColonySys.fremd(d.colony_id))
 	var cost_txt: String = ""
 	for k in RailSys.TRAIN_COSTS: cost_txt += "%d %s  " % [int(RailSys.TRAIN_COSTS[k]), BuildingData.RESOURCE_NAMES.get(k, k)]
 	inner.add_child(_label("Zug kaufen: " + cost_txt, 12))

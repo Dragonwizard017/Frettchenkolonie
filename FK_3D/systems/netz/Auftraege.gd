@@ -17,6 +17,7 @@ const ARTEN: Dictionary = {
 	"forschen": [S], "epoche": [S], "kolonie_name": [I, S], "bezirk_name": [I, S], "expedition": [I, I], "annektieren": [I],
 	"linie_neu": [], "linie_weg": [I], "linie_name": [I, S], "halt_dazu": [I, I], "halt_weg": [I, I], "halt_tauschen": [I, I, I],
 	"fracht_dazu": [I], "fracht_weg": [I, I], "fracht_ware": [I, I, S], "fracht_halte": [I, I, I, I],
+	"gruenden": [I, I],                              # nur für Gäste, führt Mehrspieler._wunsch_pruefen aus
 	"zug_kaufen": [I, I, I], "zug_linie": [I, I], "zug_weg": [I],
 }
 const MAX_TEXT: int = 40                          # Namen und Kennungen
@@ -84,8 +85,16 @@ func _haus(x: int, y: int) -> BuildingEntity:
 	var b: BuildingEntity = _kachel(x, y).get("building")
 	if b == null: return null
 	if ColonySys.is_npc(b.colony_id): GameState.notify("Das gehört einer fremden Kolonie.", Color(0.8, 0.3, 0.1)); return null
+	if ColonySys.fremd(b.colony_id): GameState.notify("Das gehört zu '%s'." % ColonySys.get_name_of(b.colony_id), Color(0.8, 0.3, 0.1)); return null
 	if b.colony_id != ColonySys.active_id and fuer_gast: GameState.notify("Das gehört zu einer anderen Kolonie."); return null
 	return b
+
+## Gebiet eines anderen Spielers: Dort baut nur er.
+func _fremdes_gebiet(x: int, y: int, still: bool = false) -> bool:
+	var c: int = ColonySys.colony_of_tile(x, y)
+	if c < 0 or not ColonySys.fremd(c): return false
+	if not still: GameState.notify("Hier wohnt '%s'. Bauen darf da nur, wem die Kolonie gehört." % ColonySys.get_name_of(c), Color(0.85, 0.55, 0.15))
+	return true
 
 static func _text(t: String) -> String:
 	var aus: String = ""
@@ -95,11 +104,11 @@ static func _text(t: String) -> String:
 
 func _zug(id: int) -> TrainEntity:
 	for t in RailSys.trains:
-		if (t as TrainEntity).id == id: return t
+		if (t as TrainEntity).id == id: return null if ColonySys.fremd((t as TrainEntity).colony_id) else t
 	return null
 
 func _linie(id: int, liste: String, i: int) -> bool:
-	return RailSys.lines.has(id) and i >= 0 and i < ((RailSys.lines[id] as Dictionary)[liste] as Array).size()
+	return RailSys.meine_linie(id) and i >= 0 and i < ((RailSys.lines[id] as Dictionary)[liste] as Array).size()
 
 # ── Bauen ───────────────────────────────────────────────────────────────────
 
@@ -111,28 +120,30 @@ func _a_bauen(x: int, y: int, id: String) -> bool:
 	gc.call("_place_building", x, y, id)
 	return k.get("building") != null and vorher == null
 
+func _a_gruenden(_x: int, _y: int) -> bool: return false
+
 func _a_weg(x: int, y: int, art: String, still: bool) -> bool:
-	if _kachel(x, y).is_empty() or not BuildingData.PATH_TYPES.has(art): return false
+	if _kachel(x, y).is_empty() or not BuildingData.PATH_TYPES.has(art) or _fremdes_gebiet(x, y, still): return false
 	var vorher: Variant = _kachel(x, y).get("path")
 	gc.call("_place_path", x, y, art, still); return _kachel(x, y).get("path") != vorher
 
 func _a_gleis(x: int, y: int, art: String, still: bool) -> bool:
-	if _kachel(x, y).is_empty() or not art in ["PLACE", "REMOVE"]: return false
+	if _kachel(x, y).is_empty() or not art in ["PLACE", "REMOVE"] or _fremdes_gebiet(x, y, still): return false
 	var vorher: bool = RailSys.has_rail(x, y)
 	gc.call("_place_rail", x, y, art, still); return RailSys.has_rail(x, y) != vorher
 
 func _a_feld(x: int, y: int, art: String, still: bool) -> bool:
-	if _kachel(x, y).is_empty() or not art in ["SET", "CLEAR"]: return false
+	if _kachel(x, y).is_empty() or not art in ["SET", "CLEAR"] or _fremdes_gebiet(x, y, still): return false
 	var vorher: bool = FarmSys.has_field(x, y)
 	gc.call("_place_field", x, y, art, still); return FarmSys.has_field(x, y) != vorher
 
 func _a_gelaende(x: int, y: int, art: String) -> bool:
-	if _kachel(x, y).is_empty() or not art in ["RAISE", "DYNAMITE"]: return false
+	if _kachel(x, y).is_empty() or not art in ["RAISE", "DYNAMITE"] or _fremdes_gebiet(x, y): return false
 	return bool(gc.call("_place_terrain", x, y, art))
 
 func _a_ruine(x: int, y: int) -> bool:
 	var k: Dictionary = _kachel(x, y)
-	if not bool(k.get("ruin", false)) or not ResourceSys.has("TOOLS", 5): return false
+	if not bool(k.get("ruin", false)) or _fremdes_gebiet(x, y) or not ResourceSys.has("TOOLS", 5): return false
 	ResourceSys.remove("TOOLS", 5); k["ruin"] = false
 	ResourceSys.force_add("WOOD", float(randi_range(10, 30)))
 	ResourceSys.force_add("STONE", float(randi_range(5, 20)))
@@ -197,11 +208,11 @@ func _a_epoche(id: String) -> bool:
 	return false
 
 func _a_kolonie_name(id: int, n: String) -> bool:
-	if not ColonySys.has_colony(id) or ColonySys.is_npc(id) or _text(n) == "": return false
+	if not ColonySys.has_colony(id) or ColonySys.is_npc(id) or ColonySys.fremd(id) or _text(n) == "": return false
 	ColonySys.rename(id, _text(n)); return true
 
 func _a_bezirk_name(id: int, n: String) -> bool:
-	if not DistrictSys.districts.has(id) or ColonySys.is_npc(DistrictSys.district_colony(id)) or _text(n) == "": return false
+	if not DistrictSys.districts.has(id) or ColonySys.is_npc(DistrictSys.district_colony(id)) or ColonySys.fremd(DistrictSys.district_colony(id)) or _text(n) == "": return false
 	DistrictSys.rename_district(id, _text(n)); return true
 
 func _a_expedition(wieviele: int, tage: int) -> bool:
@@ -219,15 +230,16 @@ func _a_linie_neu() -> bool:
 	RailSys.create_line(); return true
 
 func _a_linie_weg(id: int) -> bool:
-	if not RailSys.lines.has(id): return false
+	if not RailSys.meine_linie(id): return false
 	RailSys.delete_line(id); return true
 
 func _a_linie_name(id: int, n: String) -> bool:
-	if not RailSys.lines.has(id) or _text(n) == "": return false
+	if not RailSys.meine_linie(id) or _text(n) == "": return false
 	(RailSys.lines[id] as Dictionary)["name"] = _text(n); return true
 
 func _a_halt_dazu(id: int, bahnhof: int) -> bool:
-	if not RailSys.lines.has(id) or RailSys.station_at_key(bahnhof) == null: return false
+	var st: BuildingEntity = RailSys.station_at_key(bahnhof)
+	if not RailSys.meine_linie(id) or st == null or ColonySys.fremd(st.colony_id): return false
 	if fuer_gast and _linie(id, "stops", MAX_HALTE): return false
 	RailSys.add_stop(id, bahnhof); return true
 
@@ -266,13 +278,13 @@ func _a_fracht_halte(id: int, i: int, von: int, nach: int) -> bool:
 func _a_zug_kaufen(x: int, y: int, linie: int) -> bool:
 	var b: BuildingEntity = _haus(x, y)
 	if b == null or b.btype != "DEPOT" or b.is_under_construction: return false
-	var warum: String = RailSys.buy_train(b, linie if RailSys.lines.has(linie) else -1)
+	var warum: String = RailSys.buy_train(b, linie if RailSys.meine_linie(linie) else -1)
 	if warum != "": GameState.notify(warum, UITheme.C_ACCENT)
 	return warum == ""
 
 func _a_zug_linie(zug: int, linie: int) -> bool:
 	var t: TrainEntity = _zug(zug)
-	if t == null or (linie >= 0 and not RailSys.lines.has(linie)): return false
+	if t == null or (linie >= 0 and not RailSys.meine_linie(linie)): return false
 	RailSys.assign_train(t, maxi(-1, linie)); return true
 
 func _a_zug_weg(zug: int) -> bool:

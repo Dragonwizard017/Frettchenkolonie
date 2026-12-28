@@ -33,7 +33,7 @@ func init(start_pop: int = 5, center: Vector2i = Vector2i(30, 30)) -> void:
 	growth_timer = 0.0
 	_death_count = 0
 	_last_death_count = 0
-	colony_happiness = {}; feste = {}; _plenty = {}
+	colony_happiness = {}; feste = {}; _plenty = {}; _wachstum = {}
 	_last_bed_hint_day = {}
 	_last_growth_block_hint_day = {}
 	for _i in start_pop:
@@ -60,6 +60,7 @@ func update(dt: float, is_day: bool, world: Array = []) -> void:
 			fe.update(dt, world, is_day)
 			if fe.is_legendary and not was_legendary:
 				GameState.ferret_became_legendary.emit(fe)
+	ResourceSys.use_colony(ColonySys.active_id)
 	if not world.is_empty():
 		WorldGenerator.tick_resource_nodes(world, dt)
 
@@ -74,8 +75,12 @@ func update(dt: float, is_day: bool, world: Array = []) -> void:
 	for f in ferrets:
 		var fe: FerretEntity = f
 		if fe.health <= 0.0: to_die.append(fe)
+	var eigene: int = 0
 	for f in to_die:
+		ResourceSys.use_colony((f as FerretEntity).colony_id)
+		if ResourceSys.team == 0: eigene += 1
 		_kill_ferret(f, "Hunger/Durst")
+	ResourceSys.use_colony(ColonySys.active_id)
 	var alive: Array = []
 	for f in ferrets:
 		var fe: FerretEntity = f
@@ -83,11 +88,19 @@ func update(dt: float, is_day: bool, world: Array = []) -> void:
 	ferrets = alive
 
 	if ferrets.size() < prev_size:
-		_death_count += prev_size - ferrets.size()
+		_death_count += eigene
 	if _death_count != _last_death_count:
 		SoundSys.play_death()
 		_last_death_count = _death_count
 
+	for t in ColonySys.teams():                                  # Freunde mit eigener Kolonie: eigene Forschung, also eigener Rhythmus
+		if t == 0 or not ColonySys.wach.has(t): continue
+		var cids: Array = ColonySys.team_ids(t); ResourceSys.use_colony(cids[0])
+		_wachstum[t] = float(_wachstum.get(t, 0.0)) + dt
+		if _wachstum[t] <= 90.0 / (1.0 + TechTreeSys.get_global_bonus("growth_rate_bonus")) or not is_day: continue
+		_wachstum[t] = 0.0
+		for c in cids: ResourceSys.use_colony(c); _try_grow(c)
+	ResourceSys.use_colony(ColonySys.active_id)
 	growth_timer += dt
 	# Feature (Tech Tree): "Meister der Zucht" (BREEDING) verkürzt das
 	# Intervall zwischen zwei Wachstumsversuchen - die Kolonie wächst dadurch
@@ -96,24 +109,27 @@ func update(dt: float, is_day: bool, world: Array = []) -> void:
 	if growth_timer > growth_interval and is_day:
 		growth_timer = 0.0
 		for cid_v in groups.keys():
+			if ColonySys.team_von(int(cid_v)) != 0: continue
 			ResourceSys.use_colony(int(cid_v))
 			_try_grow(int(cid_v))
 
 	ResourceSys.use_colony(ColonySys.active_id)
 	total_happiness = float(colony_happiness.get(ColonySys.active_id, 50.0))
 
-	if ferrets.is_empty() and dead_ferrets.size() > 0:
+	if dead_ferrets.size() > 0 and not ferrets.any(func(f): return ColonySys.team_von((f as FerretEntity).colony_id) == 0):
 		GameState.game_over_triggered.emit("Alle Frettchen sind gestorben!")
 
 ## Frettchen nach Kolonie gruppiert (jede bekannte Kolonie ist enthalten, auch
 ## ohne Frettchen - dort kann trotzdem Nachwuchs entstehen, wie bisher).
+var _wachstum: Dictionary = {}                    # Team -> Zeit seit dem letzten Nachwuchs
 func _group_by_colony() -> Dictionary:
 	var groups: Dictionary = {}
 	for cid in ColonySys.ids():
-		if ColonySys.is_npc(int(cid)): continue   # v16.7: Nachbarn haben keine simulierten Frettchen
+		if ColonySys.is_npc(int(cid)) or ColonySys.ruht(int(cid)): continue   # v16.7: Nachbarn haben keine simulierten Frettchen
 		groups[int(cid)] = []
 	for f in ferrets:
 		var fe: FerretEntity = f
+		if ColonySys.ruht(fe.colony_id): continue
 		if not groups.has(fe.colony_id): fe.colony_id = 0 if not ColonySys.is_npc(fe.colony_id) else ColonySys.player_ids()[0]
 		(groups[fe.colony_id] as Array).append(fe)
 	return groups
@@ -453,7 +469,7 @@ func _try_grow(cid: int) -> void:
 				f.home = be; break
 	ferrets.append(f)
 	GameState.ferret_born.emit(f)
-	SoundSys.play_born()
+	if ResourceSys.team == 0: SoundSys.play_born()
 	GameState.notify("Ein neues Frettchen ist geboren!")
 
 ## cid < 0 = alle Kolonien (bisheriges Verhalten), sonst nur diese Kolonie.

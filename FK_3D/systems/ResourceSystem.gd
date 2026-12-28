@@ -22,14 +22,22 @@ var storage_capacity: float = BASE_STORAGE_CAPACITY
 ## direkt in diesen globalen Pool, aus dem der Tech Tree Knoten und Epochen
 ## bezahlt (siehe TechTree.gd).
 var science: float = 0.0
+## Mehrspieler, Stufe 4: science gehört dem Team der gerade gewählten Kolonie. use_colony() tauscht Wissen und Forschung mit aus.
+var team: int = 0
+var wissen: Dictionary = {}         # andere Teams -> Wissenspunkte
+
+func _team_wechseln(id: int) -> void:
+	var t: int = ColonySys.team_von(id)
+	if t != team: wissen[team] = science; science = float(wissen.get(t, 0.0)); team = t
+	TechTreeSys.use_team(t)
 
 ## Feature (v16.0, Kolonie-Fundament): jede Kolonie hat einen eigenen Ressourcen-Pool.
 ## Die Felder resources / water / water_capacity / storage_capacity oben sind
 ## IMMER der Pool der Kolonie `current_colony` - so funktionieren alle ~25
 ## bestehenden Zugriffe (HUD, Frettchen, Gebäude, ...) unverändert. use_colony()
 ## tauscht die Felder aus (resources ist ein Dictionary = nur ein Zeiger-Tausch,
-## die drei Floats werden zurückgeschrieben). Wissenspunkte (science) bleiben
-## bewusst GLOBAL: ein Forschungsstand für alle Kolonien.
+## die drei Floats werden zurückgeschrieben). Wissenspunkte (science) gelten
+## für alle Kolonien eines Spielers (siehe team).
 ## Konvention: Simulationsschleifen setzen den Kontext je Kolonie und stellen
 ## am Ende immer die AKTIVE Kolonie (ColonySys.active_id) wieder her.
 var pools: Dictionary = {}          # colony_id (int) -> {"resources","water","water_capacity","storage_capacity"}
@@ -60,6 +68,7 @@ func create_pool(id: int, start_resources: Dictionary = {}, start_water: float =
 
 ## Macht den Pool der Kolonie `id` zum "aktuellen" (siehe Kopfkommentar).
 func use_colony(id: int, force: bool = false) -> void:
+	_team_wechseln(id)
 	if not force and id == current_colony and pools.has(id): return
 	_save_current()
 	if not pools.has(id): pools[id] = _new_pool()
@@ -106,7 +115,7 @@ func init() -> void:
 	water = 20.0
 	water_capacity = 50.0
 	storage_capacity = BASE_STORAGE_CAPACITY
-	science = 0.0
+	science = 0.0; team = 0; wissen = {}
 
 func add_science(amount: float) -> void:
 	var vorher: int = int(science)
@@ -246,12 +255,16 @@ func serialize() -> Dictionary:
 		}
 	# Top-Level-Felder = Pool der Kolonie 0 (so liest auch jeder ältere Code den Save).
 	var base: Dictionary = pools_out.get("0", {}) as Dictionary
+	wissen[team] = science
+	var andere: Dictionary = {}
+	for t in wissen:
+		if t != 0: andere[str(t)] = wissen[t]
 	return {
 		"resources": (base.get("resources", resources) as Dictionary).duplicate(),
 		"water": float(base.get("water", water)),
 		"water_capacity": float(base.get("water_capacity", water_capacity)),
 		"storage_capacity": float(base.get("storage_capacity", storage_capacity)),
-		"science": science,
+		"science": float(wissen.get(0, 0.0)), "wissen": andere,
 		"pools": pools_out
 	}
 
@@ -274,7 +287,8 @@ func deserialize(data: Dictionary) -> void:
 	water = float(data.get("water", 20.0))
 	water_capacity = float(data.get("water_capacity", 50.0))
 	storage_capacity = float(data.get("storage_capacity", BASE_STORAGE_CAPACITY))
-	science = float(data.get("science", 0.0))
+	science = maxf(0.0, float(data.get("science", 0.0))); team = 0; wissen = {}
+	for t in (data.get("wissen", {}) as Dictionary): wissen[int(t)] = maxf(0.0, float(data["wissen"][t]))
 	# Feature (v16.0, Kolonie-Fundament): Top-Level-Felder oben = Kolonie 0 (so
 	# lesen sich auch Saves von vor v16.0). Weitere Kolonien stehen in "pools".
 	pools = {}

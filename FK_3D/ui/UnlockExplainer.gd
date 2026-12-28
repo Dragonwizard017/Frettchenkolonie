@@ -87,6 +87,7 @@ func _build_ui() -> void:
 ## auf GENAU diese eine Freischaltung statt auf den gesamten bisherigen
 ## Fortschritt.
 func _on_tech_unlocked(id: String) -> void:
+	if ResourceSys.team != 0: return                             # ein Freund hat für seine eigene Kolonie geforscht
 	var new_buildings: Array = []
 	if TechTreeSys.EPOCHS.has(id):
 		for bid in (TechTreeSys.EPOCHS[id] as Dictionary).get("unlocks", []):

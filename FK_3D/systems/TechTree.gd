@@ -417,9 +417,27 @@ var unlocked_epochs: Array = []
 ## Wie viele Wissenspunkte insgesamt bereits in Tech-Knoten UND Epochen
 ## investiert wurden - rein informativ (z.B. für eine Fortschrittsanzeige).
 var total_spent: float = 0.0
+## Mehrspieler, Stufe 4: Jedes Team forscht für sich. unlocked, unlocked_epochs und total_spent sind immer der Stand von `team`,
+## ResourceSys.use_colony() wechselt ihn mit. Die anderen liegen in _staende.
+var team: int = 0
+var _staende: Dictionary = {}
+
+func use_team(t: int) -> void:
+	if t == team: return
+	_staende[team] = _stand(); team = t
+	var s: Dictionary = _staende.get(t, {})
+	unlocked = s.get("unlocked", []); unlocked_epochs = s.get("unlocked_epochs", ["EPOCH_1"]); total_spent = float(s.get("total_spent", 0.0))
+	_boni = s.get("_boni", {}); _bonus_anzahl = int(s.get("_anzahl", -1)); _bonus_letzter = str(s.get("_letzter", ""))
+
+func _stand() -> Dictionary:
+	return {"unlocked": unlocked, "unlocked_epochs": unlocked_epochs, "total_spent": total_spent, "_boni": _boni, "_anzahl": _bonus_anzahl, "_letzter": _bonus_letzter}
+
+func erforscht_von(t: int) -> Array:
+	return unlocked if t == team else (_staende.get(t, {}) as Dictionary).get("unlocked", [])
 
 func init() -> void:
 	_bonus_anzahl = -1
+	team = 0; _staende = {}
 	unlocked = []
 	unlocked_epochs = ["EPOCH_1"]
 	total_spent = 0.0
@@ -595,7 +613,7 @@ func apply_building_bonuses(b) -> void:
 	}
 	var mult_sums: Dictionary = {}   # field -> summierter Multiplikator-Zuschlag
 	var add_sums: Dictionary = {}    # field -> summierter Additions-Zuschlag
-	for tid in unlocked:
+	for tid in erforscht_von(ColonySys.team_von(b.colony_id)):
 		if not NODES.has(tid): continue
 		for eff in (NODES[tid] as Dictionary).get("effects", []):
 			var e: Dictionary = eff
@@ -642,7 +660,7 @@ var _bonus_anzahl: int = -1
 var _bonus_letzter: String = ""
 
 func _boni_rechnen() -> void:
-	_boni.clear()
+	_boni = {}
 	_bonus_anzahl = unlocked.size()
 	_bonus_letzter = "" if unlocked.is_empty() else str(unlocked[-1])
 	for tid in unlocked:
@@ -672,14 +690,18 @@ func get_rebuild_info(building_id: String) -> Dictionary:
 # SPEICHERN / LADEN
 # ══════════════════════════════════════════════════════════════════════════════
 func serialize() -> Dictionary:
-	return {
-		"unlocked": unlocked.duplicate(),
-		"unlocked_epochs": unlocked_epochs.duplicate(),
-		"total_spent": total_spent
-	}
+	_staende[team] = _stand()
+	var aus: Dictionary = {}; var andere: Dictionary = {}
+	for t in _staende:
+		var s: Dictionary = _staende[t]
+		var d: Dictionary = {"unlocked": (s["unlocked"] as Array).duplicate(), "unlocked_epochs": (s["unlocked_epochs"] as Array).duplicate(), "total_spent": s["total_spent"]}
+		if t == 0: aus = d
+		else: andere[str(t)] = d
+	aus["teams"] = andere
+	return aus
 
 func deserialize(data) -> void:
-	_bonus_anzahl = -1
+	_bonus_anzahl = -1; team = 0; _staende = {}
 	# Abwärtskompatibilität: alte Saves (vor diesem Feature) speicherten hier
 	# ein einfaches Array aus Epochen-IDs statt eines Dictionarys.
 	if data is Array:
@@ -696,3 +718,6 @@ func deserialize(data) -> void:
 	unlocked_epochs = (d.get("unlocked_epochs", ["EPOCH_1"]) as Array).duplicate()
 	if unlocked_epochs.is_empty(): unlocked_epochs = ["EPOCH_1"]
 	total_spent = float(d.get("total_spent", 0.0))
+	for t in (d.get("teams", {}) as Dictionary):
+		var s: Dictionary = d["teams"][t]
+		_staende[int(t)] = {"unlocked": (s.get("unlocked", []) as Array).duplicate(), "unlocked_epochs": (s.get("unlocked_epochs", ["EPOCH_1"]) as Array).duplicate(), "total_spent": float(s.get("total_spent", 0.0))}

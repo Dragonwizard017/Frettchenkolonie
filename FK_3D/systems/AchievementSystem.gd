@@ -318,14 +318,21 @@ func get_achievements_by_category(category: String) -> Array:
 # ══════════════════════════════════════════════════════════════════════════
 # SIGNAL-HANDLER (jeweils nur die dadurch potenziell betroffenen Achievements)
 # ══════════════════════════════════════════════════════════════════════════
+## Mehrspieler: Was in der Kolonie eines Freundes passiert, zählt nicht für den Gastgeber.
+func _fremd() -> bool: return ResourceSys.team != 0
+static func _eigen(e) -> bool: return ColonySys.team_von(e.colony_id) == 0
+
 func _on_ferret_born(_f) -> void:
+	if _fremd(): return
 	lifetime_births += 1
 	if lifetime_births >= 100: _unlock("CENTURY")
-	if PopMgr.ferrets.size() >= 10: _unlock("FIRST_STEPS")
-	if PopMgr.ferrets.size() >= 25: _unlock("GROWING_COLONY")
+	var da: int = PopMgr.ferrets.filter(_eigen).size()
+	if da >= 10: _unlock("FIRST_STEPS")
+	if da >= 25: _unlock("GROWING_COLONY")
 	_check_full_houses()
 
 func _on_ferret_died(_f, _cause: String) -> void:
+	if _fremd(): return
 	last_death_day = DayNight.day_count
 
 func _on_day_changed(day: int) -> void:
@@ -337,11 +344,12 @@ func _on_day_changed(day: int) -> void:
 	# lebenden Frettchen zu iterieren (kein Frame-Polling).
 	for f in PopMgr.ferrets:
 		var fe: FerretEntity = f
-		if float(fe.age_days) >= 20.0:
+		if float(fe.age_days) >= 20.0 and _eigen(fe):
 			_unlock("OLD_TIMER")
 			break
 
 func _on_tech_unlocked(tid: String) -> void:
+	if _fremd(): return
 	if not str(tid).begins_with("EPOCH_"):
 		_unlock("FIRST_TECH")
 	if TechTreeSys.get_epoch() >= 4:
@@ -368,20 +376,23 @@ func _on_drought_ended() -> void:
 	drought_death_snapshot = -1
 
 func _on_expedition_returned(_result: Dictionary) -> void:
+	if _fremd(): return
 	expeditions_completed += 1
 	if expeditions_completed >= 1: _unlock("FIRST_EXPEDITION")
 	if expeditions_completed >= 5: _unlock("FIVE_EXPEDITIONS")
 
 func _on_building_placed(_b) -> void:
-	if BuildingSys.buildings.size() >= 20: _unlock("BIG_BUILDER")
+	if _fremd(): return
+	if BuildingSys.buildings.filter(_eigen).size() >= 20: _unlock("BIG_BUILDER")
 	_check_full_houses()
 
 func _on_building_rebuilt(_b) -> void:
+	if _fremd(): return
 	rebuilds_completed += 1
 	if rebuilds_completed >= 10: _unlock("TEN_REBUILDS")
 
 func _on_resource_changed(_resource: String, amount: float) -> void:
-	if amount >= 500.0: _unlock("FULL_STORAGE")
+	if amount >= 500.0 and not _fremd(): _unlock("FULL_STORAGE")
 
 func _on_season_changed(season: String) -> void:
 	if season == "Winter" and not seen_winter:
