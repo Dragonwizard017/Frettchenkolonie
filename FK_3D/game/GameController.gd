@@ -480,7 +480,9 @@ func _process(delta: float) -> void:
 	if not GameState.is_playing():
 		if _world_audio != null: _world_audio.fade_out(delta)
 		return
-	if GameState.gast: _gast_process(delta); return
+	if GameState.gast:
+		if netz.stand == "drin": _gast_process(delta)      # während die Welt neu lädt, gibt es ihre Bäume und Häuser kurz nicht
+		return
 	var dt: float = delta * GameState.game_speed
 	# Feature (v11.2, First-Person-Modus): die Iso-Kamera-Steuerung (WASD)
 	# wird im First-Person-Modus nicht mehr ausgewertet, da WASD dort die

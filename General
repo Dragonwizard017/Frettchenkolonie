@@ -208,6 +208,11 @@ sind aber gültiges GDScript (von Godot selbst korrekt geparst):
 - **Sicherheit:** Nur `bytes_to_var` (keine Objekte), nie `load()` mit empfangenen Pfaden, Größen und Zahlen immer prüfen. Vom Gast nimmt der Gastgeber nur
   dessen Position (`POS_BYTES`) und Wünsche an (höchstens 4 KB und 40 je Sekunde, `_wunsch_pruefen`). Der Vermittler hört ohne den Schalter für das Heimnetz nur auf 127.0.0.1.
 - **Eigener Server:** Die Adresse steht nur in `user://netz.cfg` auf dem Gerät (Schalter „Server über Tailscale“), nie im Repo.
+- **Versionscheck:** Der Gast schickt beim Anmelden `config/version` mit. Passt sie nicht, bekommt er statt der Welt nur unsere Version und fliegt nach 3 s raus
+  (`_falsche_version`, `versions_text`). Die Nummer setzt erst der Release-Bau: Aus dem Projektordner gestartet meldet sich jedes Spiel mit der Nummer aus `project.godot`.
+- **Weltenabgleich:** Je Minute gehen Prüfsummen von allem hinaus (`P_ABGLEICH`, 64 Häppchen: Blöcke, Gebäude, Frettchen, dann Spalten der Karte). Der Gast rechnet dieselben
+  aus seiner Welt (`_summen`) und fordert nur Abweichendes an (`P_FEHLT`, `_ausbessern`), beim 3. Mal in Folge die ganze Welt (`_neu_laden`). **Neues Feld im Spielstand?** Es muss
+  nach Übertragen und Laden dieselbe Prüfsumme ergeben, sonst gibt es Fehlalarm. Das prüft `tools/Netz.gd` mit `abgleich` und `gross`.
 - Ändert sich das Format zwischen Gastgeber und Gast, `Mehrspieler.STAND` hochzählen. `Vermittler.FASSUNG` nur, wenn sich der Vermittler selbst ändert:
   Dann braucht auch der Server die neue Datei. Test: `tools/Netz.tscn` (Störer, Gastgeber, zwei Gäste, Vergleich der Welten).
 
