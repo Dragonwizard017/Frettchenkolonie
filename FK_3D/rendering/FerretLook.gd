@@ -9,7 +9,7 @@ extends RefCounted
 const TEILE: PackedScene = preload("res://assets/ferret_teile.glb")
 const FELLE: Array = ["Honig", "Zimt", "Schoko", "Vanille", "Asche", "Silberblau"]
 const FELL_ICH: int = 5                                     # Silberblau trägt nur das Frettchen-Ich
-## Mehrspieler: Farbe und Fell je Spielernummer (0 = Gastgeber). Alle sehen einen Spieler gleich, auch er sich selbst.
+## Mehrspieler: Farbe und Fell, die der Gastgeber verteilt (0 = er selbst). Alle sehen einen Spieler gleich, auch er sich selbst.
 const SPIELER: Array = [
 	{"farbe": Color("4c8fe0"), "fell": 5}, {"farbe": Color("ffc928"), "fell": 3, "ton": Color("ffe88c")},
 	{"farbe": Color("6cc04a"), "fell": 3, "ton": Color("b4f09a")}, {"farbe": Color("ee5f8f"), "fell": 3, "ton": Color("ffb8d2")}]
@@ -24,7 +24,7 @@ const BLUETEN: Array = [Color("ff8fa3"), Color("fff4e0"), Color("ffb03a"), Color
 ## Was ein Accessoire verdeckt: Slot -> Kleidungsstücke, die dann wegbleiben.
 const VERDECKT: Dictionary = {"HEAD": ["Strohhut", "Blume"], "NECK": ["Halsband", "Halstuch"], "BACK": ["Rucksack", "Decke", "Gurt", "Taschen", "Halsband", "Halstuch"], "FACE": []}
 
-static var spieler_nr: int = -1          # in einem Raum die eigene Nummer, sonst -1 (setzt nur Mehrspieler)
+static var spieler_nr: int = -1          # in einem Raum die eigene Farbe, sonst -1 (setzt nur Mehrspieler)
 static var _toene: Dictionary = {}       # [Material, Ton] -> gefärbtes Material
 static var _netze: Dictionary = {}       # Name -> Mesh
 static var _skin: Skin = null

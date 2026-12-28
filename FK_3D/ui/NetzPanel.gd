@@ -11,7 +11,8 @@ var _code: LineEdit = null
 var _los: Button = null
 var _hinweis: Label = null
 var _heimnetz: CheckButton = null
-var _bauen: CheckButton = null
+var _zusehen: Button = null
+var _bitten: Button = null
 var _server: CheckButton = null                   # an = über den eigenen Server, aus = Heimnetz
 var _server_box: VBoxContainer = null
 var _server_zeile: HBoxContainer = null
@@ -85,8 +86,11 @@ func beitritt_bauen(netz: Mehrspieler) -> void:
 	_adresse = _feld(dv, "Adresse", "", 200)
 	_adresse.placeholder_text = "wie diese Webseite" if OS.has_feature("web") else "zum Beispiel 192.168.1.5"
 	_hinweis = _text(vb, "", "Chip")
-	_los = UITheme.btn("Beitreten", "PrimaryButton", Vector2(0, 50)); _los.name = "BeitretenBtn"; vb.add_child(_los)
-	_los.pressed.connect(_beitreten); _code.text_submitted.connect(func(_t): _beitreten())
+	_los = UITheme.btn("Zusammen spielen", "PrimaryButton", Vector2(0, 50)); _los.name = "BeitretenBtn"; vb.add_child(_los)
+	_los.tooltip_text = "Ihr führt die Kolonie gemeinsam: ein Lager, ein Dorf. Dein Freund muss einmal zustimmen."
+	_zusehen = UITheme.btn("Nur zuschauen", "", Vector2(0, 44)); _zusehen.name = "ZuschauenBtn"; vb.add_child(_zusehen)
+	_zusehen.tooltip_text = "Du siehst die Kolonie und läufst als Frettchen mit. Mitspielen kannst du später immer noch."
+	_los.pressed.connect(_beitreten.bind(true)); _zusehen.pressed.connect(_beitreten.bind(false)); _code.text_submitted.connect(func(_t): _beitreten(true))
 	_vorbelegen()
 	_netz.geaendert.connect(_beitritt_zeigen)
 
@@ -103,19 +107,19 @@ static func web_adresse() -> String:
 	var host: String = str(JavaScriptBridge.eval("location.host", true)); var sicher: bool = str(JavaScriptBridge.eval("location.protocol", true)) == "https:"
 	return ("wss://%s/raum" if sicher else "ws://%s/raum") % host
 
-func _beitreten() -> void:
+func _beitreten(mitspielen: bool = true) -> void:
 	if _netz.aktiv(): _netz.verlassen(); return
 	if Vermittler.code_saeubern(_code.text) == "": _hinweis.text = "Der Raumcode hat 8 Zeichen."; return
 	var adr: String = kurz(_server_feld.text) if _server.button_pressed else _adresse.text.strip_edges()
 	if _server.button_pressed and adr == "": _hinweis.text = "Trage einmal die Adresse des Servers ein."; return
 	if adr == "": adr = web_adresse()
 	if adr == "": _hinweis.text = "Trage die Adresse ein. Dein Freund sieht sie bei sich."; return
-	_merken(); _server_zeigen()
+	_merken(); _server_zeigen(); _netz.will_mitspielen = mitspielen
 	if not _netz.beitreten(_name.text, adr, _code.text): _hinweis.text = "Diese Adresse geht nicht."
 
 func _beitritt_zeigen() -> void:
 	if not visible: return
-	_los.text = "Abbrechen" if _netz.aktiv() else "Beitreten"
+	_los.text = "Abbrechen" if _netz.aktiv() else "Zusammen spielen"; _zusehen.visible = not _netz.aktiv()
 	_hinweis.text = {"verbindet": "Verbinden …", "laedt": "Die Welt kommt an …"}.get(_netz.stand, "")
 
 # ── Raum eröffnen (Pausenmenü) ──────────────────────────────────────────────
@@ -125,7 +129,7 @@ func raum_bauen() -> void:
 	alles.minimum_size_changed.connect(func(): custom_minimum_size = alles.get_combined_minimum_size())
 	resized.connect(func(): alles.size = size)
 	_vorher = VBoxContainer.new(); _vorher.name = "Vorher"; _vorher.add_theme_constant_override("separation", 8); alles.add_child(_vorher)
-	_text(_vorher, "Bis zu drei Freunde sehen deine Welt live und laufen als Frettchen mit. Bauen können sie, wenn du es erlaubst.")
+	_text(_vorher, "Bis zu drei Freunde sehen deine Welt live und laufen als Frettchen mit. Wer mitspielen möchte, fragt dich vorher. Das Spiel merkt sich deine Antwort in dieser Welt.")
 	_name = _feld(_vorher, "Dein Name", "Frettchen", 16)
 	_server_bauen(_vorher)
 	_heimnetz = CheckButton.new(); _heimnetz.name = "Heimnetz"; _heimnetz.text = "Geräte im Heimnetz dürfen herein"; _heimnetz.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -138,11 +142,9 @@ func raum_bauen() -> void:
 	var kopie := UITheme.btn("Code kopieren", "", Vector2(0, 40)); kopie.pressed.connect(func(): DisplayServer.clipboard_set(_code_text.text)); _raum.add_child(kopie)
 	_liste = VBoxContainer.new(); _liste.name = "Liste"; _raum.add_child(_liste)
 	var ende := UITheme.btn("Raum schließen", "DangerButton", Vector2(0, 44)); ende.name = "SchliessenBtn"; ende.pressed.connect(func(): _netz.verlassen()); _raum.add_child(ende)
-	_bauen = CheckButton.new(); _bauen.name = "GaesteBauen"; _bauen.text = "Gäste dürfen mitbauen"; _bauen.custom_minimum_size = Vector2(0, 44)
-	_bauen.tooltip_text = "An: Gäste bauen, verkaufen, forschen und verwalten Züge in deinen Kolonien, bezahlt aus deinem Lager. Du kannst es jederzeit wieder ausschalten."
-	_bauen.toggled.connect(_bauen_erlauben)
-	alles.add_child(_bauen); alles.move_child(_bauen, 1)
 	_hinweis = _text(alles, "")
+	_bitten = UITheme.btn("Mitspielen? Gastgeber fragen", "PrimaryButton", Vector2(0, 48)); _bitten.name = "BittenBtn"; alles.add_child(_bitten)
+	_bitten.pressed.connect(func(): _netz.bitten(); _hinweis.text = "Die Frage ist unterwegs …")
 	_vorbelegen()
 
 func _notification(was: int) -> void:
@@ -153,9 +155,6 @@ func _notification(was: int) -> void:
 		_netz.geaendert.connect(_raum_zeigen); _netz.beendet.connect(func(g: String): _hinweis.text = g)
 	if not _netz.aktiv(): _vorbelegen()
 	_raum_zeigen()
-
-func _bauen_erlauben(an: bool) -> void:
-	if _netz != null: _netz.gaeste_bauen = an
 
 func _eroeffnen() -> void:
 	var adr: String = kurz(_server_feld.text) if _server.button_pressed else web_adresse()
@@ -170,9 +169,14 @@ static func heim_adressen() -> PackedStringArray:
 	return aus
 
 func _raum_zeigen() -> void:
-	var gast: bool = GameState.gast; _bauen.visible = not gast; _bauen.set_pressed_no_signal(_netz.gaeste_bauen)
+	var gast: bool = GameState.gast; var ich: Dictionary = _netz.spieler.get(_netz.nr, {}) if gast else {}
+	_bitten.visible = gast and not ich.is_empty() and not ich["baut"] and not ich["bittet"]
 	_vorher.visible = not _netz.aktiv(); _raum.visible = _netz.rolle == "gastgeber" and _netz.stand == "drin"
-	if gast: _hinweis.text = "Du bist zu Besuch. Zurück geht es mit „Zum Hauptmenü“."; return
+	if gast:
+		var lage: String = "Du schaust zu."
+		if ich.get("baut", false): lage = "Du spielst mit: Lager, Forschung und Gebäude gehören euch gemeinsam."
+		elif ich.get("bittet", false): lage = "Der Gastgeber muss noch zustimmen, dass du mitspielst."
+		_hinweis.text = lage + " Zurück geht es mit „Zum Hauptmenü“."; return
 	_hinweis.text = "Verbinden …" if _netz.stand == "verbindet" else ""
 	if not _raum.visible: return
 	_code_text.text = _netz.code.insert(4, "-")
@@ -183,5 +187,13 @@ func _raum_zeigen() -> void:
 		var z := HBoxContainer.new(); _liste.add_child(z)
 		var l := UITheme.lbl(str(_netz.spieler[n]["name"]) + ("" if n == 0 or _netz.spieler[n]["bereit"] else " (lädt)")); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; z.add_child(l)
 		l.add_theme_color_override("font_color", (FerretLook.spieler(n)["farbe"] as Color).lightened(0.25))
-		if n != 0:
-			var b := UITheme.btn("Entfernen", "GhostButton", Vector2(0, 40)); b.pressed.connect(_netz.entfernen.bind(n)); z.add_child(b)
+		if n == 0: continue
+		if _netz.spieler[n]["bittet"]:
+			l.text += " möchte mitspielen"; l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			var ja := UITheme.btn("Ja", "PrimaryButton", Vector2(56, 40)); ja.pressed.connect(_netz.erlauben.bind(n, true)); z.add_child(ja)
+			var nein := UITheme.btn("Nein", "", Vector2(56, 40)); nein.pressed.connect(_netz.erlauben.bind(n, false)); z.add_child(nein)
+			continue
+		var s := CheckButton.new(); s.name = "Baut%d" % n; s.text = "spielt mit"; s.custom_minimum_size = Vector2(0, 40); s.set_pressed_no_signal(_netz.spieler[n]["baut"])
+		s.tooltip_text = "An: baut, verkauft, forscht und verwaltet Züge in deinen Kolonien, bezahlt aus deinem Lager.\nAus: schaut nur zu."
+		s.toggled.connect(func(an): _netz.erlauben(n, an)); z.add_child(s)
+		var b := UITheme.btn("Entfernen", "GhostButton", Vector2(0, 40)); b.pressed.connect(_netz.entfernen.bind(n)); z.add_child(b)

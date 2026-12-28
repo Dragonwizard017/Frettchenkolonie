@@ -87,6 +87,7 @@ func build_save_dict(slot_name: String, game_ctrl: Node) -> Dictionary:
 		# gespeichert - PlayerAccessories.is_unlocked() leitet daraus ab).
 		"player_accessories": PlayerAccessories.serialize()
 	}
+	if game_ctrl.get("netz") != null: data["mitspieler"] = (game_ctrl.get("netz") as Mehrspieler).serialize()      # wer schon mitgespielt hat
 	return data
 
 ## v16.11 (aus save() ausgekoppelt): schreibt ein fertiges Spielstand-Dictionary
@@ -202,6 +203,7 @@ func _lg_restore(slot_name: String, game_ctrl: Node, data: Dictionary) -> void:
 	# laufen, da PlayerAccessories.deserialize() pro Slot prüft, ob das
 	# jeweilige Accessoire überhaupt noch freigeschaltet ist.
 	PlayerAccessories.deserialize(data.get("player_accessories", {}))
+	if game_ctrl.get("netz") != null: (game_ctrl.get("netz") as Mehrspieler).deserialize(data.get("mitspieler", {}))
 	# Feature (v11.4, Speicherslot-System): aktuellen Slot + Kolonie-Namen im
 	# GameController merken, damit "Speichern" im Pause-Menü automatisch
 	# wieder in denselben, benannten Slot schreibt statt in einen festen
@@ -297,6 +299,7 @@ func export_current_fkw(game_ctrl: Node, out_path: String) -> String:
 		slot = str(game_ctrl.get("current_world_name"))
 		if slot.is_empty(): slot = "Kolonie"
 	var data: Dictionary = build_save_dict(slot, game_ctrl)
+	data.erase("mitspieler")                          # die Namen der Freunde gehen beim Weitergeben niemanden etwas an
 	var buf: PackedByteArray = FKWCodec.encode(data)
 	if buf.is_empty():
 		return "Die Welt konnte nicht gepackt werden (keine Welt-Daten vorhanden)."
@@ -342,6 +345,7 @@ func import_fkw_bytes(buf: PackedByteArray) -> String:
 	save_data["slot"] = slot
 	# Der Slot traegt den Namen der importierten Welt; der Spiecherzeitpunkt
 	# (timestamp) bleibt der der Export-Datei.
+	save_data.erase("mitspieler")                     # eine fremde Datei darf niemandem Rechte geben
 	if not write_save_dict(slot, save_data):
 		return "Der importierte Spielstand konnte nicht gespeichert werden."
 	GameState.notify("Welt importiert: " + str(save_data.get("colony_name", slot)))
