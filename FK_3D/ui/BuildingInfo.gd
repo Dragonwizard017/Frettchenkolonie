@@ -134,7 +134,12 @@ func _refresh() -> void:
 				hint = "  ⚠️ Kaum Wasser in der Nähe - näher an See/Fluss bauen oder Damm errichten hilft!"
 			elif lvl < 0.5:
 				hint = "  💧 Fördermenge mittelmässig (weiter weg vom Wasser)"
-			_status_lbl.text = "%s | Wasserstand: %d/%d%s" % [status2, int(ResourceSys.water), int(ResourceSys.water_capacity), hint]
+			_status_lbl.text = "%s | Tank: %d/%d%s" % [status2, int(ResourceSys.water), int(ResourceSys.water_capacity), hint]
+			if _building.water_rate > 0.0:
+				_status_lbl.text = "Fördert %d 💧 pro Minute | Tank: %d/%d%s" % [roundi(_building.water_rate * 60.0), int(ResourceSys.water), int(ResourceSys.water_capacity), hint]
+				if ResourceSys.water < 1.0: _status_lbl.text += "\nDie Frettchen trinken gerade alles sofort weg."
+			elif _building.max_workers > 0 and _building.get_effective_worker_cap() == 0:
+				_status_lbl.text = "Niemand eingeteilt: Mit + ein Frettchen hinschicken.\n" + _status_lbl.text
 		else:
 			_status_lbl.text = "Aktiv" if _building.is_active else "Inaktiv"
 	if _status_lbl and not _building.is_under_construction:

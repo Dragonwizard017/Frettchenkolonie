@@ -165,18 +165,17 @@ func _update_colony(cid: int, cf: Array, dt: float, is_day: bool) -> void:
 		var w_avail: float = ResourceSys.water
 		if w_avail > 0.0:
 			const WATER_EFF: float = 4.0
-			var w_max_gain: float = 0.6 * dt * WATER_EFF
 			var w_total_gain: float = 0.0
 			for fv in cf:
 				var fe: FerretEntity = fv
-				w_total_gain += minf(w_max_gain, maxf(0.0, 100.0 - float(fe.needs["water"])))
+				w_total_gain += _drink_gain(fe, dt * WATER_EFF)
 			if w_total_gain > 0.0:
 				var w_units: float = minf(w_avail, w_total_gain / WATER_EFF)
 				var w_scale: float = (w_units * WATER_EFF) / w_total_gain
 				ResourceSys.remove_water(w_units)
 				for fv in cf:
 					var fe: FerretEntity = fv
-					var w_gain: float = minf(w_max_gain, maxf(0.0, 100.0 - float(fe.needs["water"]))) * w_scale
+					var w_gain: float = _drink_gain(fe, dt * WATER_EFF) * w_scale
 					fe.needs["water"] = minf(100.0, float(fe.needs["water"]) + w_gain)
 
 	_apply_happiness_bonuses(cid, cf, dt)
@@ -191,6 +190,15 @@ func _update_colony(cid: int, cf: Array, dt: float, is_day: bool) -> void:
 			_warn_food(cid, cf)
 			_warn_water(cid, cf)
 	_assign_homes(cid, cf)
+
+## Wer richtig Durst hat, trinkt schnell; danach nur noch gemächlich. Sonst tranken alle den Tank minutenlang auf 0, und es sah
+## aus, als käme aus dem Brunnen kein Wasser. DRINK_CALM liegt über dem Bedarf (rund 0,11 je Sekunde).
+const DRINK_FAST: float = 0.6
+const DRINK_CALM: float = 0.16
+const DRINK_CALM_FROM: float = FerretEntity.THIRST_LIMIT + 5.0
+func _drink_gain(fe: FerretEntity, factor: float) -> float:
+	var have: float = float(fe.needs["water"])
+	return minf((DRINK_FAST if have < DRINK_CALM_FROM else DRINK_CALM) * factor, maxf(0.0, 100.0 - have))
 
 ## Bug-Fix (v10.16): "Frettchen vermehren sich nicht" - Gebäude mit
 ## happiness_bonus/happiness_radius (Versammlungsplatz, Taverne, Wohnhaus,

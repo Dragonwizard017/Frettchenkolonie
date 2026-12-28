@@ -14,7 +14,7 @@ Hinweise weiter unten zu ZIP-Packen, Lock oder Push sind veraltet, wenn sie `AGE
 - **HUD-Knöpfe nach Fortschritt:** `ui/FeatureGate.gd` (gilt auch für Touch).
 - **Epochen:** 1 Siedlerzeit, 2 Dorfzeit, 3 Eisenzeit, 4 Eisenbahnzeit (Bahn, Erkundung, Stahl, Maschinen), 5 Goldene Zeit (Statue). `epoch` in `BuildingData` muss zu `TechTree.EPOCHS` passen (prüft `tools/Regeln.gd`).
 - **Roter Faden:** `GoalSys.CHAPTERS` (5 Kapitel, Finale), Anzeige `ui/GoalPanel.gd` und `ui/StoryPanel.gd`.
-- **Durst:** Werte und Regeln in `FerretEntity` (`THIRST_*`). Unter 35 Wasser langsamer und kein Nachwuchs, bis Gesundheit 30 schwächer, nie tödlich. Wasserholer bremst Durst nicht.
+- **Durst:** Werte und Regeln in `FerretEntity` (`THIRST_*`). Unter 35 Wasser langsamer und kein Nachwuchs, bis Gesundheit 30 schwächer, nie tödlich. Wasserholer bremst Durst nicht. Getrunken wird erst schnell, dann gemächlich (`PopMgr.DRINK_*`), damit sich der Tank füllt.
 - **Vorrat:** Reicht das Essen für `PopMgr.PLENTY_FOOD_DAYS`, pausieren Beerensammler und Gärten (`has_plenty_food()`).
 - **Startgebiet:** `WorldGenerator._guarantee_start()` ergänzt fehlendes Wasser, Holz, Stein, Beeren und Eisen, mit eigenem Zufall. Teiche im Gelände haben ein Bett über 0 und füllen sich nur bis `WaterSystem.POND_LEVEL`.
 - **Tempo prüfen:** Nach Balance-Änderungen `tools/Spielbot.tscn` auf mehreren Karten laufen lassen.
