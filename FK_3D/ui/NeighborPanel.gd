@@ -121,9 +121,7 @@ func _add_card(inner: VBoxContainer, cid: int) -> void:
 		annex_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		annex_btn.clip_text = true
 		annex_btn.pressed.connect(func():
-			var gc2: Node = _gc()
-			var err: String = NeighborSys.annex(cid, gc2)
-			if err != "": GameState.notify(err, UITheme.C_ACCENT)
+			Auftraege.tun("annektieren", [cid])
 			_refresh())
 		row.add_child(annex_btn)
 		v.add_child(_label("Annexion kostet: " + ", ".join(costs_txt) + " (aus deiner aktiven Kolonie)", 12, UITheme.C_TEXT_MUTED))

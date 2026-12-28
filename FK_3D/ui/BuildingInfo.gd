@@ -54,7 +54,7 @@ func _ready() -> void:
 	if _sell_btn:    _sell_btn.pressed.connect(_on_sell)
 	if _upgrade_btn: _upgrade_btn.pressed.connect(_on_upgrade)
 	if _rebuild_btn: _rebuild_btn.pressed.connect(_on_rebuild)
-	if _priority_slider: _priority_slider.value_changed.connect(func(v): if _building: _building.work_priority = int(v))
+	if _priority_slider: _priority_slider.value_changed.connect(func(v): if _building: Auftraege.tun("vorrang", [_building.tile_x, _building.tile_y, int(v)]))
 	if _worker_minus_btn: _worker_minus_btn.pressed.connect(_on_worker_minus)
 	if _worker_plus_btn:  _worker_plus_btn.pressed.connect(_on_worker_plus)
 	if _filter_option: _filter_option.item_selected.connect(_on_filter_selected)
@@ -257,18 +257,17 @@ func _on_rebuild() -> void:
 
 func _on_worker_minus() -> void:
 	if _building == null: return
-	_building.set_worker_cap(_building.get_effective_worker_cap() - 1)
+	_stellen(-1)
 
 func _on_worker_plus() -> void:
 	if _building == null: return
-	_building.set_worker_cap(_building.get_effective_worker_cap() + 1)
-	PopMgr.try_fill_building(_building)
+	_stellen(1)
+
+func _stellen(um: int) -> void:
+	Auftraege.tun("stellen", [_building.tile_x, _building.tile_y, um])
 
 ## Feature (v11.1, Logistik-Feinschliff): Index 0 = "Alles" (kein Filter),
 ## Index 1..n = BuildingData.STORAGE_FILTER_OPTIONS[Index-1].
 func _on_filter_selected(idx: int) -> void:
 	if _building == null: return
-	if idx <= 0:
-		_building.storage_filter = ""
-	else:
-		_building.storage_filter = str(BuildingData.STORAGE_FILTER_OPTIONS[idx - 1])
+	Auftraege.tun("filter", [_building.tile_x, _building.tile_y, "" if idx <= 0 else str(BuildingData.STORAGE_FILTER_OPTIONS[idx - 1])])

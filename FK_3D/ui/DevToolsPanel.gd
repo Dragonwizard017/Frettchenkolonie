@@ -55,7 +55,7 @@ func _relayout() -> void:
 	_last_top = top
 
 func _refresh() -> void:
-	visible = DevMode.enabled
+	visible = DevMode.enabled and not GameState.gast      # die Knöpfe verändern die Welt direkt, das darf nur der Gastgeber
 	if not visible: return
 	for c in get_children(): c.queue_free()
 	mouse_filter = Control.MOUSE_FILTER_STOP

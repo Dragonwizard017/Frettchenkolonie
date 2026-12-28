@@ -359,7 +359,7 @@ func _build_node_cell(tid: String, pos: Vector2) -> Control:
 		if is_unlocked:
 			_refresh(); return
 		if can_unlock:
-			TechTreeSys.unlock_node(t)
+			Auftraege.tun("forschen", [t])
 		else:
 			# Bug-Fix (v14.2, Nutzerwunsch "einfach auf den Knoten tippen, und
 			# wenn die Punkte nicht reichen eine Info"): ein Tap auf einen
@@ -423,7 +423,7 @@ func _build_detail_panel(tid: String) -> Control:
 		btn.text = "Erforschen (🔬%d)" % int(nd.get("cost", 0.0))
 		btn.disabled = not can_unlock
 		var t: String = tid
-		btn.pressed.connect(func(): TechTreeSys.unlock_node(t); _refresh())
+		btn.pressed.connect(func(): Auftraege.tun("forschen", [t]); _refresh())
 		row.add_child(btn)
 		vb.add_child(row)
 	return vb
@@ -456,7 +456,7 @@ func _build_epoch_summary_row() -> Control:
 			var btn := Button.new()
 			btn.text = "Epoche freischalten: %s (🔬%d)" % [str(ed2.get("name", next_id)), int(ed2.get("cost", 0.0))]
 			btn.disabled = not TechTreeSys.can_unlock_epoch(next_id)
-			btn.pressed.connect(func(): TechTreeSys.unlock_epoch(next_id); _refresh())
+			btn.pressed.connect(func(): Auftraege.tun("epoche", [next_id]); _refresh())
 			row.add_child(btn)
 		else:
 			var req_lbl := Label.new()

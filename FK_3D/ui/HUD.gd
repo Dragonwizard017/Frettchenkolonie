@@ -75,6 +75,7 @@ const ALLE_WAREN: Array = [
 	["Nahrung", ["BERRIES", "MEAT", "WHEAT", "FOOD", "COOKED_MEAT", "BREAD", "STEW"]],
 	["Hergestellt", ["PLANKS", "TOOLS", "IRON_BARS", "STEEL", "MACHINES", "DYNAMITE"]]]
 
+var _gast_menue: Button = null
 var _flyout: PanelContainer = null      # Liste der offenen Gruppe, links neben der Spalte
 var _gruppe: String = ""                # offene Gruppe oder ""
 var _grp_btns: Dictionary = {}          # Gruppen-ID -> Button
@@ -106,6 +107,10 @@ func build_menus(spalte: Container, leiste: Container, waren_reihe: Control) -> 
 	fb.tooltip_text = "Frettchen-Modus: selbst durch die Kolonie laufen (F)"
 	fb.icon = load("res://assets/icons/ferret_line.svg"); fb.expand_icon = true
 	spalte.add_child(fb)
+	# Gäste haben keine Tempo-Knöpfe und damit ohne Tastatur auch keinen Pause-Knopf
+	_gast_menue = _zeile("Menü", ""); _gast_menue.name = "GastMenueBtn"
+	_gast_menue.tooltip_text = "Einstellungen und Hauptmenü. Die Kolonie läuft beim Gastgeber weiter."
+	_gast_menue.pressed.connect(func(): GameState.toggle_pause()); _gast_menue.hide(); spalte.add_child(_gast_menue)
 
 	_waren_btn = UITheme.btn("Mehr …", "GhostButton"); _waren_btn.name = "WarenBtn"; _waren_btn.toggle_mode = true
 	_waren_btn.add_theme_font_size_override("font_size", 13); _waren_btn.tooltip_text = "Alle Waren anzeigen"
@@ -195,6 +200,7 @@ func _place_popups() -> void:
 ## Eine Gruppe ohne sichtbaren Knopf bleibt ganz weg.
 func _update_gates() -> void:
 	if _flyout == null: return
+	_gast_menue.visible = GameState.gast
 	var offen: Dictionary = {}; var frisch: Dictionary = {}
 	var erster_lauf: bool = _bekannt.is_empty()
 	var zeigt_alles: bool = GameState.tutorial_shows_all or GameState.dev_all_buildings
@@ -210,7 +216,7 @@ func _update_gates() -> void:
 		var b := it["btn"] as Button
 		b.visible = auf and it["gruppe"] == _gruppe
 		_markiere(b, _neu.has(n))
-	if GameState.gast: offen.clear()                                # Gäste sehen nur zu, die Fenster dahinter verändern die Welt
+	if GameState.gast and not GameState.gast_baut: offen.clear()   # Gäste sehen nur zu, solange der Gastgeber nichts anderes erlaubt
 	if _gruppe != "" and not offen.has(_gruppe): _gruppe = ""
 	for g in _grp_btns:
 		var gb := _grp_btns[g] as Button
@@ -334,7 +340,7 @@ func _on_state_changed(state: GameState.State) -> void:
 
 func _touch_groesse() -> void:
 	var touch: bool = TouchControlsSettings.enabled
-	for b in _grp_btns.values() + _items.values().map(func(i): return i["btn"]) + [find_child("FPModeBtn", true, false)]:
+	for b in _grp_btns.values() + _items.values().map(func(i): return i["btn"]) + [find_child("FPModeBtn", true, false), _gast_menue]:
 		if b != null: (b as Control).custom_minimum_size.y = 44.0 if touch else 32.0
 	if _speed_buttons:
 		for b in _speed_buttons.get_children(): (b as Control).custom_minimum_size.y = 42.0 if touch else 26.0

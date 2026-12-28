@@ -139,7 +139,16 @@ func _gast(code: String, nummer: int) -> void:
 			var i: int = e.get_instance_id()
 			if letzte.has(i): bewegt += (letzte[i] as Vector2).distance_to(e.pos)
 			letzte[i] = e.pos
+	if nummer == 1: await _mitbauen(bericht)
+	else:
+		# Ohne Tastatur: über den Knopf ins Menü und zurück, die Kolonie läuft weiter
+		if gc._fp_mode: gc._toggle_fp_mode()
+		await ruhe(0.3); var knopf: Button = gc.find_child("GastMenueBtn", true, false); var da: bool = knopf.is_visible_in_tree()
+		knopf.pressed.emit(); await ruhe(0.3); var uhr: float = DayNight.time; var auf: bool = GameState.current_state == GameState.State.PAUSED
+		await ruhe(1.0); var lief: bool = DayNight.time != uhr
+		GameState.toggle_pause(); bericht["menue"] = [da, auf, lief, GameState.is_playing()]
 	dauer.sort(); bericht["bild_ms"] = dauer[dauer.size() * 95 / 100]; bericht["bewegt"] = bewegt
+	bericht["farben"] = _alle_farben()
 	bericht["mitspieler"] = netz.spieler.size(); bericht["figuren"] = netz._figuren.size()
 	# Der Gastgeber hält jetzt an und ändert nichts mehr, siehe _gastgeber
 	await bis(func(): return FileAccess.file_exists("user://netztest_jetzt"), 60.0)
@@ -163,8 +172,52 @@ func _tuer(bericht: Dictionary) -> void:
 	await bis(func(): return gc.innen.raum != null, 20.0); await ruhe(0.3)
 	Input.action_press("move_up"); await bis(func(): return gc.innen.drinnen, 8.0); await ruhe(0.4); Input.action_release("move_up")
 	bericht["hinein"] = gc.innen.drinnen; bericht["hinweis"] = gc.innen.hinweis(); gc._try_start_fp_interaction(); bericht["arbeitet"] = gc.innen.arbeitet()
+	# Der andere Gast steht im selben Haus und muss zu sehen sein
+	var andere: Mitspieler = netz._figuren[3 - netz.nr]; var hier := Vector2i(haus.tile_x, haus.tile_y)
+	await bis(func(): return netz.spieler[3 - netz.nr]["haus"] == hier, 25.0); await ruhe(0.6)
+	var ort: Vector3 = andere.global_position - gc.innen.raum.global_position
+	bericht["im_raum"] = andere.visible and ort.length() < 12.0 and (andere.find_child("Frettchen", true, false) as VisualInstance3D).layers == InteriorRoom.EBENE
+	await ruhe(1.0)
 	gc.player.rotation.y += PI; Input.action_press("move_up"); await bis(func(): return not gc.innen.drinnen, 8.0); await ruhe(0.4); Input.action_release("move_up")
 	bericht["hinaus"] = not gc.innen.drinnen
+	await bis(func(): return netz.spieler[3 - netz.nr]["haus"] == Mehrspieler.DRAUSSEN, 10.0); await ruhe(0.3)
+	bericht["wieder_da"] = andere.visible and andere.global_position.y > -50.0 and (andere.find_child("Frettchen", true, false) as VisualInstance3D).layers == 1
+
+## Erst ohne, dann mit Erlaubnis des Gastgebers: alles nur über die Wünsche
+func _mitbauen(bericht: Dictionary) -> void:
+	var leiste: Control = gc.get_node("GameUI/UIRoot/BuildMenu")
+	if gc._fp_mode: gc._toggle_fp_mode()
+	await ruhe(0.2); bericht["leiste_vorher"] = leiste.visible
+	await bis(func(): return GameState.gast_baut, 60.0)
+	await ruhe(0.3); bericht["leiste"] = leiste.is_visible_in_tree() and leiste.process_mode == Node.PROCESS_MODE_INHERIT
+	var texte: Array = []; var hoeren := func(t: String, _c: Color): texte.append(t)
+	GameState.notification_requested.connect(hoeren)
+	var h: Vector2i = ColonySys.get_hall_tile(ColonySys.active_id); var frei: Array = []
+	for d in range(2, 9):
+		for x in range(h.x - d, h.x + d + 1):
+			for y in range(h.y - d, h.y + d + 1):
+				if x < 1 or y < 1 or x >= gc.world.size() - 1 or y >= (gc.world[0] as Array).size() - 1: continue
+				var t: Dictionary = gc.world[x][y]
+				if maxi(absi(x - h.x), absi(y - h.y)) == d and t["building"] == null and t.get("path") == null and t["biome"] == "PLAINS" and t.get("resource_node") == null and ColonySys.colony_of_tile(x, y) == ColonySys.active_id and not FarmSys.has_field(x, y) and RailSys.can_place_rail(x, y) == "": frei.append(Vector2i(x, y))
+	var a: Vector2i = frei[0]; var b: Vector2i = frei[1]; var c: Vector2i = frei[2]; var e: Vector2i = frei[3]
+	var zeit: int = Time.get_ticks_msec()
+	GameState.set_placement("BUILDING", "HOUSE"); Auftraege.tun("bauen", [a.x, a.y, "HOUSE"])
+	await bis(func(): return gc.world[a.x][a.y]["building"] != null, 5.0)
+	bericht["haus"] = gc.world[a.x][a.y]["building"] != null; bericht["haus_ms"] = Time.get_ticks_msec() - zeit
+	await ruhe(0.3); bericht["werkzeug_weg"] = GameState.placement_mode == ""
+	Auftraege.tun("weg", [b.x, b.y, str(BuildingData.PATH_TYPES.keys()[0]), true]); Auftraege.tun("gleis", [c.x, c.y, "PLACE", true]); Auftraege.tun("feld", [e.x, e.y, "SET", true])
+	zeit = Time.get_ticks_msec()
+	await bis(func(): return gc.world[b.x][b.y].get("path") != null and RailSys.has_rail(c.x, c.y) and FarmSys.has_field(e.x, e.y), 5.0)
+	bericht["wege"] = [gc.world[b.x][b.y].get("path") != null, RailSys.has_rail(c.x, c.y), FarmSys.has_field(e.x, e.y)]; bericht["wege_ms"] = Time.get_ticks_msec() - zeit
+	Auftraege.tun("linie_neu"); await bis(func(): return RailSys.lines.size() >= 2, 5.0)
+	var linie: int = RailSys.lines.keys().max(); Auftraege.tun("linie_name", [linie, "Gästebahn"]); Auftraege.tun("kolonie_name", [0, "Zusammen"])
+	await bis(func(): return ColonySys.get_name_of(0) == "Zusammen", 5.0); bericht["namen"] = [RailSys.lines[linie]["name"], ColonySys.get_name_of(0)]
+	gc._select_tile(a.x, a.y); await ruhe(0.2); gc.sell_selected_building()
+	await bis(func(): return gc.world[a.x][a.y]["building"] == null, 5.0)
+	bericht["verkauft"] = gc.world[a.x][a.y]["building"] == null and gc.renderer.selected_building == null
+	Auftraege.tun("verkaufen", [h.x, h.y]); await ruhe(1.0)
+	bericht["texte"] = texte; GameState.notification_requested.disconnect(hoeren)
+	var d := FileAccess.open("user://netztest_gebaut", FileAccess.WRITE); d.close()
 
 func _starte(code: String, nummer: int) -> int:
 	return OS.create_process(OS.get_executable_path(), ["--headless", "--audio-driver", "Dummy", "--path", ProjectSettings.globalize_path("res://"), "res://_t/Netz.tscn", "--", "gast", code, str(nummer)])
@@ -173,11 +226,66 @@ func _lade(datei: String) -> Dictionary:
 	if not FileAccess.file_exists(datei): return {}
 	var f := FileAccess.open(datei, FileAccess.READ); return f.get_var() if f.get_length() > 0 else {}
 
+## Fell und Halstuch, wie sie wirklich an der Figur hängen
+static func _farbe(figur: Node) -> String:
+	var k: MeshInstance3D = figur.find_child("Frettchen", true, false); var t: MeshInstance3D = figur.find_child("Kleid_Halstuch", true, false); var ton: Array = []
+	for m in [k, t]:
+		for i in m.mesh.get_surface_count(): ton.append((m.get_active_material(i) as BaseMaterial3D).albedo_color.to_html())
+	return "%s %s" % [k.mesh.get_faces().size(), ton]
+
+func _alle_farben() -> Array:
+	var aus: Array = []
+	for n in 3: aus.append(_farbe(gc.player.ferret_visual if n == netz.nr else netz._figuren[n]))
+	return aus
+
+func _wunsch(gast: int, was: Variant) -> void:
+	var b := PackedByteArray([gast, Mehrspieler.P_WUNSCH]); b.append_array(var_to_bytes(was)); netz._vom_gast(b)
+
+## Ohne Raum gehen Aufträge sofort durch, mit denselben Regeln wie früher
+func _auftraege_allein() -> void:
+	var h: Vector2i = ColonySys.get_hall_tile(0); var p: Vector2i = gc._find_free_tile_ring(h.x, h.y, gc.world, 2, 8); GameState.dev_all_buildings = false
+	ResourceSys.storage_capacity = 5000.0; ResourceSys.force_add("WOOD", 300.0); ResourceSys.force_add("STONE", 300.0); ResourceSys.force_add("PLANKS", 300.0)
+	ok(Auftraege.tun("bauen", [p.x, p.y, "HOUSE"]) and not Auftraege.tun("bauen", [p.x, p.y, "HOUSE"]), "Allein: bauen geht sofort, auf dieselbe Stelle nicht")
+	var b: BuildingEntity = gc.world[p.x][p.y]["building"]
+	ok(Auftraege.tun("vorrang", [p.x, p.y, 9]) and b.work_priority == 5, "Allein: Vorrang bleibt in den Grenzen")
+	gc._select_tile(p.x, p.y); gc.sell_selected_building()
+	ok(gc.world[p.x][p.y]["building"] == null and gc.renderer.selected_building == null, "Allein: verkaufen über das Gebäudefenster")
+	ok(not Auftraege.tun("verkaufen", [h.x, h.y]) and gc.world[h.x][h.y]["building"] != null, "Allein: Rathaus bleibt stehen")
+	var vorher: float = ResourceSys.resources["STONE"]; var hoch: float = gc.world[p.x][p.y]["height"]
+	ok(Auftraege.tun("gelaende", [p.x, p.y, "RAISE"]) and ResourceSys.resources["STONE"] == vorher - 2.0 and gc.world[p.x][p.y]["height"] > hoch, "Allein: aufschütten kostet 2 Stein")
+	ResourceSys.add_science(1000.0); var frei: Array = TechTreeSys.NODES.keys().filter(func(n): return TechTreeSys.can_unlock_node(n))
+	ok(Auftraege.tun("forschen", [frei[0]]) and frei[0] in TechTreeSys.unlocked, "Allein: forschen")
+	var fehlt: Array = Auftraege.ARTEN.keys().filter(func(a): return not Auftraege.da.has_method("_a_" + a)); ok(fehlt.is_empty(), "Zu jeder Art gibt es eine Funktion %s" % [fehlt])
+	var alt: int = RailSys.lines.size(); var lp: Control = gc.get_node("GameUI/UIRoot/LinePanel"); lp.open(); lp._neue_linie()
+	ok(RailSys.lines.size() == alt + 1 and lp._selected == RailSys.lines.keys().max(), "Allein: neue Linie ist gleich ausgewählt")
+	Auftraege.tun("linie_weg", [lp._selected]); lp.hide(); GameState.dev_all_buildings = true
+
+## Wünsche, die nicht stimmen. Nichts davon darf etwas verändern.
+func _boese_wuensche() -> void:
+	var h: Vector2i = ColonySys.get_hall_tile(0); var p: Vector2i = gc._find_free_tile_ring(h.x, h.y, gc.world, 2, 10)
+	var stand := func() -> int: return [BuildingSys.serialize(), RailSys.lines, RailSys.rails, TechTreeSys.serialize(), ColonySys.serialize(), FarmSys.fields.keys()].hash()
+	GameState.set_game_speed(0.0); await ruhe(0.3); var vor: int = stand.call()
+	for w in [null, 7, "x", [], [0], [0, 1], ["0", []], [0, [[]]], [0, [["quit"]]], [0, [["_exit_tree"]]], [0, [[5, 5]]], [0, [["bauen"]]], [0, [["bauen", p.x, p.y]]], [0, [["bauen", float(p.x), p.y, "HOUSE"]]],
+			[0, [["bauen", -5, 3, "HOUSE"]]], [0, [["bauen", 99999999, 0, "HOUSE"]]], [0, [["bauen", p.x, p.y, "GIBTESNICHT"]]], [0, [["bauen", p.x, p.y, "X".repeat(500)]]], [99, [["bauen", p.x, p.y, "HOUSE"]]], [-1, [["bauen", p.x, p.y, "HOUSE"]]],
+			[0, [["weg", p.x, p.y, "GOLD", true]]], [0, [["gleis", p.x, p.y, "ALLES", true]]], [0, [["linie_weg", 555]]], [0, [["halt_weg", 1, -1]]], [0, [["fracht_ware", 1, 999, "WOOD"]]], [0, [["zug_weg", 12345]]], [0, [["forschen", "NIX"]]], [0, [["verkaufen", h.x, h.y]]], [0, [["kolonie_name", 0, "  "]]]]:
+		_wunsch(2, w)
+	netz._vom_gast(PackedByteArray([2, 8, 255, 255, 255, 255, 1, 2, 3, 4, 5, 6]))
+	var riesig := PackedByteArray([2, 8]); riesig.resize(20000); netz._vom_gast(riesig)
+	ok(stand.call() == vor, "Falsche, kaputte und riesige Wünsche verändern nichts")
+	netz.spieler[2]["guthaben"] = 120.0; var viele: Array = []
+	for i in 30: viele.append(["kolonie_name", 0, "Flut%d" % i])
+	for i in 20: _wunsch(2, [0, viele])
+	ok(netz.spieler[2]["guthaben"] < 1.0, "Zu viele Wünsche auf einmal werden abgeschnitten"); ColonySys.rename(0, "Zusammen")
+	netz.gaeste_bauen = false; netz.spieler[2]["guthaben"] = 120.0; vor = stand.call()
+	_wunsch(2, [0, [["bauen", p.x, p.y, "HOUSE"], ["kolonie_name", 0, "Meins"]]]); ok(stand.call() == vor, "Ohne Erlaubnis geht kein Wunsch durch")
+
 func _gastgeber() -> void:
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://netztest_gebaut"))
 	for n in ["user://netztest_jetzt", DATEI % 1, DATEI % 2, (DATEI % 1) + "2", (DATEI % 2) + "2", (DATEI % 1) + "3", (DATEI % 2) + "3"]: DirAccess.remove_absolute(ProjectSettings.globalize_path(n))
 	gc.call("start_new_game", "SMALL", "netz", "Netz"); var tut: Node = gc.get_node_or_null("GameUI/UIRoot/Tutorial")
 	if tut != null: tut.call("_finish")
 	GameState.set_state(GameState.State.PLAYING); GameState.dev_all_buildings = true
+	_auftraege_allein()
 	gc.dev_unlock_all_epochs(5); gc.dev_unlock_all_tech(); gc.dev_spawn_ferrets(25); gc.dev_rail_test_line(); await ruhe(0.5)
 	ok(not netz.beitreten("x", "", "ABCDEFGH") and not netz.beitreten("x", "127.0.0.1", "zu kurz"), "Ohne Adresse oder mit falschem Code geht es gar nicht erst los")
 	ok(netz.eroeffnen("Leander", "", false, PORT), "Raum eröffnen")
@@ -190,9 +298,10 @@ func _gastgeber() -> void:
 	# Störer in der Rolle eines Gastes: nichts davon darf etwas bewirken
 	var vor: int = BuildingSys.buildings.size(); var alt: Dictionary = netz.spieler[1].duplicate()
 	for b in [PackedByteArray([1]), PackedByteArray([1, 1, 2, 3]), PackedByteArray([1, 6, 0]), PackedByteArray([9, 7]), Mehrspieler.packen(3, {"haeuser": {}})]: netz._vom_gast(b)
-	var boese := PackedByteArray(); boese.resize(19); boese[0] = 1; boese[1] = 6; boese.encode_float(2, NAN); boese.encode_float(6, INF); netz._vom_gast(boese)
+	var boese := PackedByteArray(); boese.resize(Mehrspieler.POS_BYTES + 1); boese.encode_s16(19, -1); boese.encode_s16(21, -1); boese[0] = 1; boese[1] = 6; boese.encode_float(2, NAN); boese.encode_float(6, INF); netz._vom_gast(boese)
 	ok((netz.spieler[1]["pos"] as Vector3).is_finite() and netz.spieler[1]["name"] == alt["name"] and BuildingSys.buildings.size() == vor, "Kaputte Nachrichten eines Gastes bleiben ohne Wirkung")
 	boese.encode_float(2, 1.0e9); boese.encode_float(6, 0.0); netz._vom_gast(boese); ok(netz.spieler[1]["pos"].x <= gc.renderer.world_w * WorldRenderer3D.TILE_SIZE, "Eine Position außerhalb der Karte wird begrenzt")
+	boese.encode_s16(19, 9999); boese.encode_s16(21, -7); netz._vom_gast(boese); ok(netz.spieler[1]["haus"] == Mehrspieler.DRAUSSEN, "Ein Haus, das es nicht gibt: verworfen")
 	ok(Mehrspieler.auspacken(2000000000, PackedByteArray([1, 2, 3, 4]), Mehrspieler.MAX_WELT).is_empty(), "Paket, das sich riesig macht: verworfen")
 	ok(not Mehrspieler.welt_gueltig({"world": {"size_w": 99999, "size_h": 99999, "tiles": []}}), "Unmögliche Welt: verworfen")
 	# Welt verändern, während die Gäste da sind
@@ -202,16 +311,37 @@ func _gastgeber() -> void:
 	gc.dev_spawn_ferrets(3); GameState.set_game_speed(3.0); await ruhe(9.0)
 	var weg: BuildingEntity = BuildingSys.build_free("HOUSE", h.x + 4, h.y + 4, gc.world) if gc.world[h.x + 4][h.y + 4].get("building") == null else null
 	if weg != null: await ruhe(2.0); BuildingSys.buildings.erase(weg); gc.world[weg.tile_x][weg.tile_y]["building"] = null
+	# Mitbauen
+	for r in ["WOOD", "STONE", "PLANKS", "IRON", "TOOLS"]: ResourceSys.force_add(r, 500.0)
+	var meldungen: Array = []; var hoeren := func(t: String, _c: Color): meldungen.append(t)
+	GameState.notification_requested.connect(hoeren); GameState.set_placement("BUILDING", "SAWMILL")
+	var aktiv: int = ColonySys.active_id; netz.gaeste_bauen = true; await bis(func(): return FileAccess.file_exists("user://netztest_gebaut"), 45.0)
+	ok(GameState.placement_mode == "BUILDING", "Der Gastgeber behält sein Bauwerkzeug, während der Gast baut"); GameState.cancel_placement()
+	ok(meldungen.filter(func(t): return "verkauft" in t or "Rathaus" in t).is_empty(), "Meldungen zu Wünschen sieht nur der Gast")
+	ok(GameState.dev_all_buildings and ColonySys.active_id == aktiv and ResourceSys.current_colony == aktiv and not Auftraege.fuer_gast and not GameState.umleiten.is_valid(), "Danach ist beim Gastgeber alles wie vorher")
+	GameState.notification_requested.disconnect(hoeren)
+	await _boese_wuensche()
 	# Anhalten, alles ankommen lassen, vergleichen
 	GameState.set_game_speed(0.0); await ruhe(9.5); GameState.hud_update_requested.emit(); await ruhe(0.5)
 	var ich: Dictionary = abbild(); FileAccess.open("user://netztest_jetzt", FileAccess.WRITE).close()
 	await bis(func(): return not _lade(DATEI % 1).is_empty() and not _lade(DATEI % 2).is_empty(), 30.0)
+	var farben: Array = _alle_farben(); ok(farben[0] != farben[1] and farben[1] != farben[2] and farben[0] != farben[2], "Jeder Spieler hat eine eigene Farbe %s" % [farben])
 	for n in [1, 2]:
 		var g: Dictionary = _lade(DATEI % n)
 		if g.is_empty(): ok(false, "Gast %d hat keinen Bericht geschickt" % n); continue
 		ok(g["fehler"] == 0 and g["mitspieler"] == 3 and g["figuren"] == 2, "Gast %d sieht die beiden anderen" % n)
+		ok(g["farben"] == farben, "Gast %d sieht alle, auch sich selbst, in denselben Farben wie der Gastgeber" % n)
 		ok(g["platz"] == "" and not g["gespeichert"] and g["erfolge"] == 0, "Gast %d kann nicht bauen, speichern oder Erfolge holen" % n)
+		if n == 1:
+			print("       ", g.get("texte")); ok(not g["leiste_vorher"] and g["leiste"], "Bauleiste erst nach der Erlaubnis")
+			ok(g["haus"] and g["werkzeug_weg"], "Gast baut ein Haus (nach %d ms zu sehen)" % g["haus_ms"])
+			ok(g["wege"] == [true, true, true], "Gast legt Weg, Gleis und Feld %s (%d ms)" % [g["wege"], g["wege_ms"]])
+			ok(g["namen"] == ["Gästebahn", "Zusammen"], "Gast legt eine Linie an und benennt um %s" % [g["namen"]])
+			ok(g["verkauft"] and (g["texte"] as Array).any(func(t): return "verkauft" in t), "Gast verkauft und bekommt die Meldung dazu")
+			ok((g["texte"] as Array).any(func(t): return "Rathaus" in t), "Das Rathaus kann er nicht verkaufen")
+		if n == 2: ok(g["menue"] == [true, true, true, true], "Gast kommt mit dem Knopf ins Menü und zurück, die Zeit läuft weiter %s" % [g["menue"]])
 		ok(g["hinein"] and g["hinaus"], "Gast %d geht durch die Tür hinein und wieder hinaus" % n)
+		ok(g["im_raum"] and g["wieder_da"], "Gast %d sieht den anderen im Raum und danach wieder draußen" % n)
 		ok(g["hinweis"] == "" and not g["arbeitet"], "Gast %d kann drinnen noch nicht arbeiten" % n)
 		ok(g["fp"] and g["bewegt"] > 1.0, "Gast %d läuft als Frettchen, die Kolonie bewegt sich (%.0f Kacheln, Bild %.1f ms)" % [n, g["bewegt"], g["bild_ms"]])
 		for k in ich:

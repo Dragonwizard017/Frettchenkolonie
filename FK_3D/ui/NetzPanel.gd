@@ -11,6 +11,7 @@ var _code: LineEdit = null
 var _los: Button = null
 var _hinweis: Label = null
 var _heimnetz: CheckButton = null
+var _bauen: CheckButton = null
 var _server: CheckButton = null                   # an = über den eigenen Server, aus = Heimnetz
 var _server_box: VBoxContainer = null
 var _server_zeile: HBoxContainer = null
@@ -124,7 +125,7 @@ func raum_bauen() -> void:
 	alles.minimum_size_changed.connect(func(): custom_minimum_size = alles.get_combined_minimum_size())
 	resized.connect(func(): alles.size = size)
 	_vorher = VBoxContainer.new(); _vorher.name = "Vorher"; _vorher.add_theme_constant_override("separation", 8); alles.add_child(_vorher)
-	_text(_vorher, "Bis zu drei Freunde sehen deine Welt live und laufen als Frettchen mit. Bauen können sie noch nicht.")
+	_text(_vorher, "Bis zu drei Freunde sehen deine Welt live und laufen als Frettchen mit. Bauen können sie, wenn du es erlaubst.")
 	_name = _feld(_vorher, "Dein Name", "Frettchen", 16)
 	_server_bauen(_vorher)
 	_heimnetz = CheckButton.new(); _heimnetz.name = "Heimnetz"; _heimnetz.text = "Geräte im Heimnetz dürfen herein"; _heimnetz.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -137,6 +138,10 @@ func raum_bauen() -> void:
 	var kopie := UITheme.btn("Code kopieren", "", Vector2(0, 40)); kopie.pressed.connect(func(): DisplayServer.clipboard_set(_code_text.text)); _raum.add_child(kopie)
 	_liste = VBoxContainer.new(); _liste.name = "Liste"; _raum.add_child(_liste)
 	var ende := UITheme.btn("Raum schließen", "DangerButton", Vector2(0, 44)); ende.name = "SchliessenBtn"; ende.pressed.connect(func(): _netz.verlassen()); _raum.add_child(ende)
+	_bauen = CheckButton.new(); _bauen.name = "GaesteBauen"; _bauen.text = "Gäste dürfen mitbauen"; _bauen.custom_minimum_size = Vector2(0, 44)
+	_bauen.tooltip_text = "An: Gäste bauen, verkaufen, forschen und verwalten Züge in deinen Kolonien, bezahlt aus deinem Lager. Du kannst es jederzeit wieder ausschalten."
+	_bauen.toggled.connect(_bauen_erlauben)
+	alles.add_child(_bauen); alles.move_child(_bauen, 1)
 	_hinweis = _text(alles, "")
 	_vorbelegen()
 
@@ -148,6 +153,9 @@ func _notification(was: int) -> void:
 		_netz.geaendert.connect(_raum_zeigen); _netz.beendet.connect(func(g: String): _hinweis.text = g)
 	if not _netz.aktiv(): _vorbelegen()
 	_raum_zeigen()
+
+func _bauen_erlauben(an: bool) -> void:
+	if _netz != null: _netz.gaeste_bauen = an
 
 func _eroeffnen() -> void:
 	var adr: String = kurz(_server_feld.text) if _server.button_pressed else web_adresse()
@@ -162,7 +170,7 @@ static func heim_adressen() -> PackedStringArray:
 	return aus
 
 func _raum_zeigen() -> void:
-	var gast: bool = GameState.gast
+	var gast: bool = GameState.gast; _bauen.visible = not gast; _bauen.set_pressed_no_signal(_netz.gaeste_bauen)
 	_vorher.visible = not _netz.aktiv(); _raum.visible = _netz.rolle == "gastgeber" and _netz.stand == "drin"
 	if gast: _hinweis.text = "Du bist zu Besuch. Zurück geht es mit „Zum Hauptmenü“."; return
 	_hinweis.text = "Verbinden …" if _netz.stand == "verbindet" else ""
@@ -174,5 +182,6 @@ func _raum_zeigen() -> void:
 	for n in _netz.spieler:
 		var z := HBoxContainer.new(); _liste.add_child(z)
 		var l := UITheme.lbl(str(_netz.spieler[n]["name"]) + ("" if n == 0 or _netz.spieler[n]["bereit"] else " (lädt)")); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; z.add_child(l)
+		l.add_theme_color_override("font_color", (FerretLook.spieler(n)["farbe"] as Color).lightened(0.25))
 		if n != 0:
 			var b := UITheme.btn("Entfernen", "GhostButton", Vector2(0, 40)); b.pressed.connect(_netz.entfernen.bind(n)); z.add_child(b)

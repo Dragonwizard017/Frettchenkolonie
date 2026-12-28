@@ -52,8 +52,8 @@ func _refresh() -> void:
 		name_input.custom_minimum_size = Vector2(140, 0)
 		name_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var c_id: int = cid
-		name_input.text_submitted.connect(func(t): ColonySys.rename(c_id, t); _refresh())
-		name_input.focus_exited.connect(func(): ColonySys.rename(c_id, name_input.text); _refresh())
+		name_input.text_submitted.connect(func(t): _umbenennen(c_id, t); _refresh())
+		name_input.focus_exited.connect(func(): _umbenennen(c_id, name_input.text); _refresh())
 		row.add_child(name_input)
 
 		var go := Button.new()
@@ -84,3 +84,6 @@ func _refresh() -> void:
 	hint.add_theme_font_size_override("font_size", 12)
 	hint.add_theme_color_override("font_color", UITheme.C_TEXT_MUTED)
 	vb.add_child(hint)
+
+func _umbenennen(id: int, n: String) -> void:
+	if n.strip_edges() != ColonySys.get_name_of(id): Auftraege.tun("kolonie_name", [id, n.left(Auftraege.MAX_TEXT)])
