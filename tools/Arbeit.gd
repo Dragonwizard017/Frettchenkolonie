@@ -218,7 +218,7 @@ func _regeln() -> void:
 func _ertrag() -> void:
 	GameState.dev_unlimited_storage = false; ResourceSys.storage_capacity = 20000.0; ResourceSys.water_capacity = 900.0; ResourceSys._save_current()
 	for f in [["SAWMILL", "PLANKS", 30.0], ["COOKHOUSE", "STEW", 27.0], ["COOKHOUSE", "BREAD", 24.0], ["COOKHOUSE", "COOKED_MEAT", 43.0], ["COOKHOUSE", "FOOD", 36.0], ["IRON_MINE", "IRON", 63.0],
-			["LUMBERJACK", "WOOD", 42.0], ["QUARRY", "STONE", 33.6], ["WORKSHOP", "TOOLS", 12.0], ["RESEARCH_HUT", "SCIENCE", 42.0], ["WELL", "WATER", 50.4], ["FARMHOUSE", "WHEAT", 40.0], ["GARDEN_ADV", "BERRIES", 273.0],
+			["LUMBERJACK", "WOOD", 54.6], ["QUARRY", "STONE", 46.2], ["WORKSHOP", "TOOLS", 12.0], ["RESEARCH_HUT", "SCIENCE", 42.0], ["WELL", "WATER", 50.4], ["FARMHOUSE", "WHEAT", 40.0], ["GARDEN_ADV", "BERRIES", 231.0],
 			["COAL_MINE", "COAL", 63.0], ["SMELTER", "IRON_BARS", 8.0], ["BLAST_FURNACE", "STEEL", 5.0], ["MACHINE_FACTORY", "MACHINES", 3.0], ["DYNAMITE_WORKSHOP", "DYNAMITE", 15.0]]:
 		var b: BuildingEntity = haus(f[0])
 		var tempo: float = b.production_speed / float(BuildingData.get_building(f[0])["production_speed"])

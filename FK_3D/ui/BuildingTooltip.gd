@@ -12,7 +12,7 @@ extends RefCounted
 # ── Formel-Konstanten (Spiegel der Werte in BuildingEntity) ──────────────────────────────────
 const COLLECT_FACTOR: float = 0.35      # BuildingEntity._collect: production_speed * workers * 0.35 / s
 const NO_NODE_FACTOR: float = 0.35      # kein Ressourcen-Vorkommen im Radius -> Ertrag * 0.35
-const WATER_FLOOR: float = 0.22         # Brunnen-Grundsockel (ohne Wasser in der Nähe)
+const WATER_FLOOR: float = BuildingEntity.WELL_GROUNDWATER         # Brunnen-Grundsockel (ohne Wasser in der Nähe)
 const WATER_MAX: float = 1.22           # Grundsockel + max. Nähe-Bonus
 const HUNT_FACTOR: float = 0.04         # BuildingEntity._hunt
 const FARM_INTERVAL: float = 5.0        # BuildingEntity.FARMHOUSE_BASE_INTERVAL

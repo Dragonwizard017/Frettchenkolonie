@@ -173,6 +173,17 @@ static func create_random() -> FerretEntity:
 	f.target_pos = f.pos
 	return f
 
+## Durst: unter THIRST_LIMIT arbeitet ein Frettchen langsamer (0 Wasser = THIRST_TEMPO), unter der Hälfte davon wird es schwach.
+const THIRST_LIMIT: float = 35.0
+const THIRST_TEMPO: float = 0.6
+const THIRST_DAMAGE: float = 0.25
+const THIRST_MIN_HEALTH: float = 30.0
+const THIRST_GRACE_DAYS: int = 2        # die ersten Tage noch ohne Folgen
+
+func thirst_tempo() -> float:
+	if DayNight.day_count < THIRST_GRACE_DAYS: return 1.0
+	return lerpf(THIRST_TEMPO, 1.0, clampf(float(needs["water"]) / THIRST_LIMIT, 0.0, 1.0))
+
 func update(dt: float, world: Array = [], is_day: bool = true) -> void:
 	age_days += DayNight.to_days(dt)
 	# Feature (Tech Tree): "Ausdauertraining" (BREEDING) lässt die Grund-
@@ -229,7 +240,10 @@ func update(dt: float, world: Array = [], is_day: bool = true) -> void:
 	# Schadensfaktor selbst von 0.1 auf 0.05 halbiert. Die Erholungsschwelle
 	# wurde von "avg > 60" auf "avg > 45" gesenkt, damit sich Frettchen schon
 	# bei mittelmässiger statt nur guter Versorgung wieder erholen.
-	if DayNight.day_count > 4:
+	# Durst schwächt auch bei vollem Bauch (vorher glich Essen ihn ganz aus), aber nie bis zum Tod.
+	if DayNight.day_count > 4 and avg >= 12.0 and float(needs["water"]) < THIRST_LIMIT * 0.5:
+		if health > THIRST_MIN_HEALTH: health = maxf(THIRST_MIN_HEALTH, health - dt * THIRST_DAMAGE * mortality_mult)
+	elif DayNight.day_count > 4:
 		if avg < 12.0:
 			health = maxf(0.0, health - dt * (12.0 - avg) * 0.025 * mortality_mult)
 		elif avg > 45.0:

@@ -158,6 +158,7 @@ func generate(world_size: String, seed_str: String) -> Array:
 	# wenig da). Jetzt eine Mindestmenge JEDES der 4 Grundressourcentypen
 	# garantiert, egal wie das Rauschen für diesen Seed ausgefallen ist.
 	_guarantee_all_resource_types(world)
+	_guarantee_start(world)
 	_place_ruins(world)
 	_place_water_sources(world)
 	return world
@@ -227,6 +228,91 @@ func _guarantee_all_resource_types(world: Array) -> void:
 				"depleted": false
 			}
 			missing -= 1
+
+## Jede Karte soll in der Nähe der Mitte (Startplatz) Wasser, Holz, Stein und Beeren haben, Eisen etwas weiter weg.
+## Was schon da ist, bleibt; nur was fehlt, kommt dazu. Eigener Zufall, damit Karten mit gutem Start genau gleich bleiben.
+const START_NEAR: float = 12.0          # so nah soll das Nötigste liegen
+const START_FREE: float = 5.0           # so viel Platz bleibt um Bauhof, Lager und Rathaus
+const START_WATER: int = 6              # Wasserkacheln
+const START_NODES: Dictionary = {"WOOD": 8, "STONE": 7, "BERRIES": 8}
+const START_IRON: int = 6
+const START_IRON_NEAR: float = 15.0     # noch im Gebiet der ersten Kolonie
+const RES_BIOME: Dictionary = {"WOOD": "FOREST", "STONE": "HILLS", "BERRIES": "PLAINS", "IRON": "MOUNTAIN"}
+
+func _guarantee_start(world: Array) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_val + 77
+	@warning_ignore("integer_division")
+	var c := Vector2i(w / 2, h / 2)
+	var water: int = 0
+	var have: Dictionary = {"WOOD": 0, "STONE": 0, "BERRIES": 0, "IRON": 0}
+	for x in w:
+		for y in h:
+			var d: float = Vector2(x - c.x, y - c.y).length()
+			if d > START_IRON_NEAR: continue
+			var t: Dictionary = world[x][y]
+			if d <= START_NEAR and str(t["biome"]) == "WATER": water += 1
+			var nd = t.get("resource_node")
+			if nd is Dictionary:
+				var art: String = str((nd as Dictionary)["type"])
+				if art == "IRON" or d <= START_NEAR: have[art] = int(have.get(art, 0)) + 1
+	if water < START_WATER: _teich(world, c, rng)
+	for art in START_NODES:
+		_vorkommen_dazu(world, c, rng, str(art), int(START_NODES[art]) - int(have[art]), START_FREE + 1.0, START_NEAR - 2.0)
+	_vorkommen_dazu(world, c, rng, "IRON", START_IRON - int(have["IRON"]), START_NEAR - 1.0, START_IRON_NEAR - 1.0)
+
+## Kleiner runder Teich an der ebensten Stelle rund um den Start, eingelassen in die dortige Stufe.
+func _teich(world: Array, c: Vector2i, rng: RandomNumberGenerator) -> void:
+	var best := Vector2i(-1, -1)
+	var best_wert: float = INF
+	for x in range(c.x - 9, c.x + 10):
+		for y in range(c.y - 9, c.y + 10):
+			var d: float = Vector2(x - c.x, y - c.y).length()
+			if d < START_FREE + 3.0 or d > 9.5: continue
+			var stufe: float = float(world[x][y]["height"])
+			var wert: float = stufe * 0.3 + rng.randf()
+			for dx in range(-3, 4):
+				for dy in range(-3, 4):
+					wert += absf(float(world[x + dx][y + dy]["height"]) - stufe)
+			if wert < best_wert: best_wert = wert; best = Vector2i(x, y)
+	if best.x < 0: return
+	var ufer: float = maxf(1.0 + LAND_OFFSET, float(world[best.x][best.y]["height"]))
+	# Zwei überlappende Kreise, damit nicht jeder Teich gleich aussieht
+	var a: Vector2 = Vector2.from_angle(rng.randf() * TAU)
+	var ra: float = rng.randf_range(1.5, 2.0)
+	var rb: float = rng.randf_range(1.2, 1.7)
+	for dx in range(-3, 4):
+		for dy in range(-3, 4):
+			var r: float = Vector2(dx, dy).length()
+			if r > 3.7: continue
+			var t: Dictionary = world[best.x + dx][best.y + dy]
+			t["resource_node"] = null
+			if minf(Vector2(dx, dy).distance_to(a * 0.8) - ra, Vector2(dx, dy).distance_to(a * -1.1) - rb) <= 0.0 and r < 2.9:
+				t["biome"] = "WATER"; t["water_level"] = 1.0
+				t["height"] = maxf(0.1, ufer - 1.0 - LAND_OFFSET)
+			else:
+				if str(t["biome"]) != "WATER": t["biome"] = "BEACH"; t["height"] = ufer
+
+## Setzt fehlende Vorkommen als eine zusammenhängende Gruppe zwischen r0 und r1 um die Mitte.
+func _vorkommen_dazu(world: Array, c: Vector2i, rng: RandomNumberGenerator, art: String, fehlt: int, r0: float, r1: float) -> void:
+	if fehlt <= 0: return
+	var frei: Array = []
+	for x in range(maxi(1, c.x - 16), mini(w - 1, c.x + 17)):
+		for y in range(maxi(1, c.y - 16), mini(h - 1, c.y + 17)):
+			var d: float = Vector2(x - c.x, y - c.y).length()
+			var t: Dictionary = world[x][y]
+			if d < r0 or d > r1 or t["building"] != null or t["resource_node"] != null or str(t["biome"]) in ["WATER", "BEACH"]: continue
+			frei.append(Vector2i(x, y))
+	if frei.is_empty(): return
+	var kern: Vector2i = frei[rng.randi_range(0, frei.size() - 1)]
+	frei.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		var da: int = (a - kern).length_squared(); var db: int = (b - kern).length_squared()
+		return da < db if da != db else (a.x < b.x if a.x != b.x else a.y < b.y))
+	for i in mini(fehlt, frei.size()):
+		var p: Vector2i = frei[i]
+		var menge: float = rng.randf_range(100.0, 200.0)
+		world[p.x][p.y]["biome"] = RES_BIOME[art]
+		world[p.x][p.y]["resource_node"] = {"type": art, "amount": menge, "max_amount": menge, "regen_timer": 0.0, "depleted": false}
 
 ## Feature (v16.6, Entdeckerkarte): Eisen liegt NICHT im Heimat-Bereich (Radius r0 um das Zentrum),
 ## sondern nur dahinter im Nebel. So lohnt sich Erkundung, und eine Bergbau-Kolonie samt Bahnstrecke

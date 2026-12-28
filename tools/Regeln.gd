@@ -21,6 +21,7 @@ func _ready() -> void:
 	_verzahnung()
 	_leben()
 	_versorgung()
+	_balance()
 	_aussehen()
 	_bahn_und_baustelle()
 	_bewegungen()
@@ -247,6 +248,61 @@ func _versorgung() -> void:
 	for i in 60: there = there or r._move_toward(Vector2(9, 7), 0.25)
 	ok(there, "Frettchen kommen auch bei großen Zeitschritten an (3x, wenig FPS)")
 
+func _balance() -> void:
+	print("[TEST] == Durst, Vorrat und Startgebiet")
+	gc.call("start_new_game", "SMALL", "qa-seed", "QA")
+	var tag: int = DayNight.day_count
+	var f: FerretEntity = PopMgr.ferrets[0]; f.trait_id = ""
+	DayNight.day_count = 0; f.needs["water"] = 0.0
+	ok(is_equal_approx(f.thirst_tempo(), 1.0), "Schonfrist: am ersten Tag bremst Durst nicht")
+	DayNight.day_count = 6
+	ok(is_equal_approx(f.thirst_tempo(), FerretEntity.THIRST_TEMPO), "ohne Wasser arbeiten Frettchen langsamer")
+	var saege: BuildingEntity = BuildingSys.build_free("SAWMILL", 12, 12, gc.world); saege.assign_worker(f)
+	var trocken: float = saege.get_worker_mood(); f.needs["water"] = 100.0
+	ok(trocken < saege.get_worker_mood() * 0.7, "Durst senkt das Tempo im Betrieb")
+	saege.remove_worker(f)
+	var brunnen: BuildingEntity = BuildingSys.build_free("WELL", 14, 12, gc.world); brunnen.assign_worker(f)
+	var satt: float = brunnen.get_worker_mood(); f.needs["water"] = 0.0
+	ok(is_equal_approx(satt, brunnen.get_worker_mood()), "der Brunnen läuft auch bei Durst mit vollem Tempo")
+	f.health = 100.0
+	for i in 3000: f.needs["food"] = 100.0; f.needs["water"] = 0.0; f.update(0.25, gc.world, true)
+	ok(is_equal_approx(f.health, FerretEntity.THIRST_MIN_HEALTH), "Durst schwächt bis %d, aber niemand stirbt (%.1f)" % [int(FerretEntity.THIRST_MIN_HEALTH), f.health])
+	for i in 800: f.needs["food"] = 100.0; f.needs["water"] = 100.0; f.update(0.25, gc.world, true)
+	ok(f.health > 90.0, "mit Wasser erholt es sich wieder")
+	BuildingSys.build_free("HOUSE", 16, 14, gc.world); ResourceSys.force_add("BERRIES", 3000.0)
+	for g in PopMgr.ferrets: g.needs = {"food": 100.0, "water": 5.0, "happiness": 100.0}
+	PopMgr.colony_happiness[0] = 90.0
+	var n: int = PopMgr.ferrets.size(); PopMgr._try_grow(0)
+	ok(PopMgr.ferrets.size() == n, "bei Durst kein Nachwuchs")
+	for g in PopMgr.ferrets: g.needs["water"] = 90.0
+	PopMgr._try_grow(0); ok(PopMgr.ferrets.size() == n + 1, "mit Wasser wieder Nachwuchs")
+	var sammler: BuildingEntity = BuildingSys.build_free("BERRY_GATHERER", 18, 14, gc.world); sammler.assign_worker(PopMgr.ferrets[1])
+	PopMgr._plenty[0] = true; sammler.local_storage = {}; sammler._collect(1.0, gc.world)
+	ok(sammler.get_local_storage_total() == 0.0 and str(sammler.get_problem().get("text", "")).begins_with("Pause"), "volle Vorräte: Beerensammler machen Pause und sagen es")
+	PopMgr._plenty[0] = false; sammler._collect(1.0, gc.world)
+	ok(sammler.get_local_storage_total() > 0.0, "danach sammeln sie weiter")
+	DayNight.day_count = tag
+	for groesse in ["SMALL", "MEDIUM", "HUGE"]:
+		var arm: int = 0
+		for i in 6:
+			var wg := WorldGenerator.new(); var w: Array = wg.generate(groesse, "start%d" % i); var da: Dictionary = {"WASSER": 0, "WOOD": 0, "STONE": 0, "BERRIES": 0}
+			@warning_ignore("integer_division")
+			var c := Vector2i(wg.w / 2, wg.h / 2)
+			for x in range(c.x - 12, c.x + 13): for y in range(c.y - 12, c.y + 13):
+				if str(w[x][y]["biome"]) == "WATER": da["WASSER"] += 1
+				var nd = w[x][y]["resource_node"]
+				if nd != null and da.has(nd["type"]): da[nd["type"]] += 1
+			for k in da: if int(da[k]) < 5: arm += 1
+			if i == 0:
+				var w2: Array = WorldGenerator.new().generate(groesse, "start0")
+				ok(var_to_str(w2) == var_to_str(w), "%s: gleicher Name, gleiche Karte" % groesse)
+		ok(arm == 0, "%s: Wasser, Holz, Stein und Beeren liegen immer in Startnähe" % groesse)
+	gc.call("start_new_game", "MEDIUM", "karte1", "QA")
+	for i in 600: WaterSys.update(0.6, gc.world)
+	var nass: int = 0
+	for x in range(18, 43): for y in range(18, 43): if float(gc.world[x][y]["water_level"]) > 0.05 and str(gc.world[x][y]["biome"]) != "WATER": nass += 1
+	ok(nass == 0, "der Teich am Start läuft nicht über (%d nasse Landkacheln)" % nass)
+
 func _bewegungen() -> void:
 	print("[TEST] == Bewegungen der Frettchen (v16.25)")
 	var m: Node3D = WorldRenderer3D.FERRET_SCENE.instantiate(); add_child(m)
@@ -362,7 +418,7 @@ func _aussehen() -> void:
 func _gelaende() -> void:
 	print("[TEST] == Gelände in Stufen (v16.25)")
 	gc.call("start_new_game", "MEDIUM", "qa-seed", "QA")
-	var stufen := true; var seen := {}; var land := 0; var gleich := 0
+	var stufen := true; var seen := {}; var land := 0; var paare := 0; var gleich := 0
 	for x in gc.world.size() - 1:
 		for y in gc.world[x].size():
 			var t: Dictionary = gc.world[x][y]
@@ -370,9 +426,11 @@ func _gelaende() -> void:
 			if t["biome"] == "WATER": continue
 			land += 1; seen[hv] = true
 			if absf(fposmod(hv, 1.0) - WorldGenerator.LAND_OFFSET) > 0.001 and hv != 0.0: stufen = false
+			if gc.world[x + 1][y]["biome"] == "WATER": continue      # Uferkante, kein Land neben Land
+			paare += 1
 			if is_equal_approx(hv, float(gc.world[x + 1][y]["height"])): gleich += 1
 	ok(stufen, "Land liegt nur auf ganzen Stufen (%d Höhen)" % seen.size())
-	ok(float(gleich) / float(land) > 0.7, "große ebene Flächen: %d %% der Nachbarn gleich hoch" % int(100.0 * gleich / land))
+	ok(float(gleich) / float(paare) > 0.7, "große ebene Flächen: %d %% der Nachbarn gleich hoch" % int(100.0 * gleich / paare))
 	ok(WorldGenerator.terrace_height("BEACH", 0.26) > 1.0, "Ufer liegt über dem normalen Wasserspiegel")
 
 func _taste(code: Key) -> void:

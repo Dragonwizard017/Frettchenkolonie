@@ -14,29 +14,21 @@ const BUILDINGS: Dictionary = {
 		"name": "Holzfäller", "type": "COLLECTOR", "epoch": 1,
 		"costs": {"WOOD": 15}, "max_workers": 2,
 		"collection_radius": 6, "collects_resource": "WOOD",
-		"production_speed": 1.0, "icon": "🪓", "construction_work": 30
+		"production_speed": 1.3, "icon": "🪓", "construction_work": 30
 	},
 	"QUARRY": {
 		"name": "Steinbruch", "type": "COLLECTOR", "epoch": 1,
 		"costs": {"WOOD": 10, "STONE": 5}, "max_workers": 2,
 		"collection_radius": 5, "collects_resource": "STONE",
-		"production_speed": 0.8, "icon": "⛏️", "construction_work": 40
+		"production_speed": 1.1, "icon": "⛏️", "construction_work": 40
 	},
 	"BERRY_GATHERER": {
 		"name": "Beerensammler", "type": "COLLECTOR", "epoch": 1,
 		"costs": {"WOOD": 8}, "max_workers": 2,
 		"collection_radius": 7, "collects_resource": "BERRIES",
-		# Bug-Fix (v10.13): production_speed war 1.2 - bei voller Besetzung
-		# (2 Arbeiter) macht das mit der globalen 0.35x-Formel in
-		# BuildingEntity._collect() nur ~0.84 BERRIES/Sek. Der Hunger-Verbrauch
-		# der Kolonie (PopulationManager.update(), "BERRIES" als Nahrungs-
-		# Fallback) kann aber bis zu ferrets.size()*0.4 BERRIES/Sek auffressen -
-		# schon ab 3 Frettchen war der Verbrauch stärker als die Produktion,
-		# das Lager blieb dadurch dauerhaft bei ~0 hängen ("produziert keine
-		# Beeren"). production_speed jetzt so gewählt, dass ein voll
-		# besetzter Beerensammler allein den Grundbedarf von ~6 Frettchen
-		# decken kann.
-		"production_speed": 3.5, "icon": "🫐", "construction_work": 20
+		# Rechnerisch 2,2 Beeren je Sekunde bei zwei Arbeitern. Wege, Tragen und Nächte kosten gut die Hälfte;
+		# mit 2.0 verhungerte eine junge Kolonie. Gegen Berge im Lager hilft PopMgr.has_plenty_food().
+		"production_speed": 3.2, "icon": "🫐", "construction_work": 20
 	},
 	"WELL": {
 		"name": "Brunnen", "type": "COLLECTOR", "epoch": 1,
@@ -150,7 +142,7 @@ const BUILDINGS: Dictionary = {
 		# Bug-Fix (v10.13): proportional zum BERRY_GATHERER-Fix angehoben
 		# (siehe dort) - der Garten ist die Epoche-2-Aufwertung und sollte
 		# spürbar besser sein als der einfache Beerensammler.
-		"production_speed": 5.0, "happiness_bonus": 5,
+		"production_speed": 4.2, "happiness_bonus": 5,
 		"icon": "🌻", "construction_work": 45
 	},
 	"LARGE_STORAGE": {
@@ -399,7 +391,7 @@ const BUILDINGS: Dictionary = {
 		"name": "Großsteinbruch", "type": "COLLECTOR", "epoch": 1,
 		"costs": {"WOOD": 20, "STONE": 10}, "max_workers": 4,
 		"collection_radius": 8, "collects_resource": "STONE",
-		"production_speed": 1.6, "icon": "⛏️", "construction_work": 60
+		"production_speed": 2.0, "icon": "⛏️", "construction_work": 60
 	},
 	"DAM_ADV": {
 		"name": "Schleuse", "type": "DAM", "epoch": 2,
@@ -410,7 +402,7 @@ const BUILDINGS: Dictionary = {
 		"name": "Gewächshaus", "type": "COLLECTOR", "epoch": 2,
 		"costs": {"PLANKS": 15, "STONE": 5}, "max_workers": 2,
 		"collection_radius": 5, "collects_resource": "BERRIES",
-		"production_speed": 6.5, "happiness_bonus": 5,
+		"production_speed": 5.5, "happiness_bonus": 5,
 		"icon": "🏡", "construction_work": 45
 	},
 	"HOUSE_ADV": {

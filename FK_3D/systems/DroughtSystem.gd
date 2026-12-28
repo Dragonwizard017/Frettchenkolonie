@@ -7,13 +7,14 @@ var timer: float = 0.0
 var wet_duration: float = 6.0 * 180.0
 var transition_duration: float = 1.0 * 180.0
 var drought_duration: float = 3.0 * 180.0
+const FIRST_DELAY: float = 3.0 * 180.0
 var phase: String = "WET"  # WET, TRANSITION, DROUGHT
 var hud_color: Color = Color(0.2, 0.7, 1.0)
 var display_text: String = ""
 
 func init() -> void:
 	is_drought = false
-	timer = 0.0
+	timer = -FIRST_DELAY   # die erste Dürre kommt später, damit eine junge Kolonie vorsorgen kann
 	phase = "WET"
 
 func update(dt: float) -> void:
