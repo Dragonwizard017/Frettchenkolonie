@@ -346,6 +346,7 @@ func _ready() -> void:
 	_create_haul_lines()
 	_create_chain_lines()
 	_create_tutorial_marker()
+	_pflanzen = FieldPlants.new(); _pflanzen.name = "FieldPlants"; add_child(_pflanzen)
 
 # ── Koordinaten ───────────────────────────────────────────────────────────────
 func tile_to_world3d(tx: int, ty: int) -> Vector3:
@@ -395,6 +396,7 @@ func build_world_steps() -> Array:
 			_water_sig = -1
 			_fog_applied = false
 			ExploreSys.flush()
+			refresh_fields()
 			apply_fog()},
 	]
 
@@ -423,6 +425,7 @@ func _clear_all() -> void:
 		(_building_nodes[key] as Node).queue_free()
 	_building_nodes.clear()
 	_storage_labels.clear()
+	_pflanzen.leeren()
 	_clear_ferrets()
 
 ## Stellt echte 3D-Bäume (Kiefer, GLB-Modell) auf jedes Tile, das einen
@@ -826,9 +829,9 @@ func _top_color(tile: Dictionary, x: int, z: int, biome: String) -> Color:
 	if field != null:
 		var soil: Color = Color(0.42, 0.32, 0.19)
 		match str(field.get("state", "EMPTY")):
-			"READY": top_c = top_c.lerp(Color(0.87, 0.71, 0.18), 0.65)
-			"GROWING": top_c = top_c.lerp(soil.lerp(Color(0.40, 0.62, 0.22), float(field.get("growth", 0.0))), 0.60)
-			_: top_c = top_c.lerp(soil, 0.60)
+			"READY": top_c = top_c.lerp(Color(0.62, 0.46, 0.20), 0.70)
+			"GROWING": top_c = top_c.lerp(soil.lerp(Color(0.42, 0.46, 0.20), float(field.get("growth", 0.0))), 0.65)
+			_: top_c = top_c.lerp(soil, 0.65)
 	return top_c
 
 ## Kachel (tz * world_w + tx) -> [Biom, erster Eckpunkt, Anzahl, Farbe]; Biom -> Oberfläche im Mesh
@@ -850,8 +853,11 @@ func recolor_tile(tx: int, tz: int) -> void:
 	var bytes := PackedByteArray([c.r8, c.g8, c.b8, c.a8])
 	for i in int(span[2]): mesh.surface_update_attribute_region(surf, (int(span[1]) + i) * schritt + ab, bytes)
 
-## Wachsende Felder nachfärben
+var _pflanzen: FieldPlants = null
+
+## Wachsende Felder nachfärben, Pflanzen wachsen lassen
 func refresh_fields() -> void:
+	_pflanzen.auffrischen(self)
 	for k in FarmSys.fields:
 		var f: Dictionary = FarmSys.fields[k]
 		recolor_tile(int(f["tile_x"]), int(f["tile_y"]))
@@ -1270,6 +1276,7 @@ func refresh_terrain() -> void:
 	_water_sig = -1   # Gelände geändert -> Wasseroberfläche muss neu
 	_build_terrain_mesh()
 	_build_collision()
+	_pflanzen.auffrischen(self, true)
 	RailSys.terrain_changed()   # v16.2: Gleise müssen sich der neuen Geländehöhe anpassen
 
 func apply_drought(drought: bool) -> void:

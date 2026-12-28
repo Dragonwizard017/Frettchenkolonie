@@ -164,6 +164,11 @@ sind aber gültiges GDScript (von Godot selbst korrekt geparst):
 
 - **Lambda-Falle:** GDScript-Lambdas kopieren lokale Variablen -> Änderungen darin sind nach außen unsichtbar (Index/Zähler in Dictionary/Array halten). Prüfen mit `tools/lambda_scan.py` (im Projektordner ausführen).
 
+## Pflanzen auf Feldern
+- `rendering/FieldPlants.gd` zeichnet Furchen und Getreide mit zwei MultiMeshes für alle Felder. Wachstum und Reife stehen in
+  `INSTANCE_CUSTOM`, Höhe, Farbe, Wind und Schnee macht `assets/shaders/crops.gdshader`. `WorldRenderer3D.refresh_fields()` frischt auf
+  (alle 2 s, beim Anlegen und Entfernen, nach dem Laden); ändert sich das Gelände, setzt `refresh_terrain()` alles neu.
+
 ## Jahreszeiten-Optik & Realismus-Modus (seit v15.4)
 - `rendering/SeasonVisuals.gd` (vom GameController erzeugt): kontinuierliche Jahres-Phase aus
   `SeasonSys` + Tageszeit; Keyframes (Frühling/Sommer/Herbst/Winter) liegen in der Saison-MITTE und

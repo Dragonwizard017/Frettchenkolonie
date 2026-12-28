@@ -1855,6 +1855,7 @@ func _place_field(tx: int, ty: int, sub: String, silent: bool = false) -> void:
 	if sub == "CLEAR":
 		FarmSys.remove_field(tx, ty)
 		renderer.recolor_tile(tx, ty)
+		renderer.refresh_fields()
 		return
 	var tile: Dictionary = (world[tx] as Array)[ty] as Dictionary
 	if FarmSys.has_field(tx, ty): return
@@ -1869,6 +1870,7 @@ func _place_field(tx: int, ty: int, sub: String, silent: bool = false) -> void:
 	var did: int = DistrictSys.get_district_for_tile(tx, ty)
 	if FarmSys.register_field(tx, ty, did):
 		renderer.recolor_tile(tx, ty)
+		renderer.refresh_fields()
 
 func _select_tile(tx: int, ty: int) -> void:
 	renderer.set_selection(tx, ty)

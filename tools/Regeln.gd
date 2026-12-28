@@ -22,6 +22,7 @@ func _ready() -> void:
 	_leben()
 	_versorgung()
 	_balance()
+	_felder()
 	_aussehen()
 	_bahn_und_baustelle()
 	_bewegungen()
@@ -317,6 +318,31 @@ func _balance() -> void:
 	var nass: int = 0
 	for x in range(18, 43): for y in range(18, 43): if float(gc.world[x][y]["water_level"]) > 0.05 and str(gc.world[x][y]["biome"]) != "WATER": nass += 1
 	ok(nass == 0, "der Teich am Start läuft nicht über (%d nasse Landkacheln)" % nass)
+
+## Pflanzen auf den Feldern folgen dem Stand in FarmSys
+func _felder() -> void:
+	ok(FieldPlants.stand({"state": "EMPTY"})[0] < 0.0 and FieldPlants.stand({"state": "READY"}) == [1.0, 1.0], "leeres Feld ohne Pflanzen, reifes Feld golden")
+	ok(FieldPlants.stand({"state": "GROWING", "growth": 0.8})[1] < 1.0, "wachsendes Feld ist nie ganz golden")
+	var vorher: Dictionary = FarmSys.fields; FarmSys.fields = {}
+	var r := WorldRenderer3D.new(); add_child(r)
+	var welt: Array = []
+	for x in 8:
+		var spalte: Array = []
+		for y in 8: spalte.append({"height": 2.0, "biome": "PLAINS"})
+		welt.append(spalte)
+	r.world = welt; r.world_w = 8; r.world_h = 8
+	var fp: FieldPlants = r.get_node("FieldPlants")
+	FarmSys.register_field(1, 1, 0); FarmSys.register_field(2, 1, 0); FarmSys.get_field(2, 1)["state"] = "READY"
+	r.refresh_fields()
+	ok(fp._halme.multimesh.instance_count == 2 * FieldPlants.JE_FELD and fp._furchen.multimesh.instance_count == 2, "jedes Feld bekommt Furchen und Pflanzen")
+	ok(fp._stand["1_1"][0] < 0.0 and fp._stand["2_1"][1] == 1.0, "Pflanzen zeigen den Stand ihres Feldes")
+	FarmSys.get_field(2, 1)["state"] = "EMPTY"; r.refresh_fields()
+	ok(fp._stand["2_1"][0] < 0.0, "nach der Ernte ist das Feld leer")
+	FarmSys.remove_field(1, 1); FarmSys.register_field(5, 5, 0); r.refresh_fields()
+	ok(fp._platz.has("5_5") and not fp._platz.has("1_1"), "entferntes Feld verschwindet, neues erscheint")
+	r._clear_all()
+	ok(fp._halme.multimesh.instance_count == 0, "neue Welt beginnt ohne alte Pflanzen")
+	r.queue_free(); FarmSys.fields = vorher
 
 func _bewegungen() -> void:
 	print("[TEST] == Bewegungen der Frettchen (v16.25)")
