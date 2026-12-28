@@ -97,7 +97,7 @@ func arbeit(an: bool) -> void:
 
 ## prompt_text == "" blendet den Hinweis aus (kein Ziel in Reichweite).
 func set_prompt(prompt_text: String) -> void:
-	_prompt_lbl.text = prompt_text
+	_prompt_lbl.text = TouchControlsSettings.text(prompt_text)
 	_prompt_lbl.visible = prompt_text != ""
 
 ## Kurze, nach oben wegschwebende Erfolgsmeldung ("+14 🪵"), genutzt nach

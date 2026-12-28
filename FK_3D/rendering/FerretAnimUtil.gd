@@ -11,7 +11,7 @@ extends RefCounted
 
 const LOOPING: PackedStringArray = [
 	"Run", "Idle", "Carry", "Sleep", "Balance_Wobble", "Dance", "Look", "Groom", "Eat",
-	"Chop", "Mine", "Hammer", "Forge", "Saw", "Stir", "Pick", "Hoe", "Water", "Plant", "Pump", "Shovel", "Read", "Sweep", "Stack", "Scout"]
+	"Chop", "Mine", "Hammer", "Forge", "Saw", "Stir", "Pick", "Hoe", "Mow", "Sow", "Shoot", "Water", "Plant", "Pump", "Shovel", "Read", "Sweep", "Stack", "Scout"]
 
 static func ensure_loops(ap: AnimationPlayer) -> void:
 	if ap == null: return

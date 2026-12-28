@@ -91,9 +91,19 @@ static func dialog_header(title: String, on_close: Callable) -> HBoxContainer:
 	h.add_child(cb)
 	return h
 
+## Streifen am unteren Rand, der bei Touch frei bleibt: Dort wechselt das iPhone die Apps.
+const TOUCH_UNTEN: float = 28.0
+
+## Bei Touch liegt die Bauleiste oben: Höhe (y), an der sie aufhört. Sonst das Ende der Warenleiste.
+static func free_top(ui: Control) -> float:
+	var bm := ui.get_node_or_null("../BuildMenu") as Control
+	if TouchControlsSettings.enabled and bm != null and bm.is_visible_in_tree(): return bm.get_global_rect().end.y
+	return 34.0
+
 ## Höhe (y), ab der unten die Bauleiste beginnt. Für Fenster, die direkt unter UIRoot hängen und Platz lassen müssen.
 static func free_bottom(ui: Control) -> float:
 	var bm := ui.get_node_or_null("../BuildMenu") as Control
+	if TouchControlsSettings.enabled: return ui.get_viewport_rect().size.y - TOUCH_UNTEN
 	if bm != null and bm.is_visible_in_tree(): return bm.get_global_rect().position.y
 	return ui.get_viewport_rect().size.y
 

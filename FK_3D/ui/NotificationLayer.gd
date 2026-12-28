@@ -43,7 +43,7 @@ func show_notification(msg: String, color: Color = Color(0.18, 0.38, 0.18, 0.92)
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	var lbl := Label.new()
-	lbl.text = msg
+	lbl.text = TouchControlsSettings.text(msg)
 	lbl.add_theme_font_size_override("font_size", 15)
 	panel.add_child(lbl)
 
@@ -77,7 +77,7 @@ func show_notification(msg: String, color: Color = Color(0.18, 0.38, 0.18, 0.92)
 	fade_in_tw.tween_property(panel, "modulate:a", 1.0, 0.25)
 
 func _reposition() -> void:
-	var y := 46.0
+	var y: float = UITheme.free_top(self) + 12.0
 	for n in _notifs:
 		if is_instance_valid(n):
 			n.position = Vector2(get_viewport_rect().size.x * 0.5 - n.size.x * 0.5, y)

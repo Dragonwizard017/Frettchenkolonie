@@ -311,7 +311,7 @@ func _show_step() -> void:
 		return
 	var s: Dictionary = _steps[_step]
 	_title_lbl.text = str(s.get("title",""))
-	_text_lbl.text = str(s.get("text",""))
+	_text_lbl.text = TouchControlsSettings.text(str(s.get("text","")))
 	_step_lbl.text = "%s · Schritt %d/%d" % [str((TRACKS[_track] as Dictionary)["name"]), _step + 1, _steps.size()]
 	_waiting_for = str(s.get("wait_for",""))
 	# Wartende Schritte bleiben überspringbar, damit man nie festhängt.

@@ -1,4 +1,4 @@
-## BuildMenu.gd - Bauleiste am unteren Bildrand (v16.25)
+## BuildMenu.gd - Bauleiste am unteren Bildrand (v16.25), mit Touch am oberen (v16.34)
 ## Unten: Epoche, "Zuletzt gebaut", 7 Kategorien, Suche. Ein Klick auf eine Kategorie öffnet darüber
 ## eine Reihe Karten, ein zweiter Klick (oder ESC) schließt sie. Neues Gebäude = in KATEGORIEN eintragen
 ## (tools/Regeln.gd prüft, dass keins fehlt) und mit tools/Vorschaubilder.tscn ein Bild erzeugen.
@@ -56,8 +56,12 @@ const TIP_DELAY: float = 0.25
 func _ready() -> void:
 	_lade_zuletzt()
 	_baue_leiste()
-	get_viewport().size_changed.connect(_breite_anpassen)
-	_breite_anpassen()
+	get_viewport().size_changed.connect(_lage)
+	TouchControlsSettings.changed.connect(func(_an): _lage())
+	var spalte := get_node_or_null("../HUD/RightColumn") as Control
+	if spalte != null: spalte.resized.connect(_lage)
+	resized.connect(_hinweis_lage)
+	_lage()
 	GameState.build_menu_update_requested.connect(refresh)
 	GameState.placement_mode_changed.connect(func(_m,_s): refresh())
 	GameState.state_changed.connect(_on_state_changed)
@@ -110,8 +114,27 @@ func _kat_knopf(hdr: Control, id: String, titel: String, icon: String, farbe: Co
 	b.pressed.connect(func(): open_category("" if _offen == id and _suchfeld.text == "" else id))
 	hdr.add_child(b); _kat_btns[id] = b
 
+## Unten in der Mitte. Mit Touch oben links unter den Waren, die Karten klappen nach unten auf: Unten wechselt das iPhone die Apps.
+func _lage() -> void:
+	var oben: bool = TouchControlsSettings.enabled
+	_strip.get_parent().move_child(_strip, 1 if oben else 0)
+	set_anchors_preset(Control.PRESET_TOP_LEFT if oben else Control.PRESET_CENTER_BOTTOM)
+	grow_horizontal = Control.GROW_DIRECTION_END if oben else Control.GROW_DIRECTION_BOTH
+	grow_vertical = Control.GROW_DIRECTION_END if oben else Control.GROW_DIRECTION_BEGIN
+	offset_top = 42.0 if oben else -8.0; offset_bottom = offset_top
+	_breite_anpassen()
+
+## "Tippen zum Platzieren" steht unter den Waren, mit Touch unter der Bauleiste
+func _hinweis_lage() -> void:
+	var h := get_node_or_null("../PlacementHint") as Control
+	if h != null: h.offset_top = UITheme.free_top(self) + 10.0; h.offset_bottom = h.offset_top + 26.0
+
 func _breite_anpassen() -> void:
-	var breite: float = minf(get_viewport_rect().size.x - 16.0, MAX_BREITE)
+	var oben: bool = TouchControlsSettings.enabled
+	var platz: float = get_viewport_rect().size.x - 16.0
+	var spalte := get_node_or_null("../HUD/RightColumn") as Control
+	if oben: platz -= maxf(176.0, spalte.size.x if spalte != null else 0.0) + 8.0
+	var breite: float = minf(platz, MAX_BREITE)
 	# große UI-Skalierung = wenig Platz: Knöpfe schmaler, unter den Symbolen kleinere Schrift
 	var eng: bool = breite < 1100.0
 	_epoch_btn.custom_minimum_size.x = 132.0 if eng else 136.0
@@ -121,7 +144,7 @@ func _breite_anpassen() -> void:
 		var b := _kat_btns[id] as Button
 		b.custom_minimum_size.x = 60.0 if eng else 76.0
 		(b.get_child(0).get_child(1) as Label).add_theme_font_size_override("font_size", 10 if eng else 12)
-	offset_left = -breite * 0.5; offset_right = breite * 0.5
+	offset_left = 8.0 if oben else -breite * 0.5; offset_right = offset_left + breite
 
 ## Öffnet eine Kategorie (ID aus KATEGORIEN oder ZULETZT); "" schließt die Kartenreihe.
 func open_category(id: String) -> void:

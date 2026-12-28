@@ -12,6 +12,7 @@ const CLIPS: Dictionary = {
 	"Hammer": {"hand": "Hammer"}, "Forge": {"hand": "Schmiedehammer", "platz": "Platz_Amboss"},
 	"Saw": {"hand": "Saege", "platz": "Platz_Saegebock"}, "Stir": {"hand": "Loeffel", "platz": "Platz_Topf"},
 	"Pick": {"hand": "Beere", "platz": "Platz_Korb"}, "Hoe": {"hand": "Hacke", "platz": "Platz_Beet"},
+	"Mow": {"hand": "Sense"}, "Sow": {"hand": "Saatkorb"}, "Shoot": {"hand": "Bogen"},
 	"Water": {"hand": "Kanne", "platz": "Platz_Beet"}, "Plant": {"platz": "Platz_Setzling"},
 	"Pump": {"hand": "Schwengel", "platz": "Platz_Pumpe"}, "Shovel": {"hand": "Schaufel", "platz": "Platz_Haufen"},
 	"Read": {"hand": "Buch"}, "Sweep": {"hand": "Besen"}, "Stack": {"hand": "Kiste", "platz": "Platz_Kaesten"},

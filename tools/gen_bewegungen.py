@@ -214,6 +214,36 @@ def hoe(q):
                  werkzeug=(ort, um((1, 0, 0), a)), griffe=[(0, 0.055, 0), (0, -0.045, 0)])
 
 
+def mow(q):
+    """Sense: weit ausholen und die Klinge flach ueber den Boden durch die Halme ziehen."""
+    d = weg(q, (0, 46), (0.16, 54), (0.46, -48, "schlag"), (0.58, -54), (1, 46))
+    hebt = weg(q, (0, 0.3), (0.16, 0), (0.50, 0), (0.78, 1), (1, 0.3))
+    ort = drehe(um((0, 1, 0), d), (0, 0.250 + 0.020 * hebt, 0.115))
+    return steht(56 + 3 * hebt, (4, d * 0.45, 0), (-24, d * 0.35, 0), seit=0.008 * d / 50, dreh=d * 0.35, schwanz=(6, -d * 0.5), schwanz2=(4, -d * 0.25),
+                 werkzeug=(ort, mul(um((0, 1, 0), d), um((1, 0, 0), 132 - 12 * hebt))), griffe=[(-0.012, 0.075, 0), (0.012, -0.040, 0)])
+
+
+def sow(q):
+    """Saeen: in den Korb am Arm greifen und die Koerner im Bogen ausstreuen."""
+    korb = (-0.075, 0.215, 0.120)
+    hand = weg(q, (0, (-0.045, 0.235, 0.130)), (0.16, (-0.045, 0.225, 0.130)), (0.34, (0.010, 0.300, 0.150)), (0.56, (0.150, 0.270, 0.130), "schlag"), (0.70, (0.150, 0.265, 0.110)), (1, (-0.045, 0.235, 0.130)))
+    w = weg(q, (0, -14), (0.20, -18), (0.56, 26, "schlag"), (0.70, 24), (1, -14))
+    return steht(62, (8, w * 0.6, 0), (-14, w, 0), dreh=w * 0.25, schwanz=(6, -w * 0.8), schwanz2=(4, -w * 0.4), ohren=4,
+                 werkzeug=(korb, um((0, 0, 1), 4 * welle(q))), griffe=[(0, 0.030, 0), None], haende=[None, hand])
+
+
+def shoot(q):
+    """Bogen: anlegen, spannen, ruhig zielen, loslassen und nachschauen."""
+    an = weg(q, (0, 0), (0.14, 1), (0.74, 1), (0.92, 0), (1, 0))
+    zug = weg(q, (0.14, 0), (0.36, 1), (0.60, 1), (0.63, 0, "schlag"))
+    ruck = weg(q, (0.60, 0), (0.63, 1), (0.74, 0))
+    r = lage(4 * an - 40 * (1 - an), 30 * an)
+    ort = tuple(a * an + b * (1 - an) for a, b in zip((0.045, 0.375, 0.190), (0.020, 0.260, 0.150)))
+    sehne = plus(ort, drehe(r, (0.0, 0.0, -0.045 - 0.070 * zug)))
+    return steht(64, (10 - 3 * zug, 12 * an, 0), (2 * an - 14 * (1 - an), 26 * an, -5 * zug), dreh=14 * an, zurueck=0.008 * zug + 0.006 * ruck, schwanz=(6, -14 * an), schwanz2=(6, 12 * welle(q, 2) * (1 - an)), ohren=10 * an,
+                 werkzeug=(ort, r), griffe=[(0, 0, 0), None], haende=[None, sehne])
+
+
 def giessen(q):
     """Giesskanne: ansetzen, kippen und dabei hin und her schwenken."""
     k = weg(q, (0, 0), (0.18, 1), (0.82, 1), (1, 0))
@@ -439,7 +469,7 @@ def lie_down(q):
 
 # Name: (Funktion, Dauer in Sekunden)
 CLIPS = {"Chop": (chop, 1.25), "Mine": (mine, 1.35), "Hammer": (hammer, 1.9), "Forge": (forge, 1.7), "Saw": (saw, 0.9), "Stir": (stir, 1.5), "Pick": (pick, 2.6),
-         "Hoe": (hoe, 1.5), "Water": (giessen, 3.0), "Plant": (plant, 3.0), "Pump": (pump, 1.2), "Shovel": (shovel, 1.8), "Read": (read, 5.0), "Sweep": (sweep, 1.3),
+         "Hoe": (hoe, 1.5), "Mow": (mow, 1.6), "Sow": (sow, 1.3), "Shoot": (shoot, 3.0), "Water": (giessen, 3.0), "Plant": (plant, 3.0), "Pump": (pump, 1.2), "Shovel": (shovel, 1.8), "Read": (read, 5.0), "Sweep": (sweep, 1.3),
          "Stack": (stack, 3.0), "Scout": (scout, 5.0), "Dance": (dance, 1.0), "Carry": (carry, 0.6), "Balance_Wobble": (geschwaecht, 2.4), "Run": (run, 0.55), "Idle": (idle, 4.0),
          "Look": (aufstehen(look), 3.4), "Groom": (aufstehen(groom), 3.4), "Eat": (aufstehen(eat, 0.12, 0.88), 4.0), "Jump_Joy": (jump_joy, 1.1),
          "Sleep": (sleep, 3.2), "Sleep_LieDown": (lie_down, 1.6)}
@@ -687,6 +717,28 @@ def werkzeug():
         box((0.17, 0.018, 0.13), (0, 0.555, 0.060), "M_Metall", 0.006, 1, rot=(24, 0, 0))
         box((0.050, 0.055, 0.055), (0, 0.550, 0), "M_Dunkel", 0.010, 1)
 
+    def sense():
+        stiel(-0.16, 0.66, 0.018)
+        rod(0.014, 0.10, (0, -0.06, 0.045), "M_Rot", "z", 8, 0.004)
+        box((0.050, 0.060, 0.055), (0, 0.655, 0), "M_Dunkel", 0.010, 1)
+        for i in range(18):                                            # gebogene Klinge, liegt beim Schnitt flach am Boden
+            v = 0.0004 * i * i
+            box((0.034, 0.012, 0.074 - 0.0030 * i), (-0.020 - 0.026 * i, 0.660 - v * 0.643, -v * 0.766), "M_Metall", 0.0, 1, rot=(48, 0, 0))
+
+    def saatkorb():
+        lathe([(0, -0.09), (0.085, -0.09), (0.115, 0.01), (0.125, 0.015), (0.125, 0.032), (0.100, 0.032), (0.095, 0.0), (0, 0.0)], (0, 0, 0), "M_Hellholz", 14)
+        lathe([(0, 0.0), (0.094, 0.0), (0.05, 0.022), (0, 0.030)], (0, 0, 0), "M_Gelb", 12)
+        e = [(0.118 * cos(pi * i / 8), 0.02 + 0.105 * sin(pi * i / 8)) for i in range(9)]
+        for (x0, y0), (x1, y1) in zip(e, e[1:]):
+            box((math.hypot(x1 - x0, y1 - y0) + 0.010, 0.016, 0.022), ((x0 + x1) / 2, (y0 + y1) / 2, 0), "M_Holz", 0.004, 1, rot=(0, 0, math.degrees(math.atan2(y1 - y0, x1 - x0))))
+
+    def bogen():
+        rod(0.022, 0.12, (0, 0, 0), "M_Rot", "y", 8, 0.006)
+        p = [(0.27 * sin(math.radians(a)), 0.19 * (cos(math.radians(a)) - 1)) for a in range(-80, 81, 16)]
+        for (y0, z0), (y1, z1) in zip(p, p[1:]):
+            box((0.026, math.hypot(y1 - y0, z1 - z0) + 0.012, 0.022), (0, (y0 + y1) / 2, (z0 + z1) / 2), "M_Holz", 0.005, 1, rot=(math.degrees(math.atan2(z1 - z0, y1 - y0)), 0, 0))
+        rod(0.005, 0.53, (0, 0, p[0][1]), "M_Creme", "y", 5, 0.0)
+
     def beet():
         box((0.62, 0.05, 0.46), (0, 0.012, 0.62), "M_Erde", 0.024, 2)
         for i in range(3):
@@ -815,7 +867,7 @@ def werkzeug():
         rod(0.030, 0.006, (0, 0, 0.253), "M_Blau", "z", 12, 0.0)
     import gen_modelle as gm
     for n, f in (("Axt", axt), ("Spitzhacke", spitzhacke), ("Hammer", hammer_), ("Schmiedehammer", schmiedehammer), ("Saege", saege), ("Loeffel", loeffel), ("Beere", beere),
-                 ("Hacke", hacke), ("Kanne", kanne), ("Schwengel", schwengel), ("Schaufel", schaufel), ("Buch", buch), ("Besen", besen), ("Fernrohr", fernrohr),
+                 ("Hacke", hacke), ("Sense", sense), ("Saatkorb", saatkorb), ("Bogen", bogen), ("Kanne", kanne), ("Schwengel", schwengel), ("Schaufel", schaufel), ("Buch", buch), ("Besen", besen), ("Fernrohr", fernrohr),
                  ("Platz_Saegebock", saegebock), ("Platz_Topf", topf), ("Platz_Amboss", amboss), ("Platz_Werkbank", werkbank), ("Platz_Korb", beerenkorb), ("Platz_Beet", beet),
                  ("Platz_Setzling", setzling), ("Platz_Pumpe", pumpe), ("Platz_Haufen", kohlehaufen), ("Platz_Kaesten", kaesten)):
         stueck(n, f)

@@ -113,7 +113,7 @@ func _zeigen() -> void:
 		if r["hin"] != null: (r["hin"] as Button).visible = not _fp
 		(r["reihe"] as Control).visible = not _fp or (s == 0 and erster)
 		if s == 0: erster = false
-	_kopf.text = "Testliste  %d/%d%s" % [fertig, _reihen.size(), "  ·  [ESC] zum Abhaken" if _fp else ("  ⬆" if _offen else "  ⬇")]
+	_kopf.text = "Testliste  %d/%d%s" % [fertig, _reihen.size(), ("  ·  ✖ zum Abhaken" if TouchControlsSettings.enabled else "  ·  [ESC] zum Abhaken") if _fp else ("  ⬆" if _offen else "  ⬇")]
 	_rollen.visible = (_offen or _fp) and not (_fp and erster); _fuss.visible = _offen and not _fp
 
 func _process(_dt: float) -> void:
@@ -125,10 +125,10 @@ func _process(_dt: float) -> void:
 	if not _box.visible: return
 	var vp: Vector2 = get_viewport_rect().size
 	var spalte: Control = get_node_or_null("../HUD/RightColumn") as Control
-	var oben: float = 16.0 if _fp or spalte == null else spalte.get_global_rect().end.y + 8.0
+	var oben: float = (92.0 if TouchControlsSettings.enabled else 16.0) if _fp or spalte == null else spalte.get_global_rect().end.y + 8.0
 	var x: float = vp.x - WEIT - 8.0
 	if not _fp and spalte != null and _offen and UITheme.free_bottom(self) - oben - 110.0 < _inhalt.get_combined_minimum_size().y:
-		oben = spalte.get_global_rect().position.y; x = spalte.get_global_rect().position.x - WEIT - 8.0      # zu wenig Platz darunter: daneben
+		oben = maxf(spalte.get_global_rect().position.y, UITheme.free_top(self) + 8.0); x = spalte.get_global_rect().position.x - WEIT - 8.0      # zu wenig Platz darunter: daneben
 	var platz: float = maxf(80.0, (vp.y if _fp else UITheme.free_bottom(self)) - oben - 110.0)
 	_rollen.custom_minimum_size.y = minf(platz, _inhalt.get_combined_minimum_size().y)
 	_box.size = Vector2(WEIT, 0.0); _box.position = Vector2(x, oben)

@@ -58,6 +58,9 @@ var move_speed: float = 2.0   # Tiles pro Sekunde
 # selbst wieder auf, genau wie assigned_building) ────────────────────────────
 var work_state: String = "IDLE"        # IDLE, TO_BUILDING, WORKING, TO_NODE, HARVESTING, RETURN
 var harvest_tile: Vector2i = Vector2i(-1, -1)
+var aufgabe: String = ""               # Arbeit draußen an der Quelle, siehe FieldWork.AUFGABEN ("" = Baum, Fels, Busch)
+var korb: int = 0                      # Felder bzw. Beute im Korb, siehe FieldWork.heim()
+var _such_in: float = 0.0
 var work_timer: float = 0.0
 var harvest_anim_t: float = 0.0        # Lese-Flag für den Renderer (Wipp-Animation)
 # Feature (v10.11): generische, kontinuierlich laufende "Arbeits-Uhr" -
@@ -415,7 +418,7 @@ func _update_work(dt: float, world: Array) -> void:
 	harvest_anim_t = 0.0
 	if assigned_building == null:
 		work_state = "IDLE"
-		harvest_tile = Vector2i(-1, -1)
+		harvest_tile = Vector2i(-1, -1); aufgabe = ""; korb = 0
 		work_anim_t = 0.0
 		construction_site = null
 		_wander(dt, world)
@@ -458,6 +461,11 @@ func _update_work(dt: float, world: Array) -> void:
 			work_state = "HAUL_TO_WAREHOUSE"
 			_update_haul_work(dt, ab, building_pos)
 			return
+
+	if FieldWork.hat(ab):
+		_update_draussen(dt, ab, building_pos, world)
+		return
+	aufgabe = ""; korb = 0
 
 	var is_node_collector: bool = (ab.btype == "COLLECTOR"
 		and ab.collects_resource in NODE_RESOURCE_TYPES)
@@ -505,6 +513,46 @@ func _update_work(dt: float, world: Array) -> void:
 				# am Gebäude warten, bis wieder eine verfügbar ist.
 				work_state = "WORKING"
 				_move_toward(building_pos, dt)
+
+## v16.34: Feld, Wald und Jagd. Das Frettchen läuft zur Quelle, arbeitet dort und erst dann ändert sich etwas (siehe FieldWork.gd).
+func _update_draussen(dt: float, ab: BuildingEntity, building_pos: Vector2, world: Array) -> void:
+	match work_state:
+		"TO_NODE", "HARVESTING":
+			if not FieldWork.AUFGABEN.has(aufgabe) or not FieldWork.gueltig(aufgabe, harvest_tile, world):
+				work_state = "RETURN" if korb > 0 else "WORKING"; _such_in = 0.0
+				return
+			if work_state == "TO_NODE":
+				if _move_toward(Vector2(harvest_tile) + Vector2(0.5, 0.5), dt):
+					work_state = "HARVESTING"; work_timer = 0.0
+				return
+			work_timer += dt; harvest_anim_t = work_timer
+			if work_timer < FieldWork.dauer(aufgabe, ab): return
+			FieldWork.fertig(self, ab, world)
+			if FieldWork.heim(self, ab): work_state = "RETURN"
+			else: _naechste_aufgabe(ab, world)
+		"RETURN":
+			if _move_toward(building_pos, dt):
+				work_state = "WORKING"; korb = 0; _such_in = 0.0
+		_:
+			_such_in -= dt
+			if _such_in <= 0.0:
+				_such_in = 0.6
+				if _naechste_aufgabe(ab, world): return
+			if work_state != "WORKING": work_state = "TO_BUILDING"
+			if _move_toward(building_pos, dt): work_state = "WORKING"; work_anim_t += dt
+
+func _naechste_aufgabe(ab: BuildingEntity, world: Array) -> bool:
+	var neu: Array = FieldWork.suche(self, ab, world)
+	if neu.is_empty():
+		work_state = "RETURN" if korb > 0 else "WORKING"
+		return false
+	aufgabe = neu[0]; harvest_tile = neu[1]; work_state = "TO_NODE"
+	return true
+
+## Anteil der laufenden Ernte 0..1, -1 = erntet gerade kein Feld. Die Darstellung lässt so viele Halme verschwinden.
+func schnitt() -> float:
+	if work_state != "HARVESTING" or aufgabe != "ERNTEN" or assigned_building == null: return -1.0
+	return clampf(work_timer / FieldWork.dauer(aufgabe, assigned_building), 0.0, 1.0)
 
 ## Feature (v10.13): Frettchen, die einem Bauhof (btype "BUILDER") zugewiesen
 ## sind, suchen sich eine aktive Baustelle im Umkreis und laufen dorthin,

@@ -921,7 +921,7 @@ const RIDE_SEAT: Vector3 = Vector3(-0.40, 0.42, 0.0)   # Fallback-Sitz relativ z
 func _ride_seat_offset(loco: Node3D) -> Vector3:
 	var anchor := loco.find_child("Kamera_Sitz", true, false) as Node3D
 	if anchor != null and anchor.is_inside_tree():
-		return (loco.global_transform.affine_inverse() * anchor.global_transform).origin - Vector3(0.0, 0.55, 0.0)
+		return (loco.global_transform.affine_inverse() * anchor.global_transform).origin - Vector3(0.0, PlayerController.EYE_HEIGHT, 0.0)
 	return RIDE_SEAT
 
 func _rail_renderer() -> RailRenderer:
@@ -1999,11 +1999,11 @@ func _on_placement_mode_changed(mode: String, _sub: String) -> void:
 	if mode.is_empty(): hint.hide(); renderer.clear_ghost(); return
 	hint.show()
 	match mode:
-		"BUILDING": hint.text = "Klicken zum Platzieren  |  ESC = Abbrechen"
-		"PATH":     hint.text = "Klicken/Halten zum Malen  |  ESC = Abbrechen"
-		"RAIL":     hint.text = "Gleis: Klicken/Halten zum Malen  |  ESC = Abbrechen"
-		"FIELD":    hint.text = "Klicken/Halten zum Malen  |  ESC = Abbrechen"
-		"TERRAIN":  hint.text = "Klicken/Halten auf Terrain  |  ESC = Abbrechen"
+		"BUILDING": hint.text = TouchControlsSettings.text("Klicken zum Platzieren  |  ESC = Abbrechen")
+		"PATH":     hint.text = TouchControlsSettings.text("Klicken/Halten zum Malen  |  ESC = Abbrechen")
+		"RAIL":     hint.text = TouchControlsSettings.text("Gleis: Klicken/Halten zum Malen  |  ESC = Abbrechen")
+		"FIELD":    hint.text = TouchControlsSettings.text("Klicken/Halten zum Malen  |  ESC = Abbrechen")
+		"TERRAIN":  hint.text = TouchControlsSettings.text("Klicken/Halten auf Terrain  |  ESC = Abbrechen")
 
 # ── Speichern / Laden ─────────────────────────────────────────────────────────
 ## Feature (v11.4, Speicherslot-System): erzeugt aus dem vom Spieler

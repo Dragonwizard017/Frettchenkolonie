@@ -3,7 +3,7 @@ extends RefCounted
 ## Tooltip-Inhalt für Gebäude im Baumenü (v15.7).
 ##
 ## Liefert BBCode für ein RichTextLabel. ALLE Zahlen werden mit denselben Formeln wie die
-## Produktion selbst berechnet (BuildingEntity._collect/_process/_multi_process/_hunt/_farmhouse),
+## Produktion selbst berechnet (BuildingEntity._collect/_process/_multi_process/_hunt, FieldWork),
 ## damit der Tooltip nichts verspricht, was das Spiel nicht hält. Ändert sich eine Formel dort,
 ## muss sie hier mitgezogen werden (Konstanten stehen unten mit Verweis).
 ##
@@ -15,7 +15,7 @@ const NO_NODE_FACTOR: float = 0.35      # kein Ressourcen-Vorkommen im Radius ->
 const WATER_FLOOR: float = BuildingEntity.WELL_GROUNDWATER         # Brunnen-Grundsockel (ohne Wasser in der Nähe)
 const WATER_MAX: float = 1.22           # Grundsockel + max. Nähe-Bonus
 const HUNT_FACTOR: float = 0.04         # BuildingEntity._hunt
-const FARM_INTERVAL: float = 5.0        # BuildingEntity.FARMHOUSE_BASE_INTERVAL
+const FARM_INTERVAL: float = 5.0        # etwa so lange braucht ein Frettchen je Feld samt Weg (FieldWork)
 const FARM_YIELD: float = 12.0          # BuildingEntity.FARMHOUSE_HARVEST_YIELD
 const FARM_GROWTH: float = 200.0        # FarmFieldSystem.GROWTH_TIME
 const UPGRADE_BONUS: float = 0.35       # +35 % je Stufe (Sammler)

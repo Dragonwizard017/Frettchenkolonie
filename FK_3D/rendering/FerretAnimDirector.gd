@@ -3,7 +3,7 @@ extends RefCounted
 ## Wählt pro Frettchen den passenden Animations-Clip des ferret.glb (v15.6).
 ##
 ## Clips (tools/gen_bewegungen.py): Idle, Run, Carry (Korb im Maul), Balance_Wobble (geschwächt), Look, Groom, Eat, Jump_Joy, Dance, Sleep_LieDown, Sleep und die
-## Arbeiten Chop, Mine, Hammer, Forge, Saw, Stir, Pick, Hoe, Water, Plant, Pump, Shovel, Read, Sweep, Stack, Scout.
+## Arbeiten Chop, Mine, Hammer, Forge, Saw, Stir, Pick, Hoe, Mow, Sow, Shoot, Water, Plant, Pump, Shovel, Read, Sweep, Stack, Scout.
 ## Aus dem alten Modell: Death, Pet, Nod. Das Werkzeug dazu regelt FerretTools.
 ##
 ## Reine Entscheidungslogik ohne Szenen-Zugriff -> headless testbar (tools/AnimDirectorCheck).
@@ -30,7 +30,7 @@ const ARBEIT: Dictionary = {
 	"COAL_MINE": ["Mine", "Shovel"],
 	"COOKHOUSE": ["Stir"], "TAVERN": ["Stir", "Sweep"], "BATHHOUSE": ["Pump", "Sweep"], "THEATER": ["Dance"], "GATHERING_PLACE": ["Dance"], "STATUE": ["Sweep"],
 	"WELL": ["Pump"], "WATER_PUMP": ["Pump"], "WATER_TOWER": ["Pump"], "AQUEDUCT": ["Pump", "Hammer"], "RESERVOIR": ["Pump"], "IRRIGATION": ["Water"],
-	"FARMHOUSE": ["Hoe", "Water"], "FORESTER": ["Plant"], "GRAVEYARD": ["Sweep"],
+	"FARMHOUSE": ["Hoe", "Water"], "GARDEN": ["Water", "Hoe"], "GARDEN_ADV": ["Water", "Hoe"], "FORESTER": ["Plant"], "GRAVEYARD": ["Sweep"],
 	"DAM": ["Hammer"], "DAM_ADV": ["Hammer"], "WATERWHEEL": ["Hammer"], "ENGINEERS_GUILD": ["Read"], "CONSTRUCTION_OFFICE": ["Read"],
 	"TOWN_HALL": ["Read"], "RESEARCH_HUT": ["Read", "Stir"], "OBSERVATORY": ["Scout", "Read"], "EXPEDITION_CAMP": ["Scout", "Stack"], "HUNTER_HUT": ["Scout"],
 	"DISTRICT_GATE": ["Scout"], "NURSERY": ["Sweep"], "STATION": ["Stack", "Sweep"], "DEPOT": ["Hammer"]}
@@ -42,12 +42,13 @@ static func arbeit(fe: FerretEntity) -> String:
 	var b: BuildingEntity = fe.assigned_building as BuildingEntity if fe.assigned_building != null else null
 	match fe.work_state:
 		"HARVESTING", "TO_NODE":
+			if FieldWork.AUFGABEN.has(fe.aufgabe): return str((FieldWork.AUFGABEN[fe.aufgabe] as Dictionary)["clip"])
 			return str(HARVEST_CLIPS.get(b.collects_resource if b != null else "", "Mine"))
 		"BUILDING", "TO_SITE":
 			return ["Hammer", "Saw", "Hammer"][posmod(fe.look_seed, 3)]
 		"WORKING", "TO_BUILDING", "RETURN":
 			if b == null or b.is_under_construction: return ""
-			if b.btype == "BUILDER" or (b.btype == "COLLECTOR" and b.collects_resource in FerretEntity.NODE_RESOURCE_TYPES): return ""   # wartet auf den nächsten Gang
+			if b.btype == "BUILDER" or (b.btype == "COLLECTOR" and b.collects_resource in FerretEntity.NODE_RESOURCE_TYPES and not ARBEIT.has(b.id)): return ""   # wartet auf den nächsten Gang
 			if fe.work_state == "WORKING" and (not b.is_active or (b.btype == "PROCESSOR" and b.needs_input) or b.is_local_storage_full()): return ""
 			var l: Array = ARBEIT.get(b.id, ["Stack"] if b.btype == "STORAGE" else ["Sweep"])
 			return str(l[maxi(0, b.assigned_workers.find(fe)) % l.size()])
@@ -55,7 +56,9 @@ static func arbeit(fe: FerretEntity) -> String:
 
 ## Ware, die ein Frettchen gerade sichtbar trägt ("" = nichts).
 static func last(fe: FerretEntity) -> String:
-	if fe.work_state == "RETURN" and fe.assigned_building != null: return str((fe.assigned_building as BuildingEntity).collects_resource)
+	if fe.work_state == "RETURN" and fe.assigned_building != null:
+		var b: BuildingEntity = fe.assigned_building as BuildingEntity
+		return FieldWork.ware(fe, b) if FieldWork.hat(b) else b.collects_resource
 	var res: String = ""; var viel: float = 0.5
 	for k in fe.carry_inventory:
 		if float(fe.carry_inventory[k]) > viel: viel = float(fe.carry_inventory[k]); res = str(k)

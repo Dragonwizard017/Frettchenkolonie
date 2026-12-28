@@ -74,11 +74,11 @@ func show_toast(f) -> void:
 
 	btn.modulate.a = 0.0
 	await get_tree().process_frame
-	btn.position = Vector2(get_viewport_rect().size.x * 0.5 - btn.size.x * 0.5, 130)
+	btn.position = Vector2(get_viewport_rect().size.x * 0.5 - btn.size.x * 0.5, _oben() - 20.0)
 
 	var tw_in := create_tween()
 	tw_in.tween_property(btn, "modulate:a", 1.0, 0.3)
-	tw_in.parallel().tween_property(btn, "position:y", 150, 0.3)
+	tw_in.parallel().tween_property(btn, "position:y", _oben(), 0.3)
 
 	# Bug-Fix (v11.17): Timer als Kind-Node von "btn" statt eines vom
 	# SceneTree unabhängigen get_tree().create_timer() - siehe
@@ -97,3 +97,5 @@ func show_toast(f) -> void:
 		tw_out.tween_callback(btn.queue_free)
 	)
 	t.start()
+
+func _oben() -> float: return maxf(150.0, UITheme.free_top(self) + 28.0)      # unter der Bauleiste (Touch)
