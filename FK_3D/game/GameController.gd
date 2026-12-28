@@ -100,6 +100,7 @@ func _ready() -> void:
 	_hud_node = get_node_or_null("GameUI/UIRoot/HUD") as Control
 	_build_menu_node = get_node_or_null("GameUI/UIRoot/BuildMenu") as Control
 	netz = Mehrspieler.new(); netz.name = "Mehrspieler"; add_child(netz)
+	add_child(Auftraege.new())                                   # v16.37: alles, was die Welt verändert, läuft dort durch
 	_connect_signals()
 	if player != null:
 		innen = InteriorManager.new(); innen.name = "InteriorManager"; add_child(innen); innen.setup(self, player)
@@ -583,7 +584,9 @@ func _gast_process(delta: float) -> void:
 		renderer.refresh_building_anims(BuildingSys.buildings); renderer.refresh_haul_lines(PopMgr.ferrets)
 	if ExploreSys.dirty and bild % 30 == 0 and ExploreSys.flush(): renderer.apply_fog()
 	if bild % 120 == 0: renderer.refresh_fields()
-	if bild % 60 == 0: _on_hud_update()
+	if bild % 60 == 0:
+		_on_hud_update()
+		if GameState.gast_baut: _on_build_menu_update()
 
 ## Feature (v10.13): bisher gab es einen Tag/Nacht-*Zyklus* (DayNightSystem.gd,
 ## steuert seit Projektbeginn z.B. ob Sammler/Werkstätten arbeiten), aber
@@ -1255,7 +1258,8 @@ func _update_ghost(screen_pos: Vector2) -> void:
 # SPIELAKTIONEN
 # ══════════════════════════════════════════════════════════════════════════════
 func _handle_click(screen_pos: Vector2) -> void:
-	if GameState.gast: return
+	if GameState.gast and not GameState.gast_baut: return
+	_mal_letzte = ""
 	# Feature (v11.9, Frettchen-Klick-Interaktion): nur außerhalb eines
 	# aktiven Platzierungsmodus prüfen (sonst würde ein Klick auf ein
 	# Frettchen versehentlich ein Gebäude/einen Weg mitten drauf bauen).
@@ -1270,41 +1274,37 @@ func _handle_click(screen_pos: Vector2) -> void:
 	if tx < 0 or ty < 0 or tx >= world_gen.w or ty >= world_gen.h:
 		renderer.clear_selection(); GameState.building_deselected.emit(); return
 	match GameState.placement_mode:
-		"BUILDING": _place_building(tx, ty, GameState.placement_sub)
-		"PATH":     _place_path(tx, ty, GameState.placement_sub)
-		"RAIL":     _place_rail(tx, ty, GameState.placement_sub)
-		"FIELD":    _place_field(tx, ty, GameState.placement_sub)
-		"TERRAIN":
-			if _fog_blocks(tx, ty): return
-			if GameState.placement_sub == "RAISE":
-				# Crash-Fix: build_world() ist ein KOMPLETTER Neuaufbau (löscht und
-				# erzeugt Terrain, Kollision, ALLE Gebäude und Frettchen neu). Für
-				# eine einzelne Höhenänderung reicht refresh_terrain() (Mesh +
-				# Kollision), siehe auch _handle_drag_paint().
-				WorldGenerator.raise_terrain(world, tx, ty); renderer.refresh_terrain()
-			elif GameState.placement_sub == "DYNAMITE":
-				WorldGenerator.place_dynamite(world, tx, ty, explosions)
+		"BUILDING": Auftraege.tun("bauen", [tx, ty, GameState.placement_sub])
+		"PATH":     Auftraege.tun("weg", [tx, ty, GameState.placement_sub, false])
+		"RAIL":     Auftraege.tun("gleis", [tx, ty, GameState.placement_sub, false])
+		"FIELD":    Auftraege.tun("feld", [tx, ty, GameState.placement_sub, false])
+		"TERRAIN":  Auftraege.tun("gelaende", [tx, ty, GameState.placement_sub])
 		_: _select_tile(tx, ty)
 
 func _handle_drag_paint(screen_pos: Vector2) -> void:
 	var tv := _screen_to_tile(screen_pos)
-	if GameState.placement_mode == "PATH":
-		_place_path(tv.x, tv.y, GameState.placement_sub, true)
-	elif GameState.placement_mode == "RAIL":
-		_place_rail(tv.x, tv.y, GameState.placement_sub, true)
-	elif GameState.placement_mode == "FIELD":
-		_place_field(tv.x, tv.y, GameState.placement_sub, true)
-	elif GameState.placement_mode == "TERRAIN" and GameState.placement_sub == "RAISE" and not _fog_blocks(tv.x, tv.y, true):
-		# Crash-Fix: InputEventMouseMotion kann mehrfach PRO FRAME ausgelöst
-		# werden. Mit dem vorherigen renderer.build_world() (voller Teardown +
-		# Neuaufbau von Terrain, Kollision, allen Gebäuden UND Frettchen) wurden
-		# beim Ziehen der Maus etliche StaticBody3D/Mesh-Generationen pro Sekunde
-		# erzeugt, deren queue_free() noch ausstand, während schon die nächste
-		# Generation aufgebaut wurde. Das häufte sich beim Aufschütten von
-		# Terrain über längere Zeit auf und liess das Spiel irgendwann
-		# abstürzen. refresh_terrain() baut nur Mesh + Kollision neu, nicht
-		# Gebäude/Frettchen, und ist damit sicher für häufige Aufrufe.
-		WorldGenerator.raise_terrain(world, tv.x, tv.y); renderer.refresh_terrain()
+	if world_gen == null or tv.x < 0 or tv.y < 0 or tv.x >= world_gen.w or tv.y >= world_gen.h: return
+	if GameState.gast:                                            # als Gast je Kachel nur ein Wunsch, die Antwort braucht einen Moment
+		var hier: String = "%s,%s" % [tv, GameState.placement_mode]
+		if hier == _mal_letzte: return
+		_mal_letzte = hier
+	match GameState.placement_mode:
+		"PATH":  Auftraege.tun("weg", [tv.x, tv.y, GameState.placement_sub, true])
+		"RAIL":  Auftraege.tun("gleis", [tv.x, tv.y, GameState.placement_sub, true])
+		"FIELD": Auftraege.tun("feld", [tv.x, tv.y, GameState.placement_sub, true])
+		"TERRAIN":
+			if GameState.placement_sub == "RAISE" and not _fog_blocks(tv.x, tv.y, true): Auftraege.tun("gelaende", [tv.x, tv.y, "RAISE"])
+var _mal_letzte: String = ""
+
+# Ab hier: Was wirklich passiert. Aufgerufen wird das nur über Auftraege.gd (und von Tests und Entwickler-Werkzeugen).
+
+## Erde aufschütten oder Sprengstoff legen. refresh_terrain() baut nur Boden und Kollision neu, nicht die ganze Welt: Beim Ziehen
+## der Maus kommt das mehrmals je Bild, ein voller Neuaufbau hat das Spiel früher zum Absturz gebracht.
+func _place_terrain(tx: int, ty: int, sub: String) -> bool:
+	if _fog_blocks(tx, ty): return false
+	if sub == "DYNAMITE": return WorldGenerator.place_dynamite(world, tx, ty, explosions)
+	var ok: bool = WorldGenerator.raise_terrain(world, tx, ty); renderer.refresh_terrain()
+	return ok
 
 func _place_building(tx: int, ty: int, building_id: String) -> void:
 	if building_id.is_empty() or world_gen == null: return
@@ -1341,8 +1341,12 @@ func _place_building(tx: int, ty: int, building_id: String) -> void:
 	var b: BuildingEntity = BuildingSys.build(building_id, tx, ty, world, GameState.dev_all_buildings)
 	if b != null:
 		b.placed_day = DayNight.day_count
-		renderer.add_building(b); SoundSys.play_build()
-		GameState.cancel_placement(); renderer.clear_ghost()
+		renderer.add_building(b)
+		if not Auftraege.fuer_gast: gebaut()
+
+## Hammerschlag und Bauwerkzeug weglegen, bei dem, der gebaut hat
+func gebaut() -> void:
+	SoundSys.play_build(); GameState.cancel_placement(); renderer.clear_ghost()
 
 ## Feature (v16.0, Kolonie-Fundament / Phase 1): gründet an (tx, ty) eine NEUE Kolonie.
 ## Das Gründungspaket (Rathaus-Kosten) wird der aktiven Kolonie abgezogen und wird
@@ -1384,9 +1388,7 @@ func _found_colony(tx: int, ty: int) -> void:
 		pbe.placed_day = DayNight.day_count
 		renderer.add_building(pbe)
 	var moved: int = PopMgr.transfer_ferrets(from_id, new_id, ColonySys.SETTLERS, Vector2(float(tx), float(ty)))
-	SoundSys.play_build()
-	GameState.cancel_placement(); renderer.clear_ghost()
-	focus_colony(new_id)
+	if not Auftraege.fuer_gast: gebaut(); focus_colony(new_id)
 	GameState.notify("🏛️ Kolonie '%s' gegründet! %d Siedler sind eingezogen." % [ColonySys.get_name_of(new_id), moved], Color(0.45, 0.85, 0.5))
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -1937,45 +1939,18 @@ func _select_tile(tx: int, ty: int) -> void:
 	else:
 		renderer.selected_building = null; GameState.building_deselected.emit()
 		renderer.clear_chain_lines()
-		if bool(tile.get("ruin",false)) and ResourceSys.has("TOOLS", 5):
-			ResourceSys.remove("TOOLS", 5); tile["ruin"] = false
-			ResourceSys.force_add("WOOD", float(randi_range(10,30)))
-			ResourceSys.force_add("STONE", float(randi_range(5,20)))
-			ResourceSys.add_science(20.0)
-			GameState.notify("🏛️ Ruine erkundet: Baustoffe und altes Wissen (+20 🔬) gefunden!"); _on_hud_update()
+		if bool(tile.get("ruin",false)) and ResourceSys.has("TOOLS", 5): Auftraege.tun("ruine", [tx, ty])
 
 func sell_selected_building() -> void:
-	if renderer.selected_building == null: return
-	if renderer.selected_building.btype == "TOWN_HALL":
-		GameState.notify("Das Rathaus kann nicht verkauft werden.", Color(0.8, 0.3, 0.1)); return
-	if ColonySys.is_npc(renderer.selected_building.colony_id):
-		GameState.notify("Das gehört einer fremden Kolonie.", Color(0.8, 0.3, 0.1)); return
-	var bname: String = renderer.selected_building.name
-	var stx: int = renderer.selected_building.tile_x
-	var sty: int = renderer.selected_building.tile_y
-	BuildingSys.sell(renderer.selected_building, world)
-	renderer.remove_building(stx, sty)
-	renderer.selected_building = null; renderer.clear_selection()
-	GameState.building_deselected.emit(); GameState.notify(bname + " verkauft!")
+	if renderer.selected_building != null: Auftraege.tun("verkaufen", [renderer.selected_building.tile_x, renderer.selected_building.tile_y])
 
 func upgrade_selected_building() -> void:
-	if renderer.selected_building == null: return
-	if ColonySys.is_npc(renderer.selected_building.colony_id):
-		GameState.notify("Das gehört einer fremden Kolonie.", Color(0.8, 0.3, 0.1)); return
-	if renderer.selected_building.upgrade():
-		renderer.add_building(renderer.selected_building)
-		GameState.notify("Upgrade auf Stufe %d!" % renderer.selected_building.level); _on_hud_update()
-	else: GameState.notify("Upgrade nicht möglich!")
+	if renderer.selected_building != null: Auftraege.tun("ausbauen", [renderer.selected_building.tile_x, renderer.selected_building.tile_y])
 
 ## Feature (Tech Tree): startet den per Tech-Tree freigeschalteten Umbau des
 ## gerade ausgewählten Gebäudes (siehe BuildingInfo.gd RebuildBtn).
 func rebuild_selected_building() -> void:
-	if renderer.selected_building == null: return
-	var bname: String = renderer.selected_building.name
-	if BuildingSys.start_rebuild(renderer.selected_building):
-		GameState.notify("Umbau von " + bname + " gestartet!"); _on_hud_update()
-	else:
-		GameState.notify("Umbau nicht möglich!")
+	if renderer.selected_building != null: Auftraege.tun("umbauen", [renderer.selected_building.tile_x, renderer.selected_building.tile_y])
 
 # ── UI-Callbacks ──────────────────────────────────────────────────────────────
 func _on_hud_update() -> void:

@@ -57,8 +57,8 @@ func _refresh() -> void:
 		name_input.custom_minimum_size = Vector2(120, 0)
 		name_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var d_id: int = did
-		name_input.text_submitted.connect(func(t): DistrictSys.rename_district(d_id, t); _refresh())
-		name_input.focus_exited.connect(func(): DistrictSys.rename_district(d_id, name_input.text); _refresh())
+		name_input.text_submitted.connect(func(t): _umbenennen(d_id, t); _refresh())
+		name_input.focus_exited.connect(func(): _umbenennen(d_id, name_input.text); _refresh())
 		row.add_child(name_input)
 
 		var count_lbl := Label.new()
@@ -89,3 +89,6 @@ func _refresh() -> void:
 	hint.add_theme_font_size_override("font_size", 12)
 	hint.add_theme_color_override("font_color", UITheme.C_TEXT_MUTED)
 	vb.add_child(hint)
+
+func _umbenennen(id: int, n: String) -> void:
+	if n.strip_edges() != DistrictSys.get_district_name(id): Auftraege.tun("bezirk_name", [id, n.left(Auftraege.MAX_TEXT)])

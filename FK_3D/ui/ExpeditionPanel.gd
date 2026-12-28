@@ -57,7 +57,7 @@ func _refresh() -> void:
 	send_btn.text = "Expedition starten"
 	send_btn.disabled = not ExpeditionSys.can_send()
 	send_btn.pressed.connect(func():
-		ExpeditionSys.send(int(fspin.value), float(dspin.value))
+		Auftraege.tun("expedition", [int(fspin.value), int(dspin.value)])
 		_refresh()
 	)
 	vb.add_child(send_btn)

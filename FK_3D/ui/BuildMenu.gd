@@ -194,14 +194,7 @@ func _on_epoch_btn_pressed() -> void:
 	var next_id: String = TechTreeSys.get_next_epoch_id()
 	if next_id == "":
 		return
-	# Bugfix: TechTreeSys.unlock() existiert seit dem Tech-Tree-Umbau nicht
-	# mehr (aufgeteilt in unlock_node()/unlock_epoch()) - dieser Aufruf ist
-	# seit v11.5 fehlgeschlagen (Aufruf einer nicht existierenden Methode).
-	if not TechTreeSys.unlock_epoch(next_id):
-		if not TechTreeSys.epoch_requirement_met(next_id):
-			GameState.notify("Noch nicht genug Knoten der aktuellen Epoche erforscht!")
-		else:
-			GameState.notify("Nicht genug Wissenspunkte für die nächste Epoche!")
+	Auftraege.tun("epoche", [next_id])
 	refresh()
 
 ## Aktualisiert Text/Status des Epochen-Buttons im Header (zeigt aktuelle

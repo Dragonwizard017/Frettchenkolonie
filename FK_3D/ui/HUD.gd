@@ -210,7 +210,7 @@ func _update_gates() -> void:
 		var b := it["btn"] as Button
 		b.visible = auf and it["gruppe"] == _gruppe
 		_markiere(b, _neu.has(n))
-	if GameState.gast: offen.clear()                                # Gäste sehen nur zu, die Fenster dahinter verändern die Welt
+	if GameState.gast and not GameState.gast_baut: offen.clear()   # Gäste sehen nur zu, solange der Gastgeber nichts anderes erlaubt
 	if _gruppe != "" and not offen.has(_gruppe): _gruppe = ""
 	for g in _grp_btns:
 		var gb := _grp_btns[g] as Button
