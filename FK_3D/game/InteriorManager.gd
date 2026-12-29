@@ -573,6 +573,9 @@ func _abrechnen() -> void:
 	elif ware == "BUILD": e = WorkRewards.bauen(_bau, g, _grenze)
 	else: e = WorkRewards.abrechnen_draussen(ware, g, _grenze, _knoten)
 	if bool(e.get("leer", false)): vorkommen_leer.emit()
+	var hier: BuildingEntity = _haus if _haus != null else (gebaeude if _feld == null else _bau)
+	if hier != null and ColonySys.fremd(hier.colony_id) and float(e.get("menge", 0.0)) >= 0.5:      # beim Freund mitgeholfen: Der Ertrag bleibt bei ihm
+		Handel.geholfen(hier.colony_id, (gc.get("netz") as Mehrspieler).mein_name_oder(), "+%d %s" % [roundi(float(e["menge"])), WorkRewards.name_von(ware)], hier.name)
 	var wort: String = "Meisterhaft!" if g > 0.9 else ("Sehr gut!" if g > 0.7 else ("Ordentlich" if g > 0.4 else "Übung macht den Meister"))
 	if e.has("von"): _hud.ergebnis(wort, WorkRewards.fest_text(e), true)
 	else: _hud.ergebnis(wort, "+%d %s %s%s" % [roundi(float(e["menge"])), WorkRewards.zeichen(ware), WorkRewards.name_von(ware),

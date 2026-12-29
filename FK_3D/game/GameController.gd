@@ -190,6 +190,7 @@ func _ng_found_colony() -> void:
 	ColonySys.init()       # Feature (v16.0, Kolonie-Fundament)
 	GoalSys.init()         # Feature (v16.16, Ziele-Liste)
 	RailSys.init()         # Feature (v16.2, Schiene)
+	Handel.init()
 	if netz != null: netz.bekannte = {}      # Mitspieler gehören zur Welt
 	ColonySys.rename(0, current_world_name)
 	FarmSys.init()         # Feature (v14.5, Timberborn-Feld-System)
@@ -1741,12 +1742,12 @@ func _dev_bfs_route(a: Vector2i, b: Vector2i) -> Array:
 
 ## EIN Klick: zwei Kolonien, zwei Bahnhöfe, Depot, eingeebnete Strecke mit Gleisen, Linie
 ## (Bretter A->B, Holz B->A) und ein Zug. Das Gelände entlang der Strecke wird eingeebnet.
-func dev_rail_test_line() -> String:
-	if ColonySys.player_count() < 2:
+func dev_rail_test_line(nach: int = -1) -> String:
+	if nach < 0 and ColonySys.player_count() < 2:
 		var msg: String = dev_found_colony()
 		if msg != "": return msg
 	var ids: Array = ColonySys.player_ids()
-	var ca: int = int(ids[0]); var cb: int = int(ids[1])
+	var ca: int = int(ids[0]); var cb: int = nach if nach >= 0 else int(ids[1])
 	var ha: Vector2i = ColonySys.get_hall_tile(ca); var hb: Vector2i = ColonySys.get_hall_tile(cb)
 	var pa: Vector2i = _find_free_tile_ring(ha.x, ha.y, world, 2, 7)
 	var pb: Vector2i = _find_free_tile_ring(hb.x, hb.y, world, 2, 7)
@@ -1785,7 +1786,7 @@ func dev_rail_test_line() -> String:
 		if bl != null:
 			(bl as BuildingEntity).placed_day = DayNight.day_count
 			renderer.add_building(bl as BuildingEntity)
-	renderer.refresh_terrain()
+	if renderer.world_w == world_gen.w and not renderer.world.is_empty(): renderer.refresh_terrain()      # beim Aufbau einer Probierwelt gibt es noch keine Landschaft
 	for i in range(1, route.size() - 1):
 		var rv: Vector2i = route[i]
 		if not RailSys.has_rail(rv.x, rv.y): RailSys.place_rail(rv.x, rv.y)

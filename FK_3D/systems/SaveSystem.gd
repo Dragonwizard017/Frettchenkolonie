@@ -70,6 +70,7 @@ func build_save_dict(slot_name: String, game_ctrl: Node) -> Dictionary:
 		"districts": DistrictSys.serialize(),
 		# Feature (v16.0, Kolonie-Fundament): Kolonien (Rathaus, Gebiet, aktive Kolonie).
 		"colonies": ColonySys.serialize(),
+		"handel": Handel.serialize(),
 		# Feature (v16.2, Schiene): Gleise, Linien, Züge.
 		"rail": RailSys.serialize(),
 		# Feature (v16.6, Erkundung): aufgedecktes Gebiet (nur Entdeckerkarten; sonst enabled=false).
@@ -188,6 +189,7 @@ func _lg_restore(slot_name: String, game_ctrl: Node, data: Dictionary) -> void:
 	# Feature (v16.0, Kolonie-Fundament): fehlt in Saves von vor v16.0 -> eine
 	# einzige Kolonie 0, das Rathaus wird gleich nachgerüstet (Migration).
 	ColonySys.deserialize(data.get("colonies", {}))
+	Handel.deserialize(data.get("handel", {}))
 	RailSys.deserialize(data.get("rail", {}))
 	# Feature (v14.5, Timberborn-Feld-System): fehlt in Saves von vor diesem
 	# Feature - deserialize() fängt das per init()-Fallback ab (leeres Feld-
@@ -279,7 +281,7 @@ func read_fkw_preview(path: String) -> Dictionary:
 
 ## Zum Weitergeben: Die Welt gehört danach ganz dem, der sie öffnet. Namen und Kennungen der Freunde bleiben hier, ihre Kolonien gehen mit.
 static func _nur_einer(data: Dictionary) -> void:
-	data.erase("mitspieler")
+	data.erase("mitspieler"); data.erase("handel")
 	for k in ["colonies", "rail"]:
 		var liste: Variant = (data.get(k, {}) as Dictionary).get("lines" if k == "rail" else "colonies", {})
 		if liste is Dictionary:

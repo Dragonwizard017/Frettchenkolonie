@@ -214,6 +214,13 @@ func create_line() -> int:
 	return id
 
 ## Linie des eigenen Spielers?
+## Gehört der Bahnhof einem anderen Spieler? Dort dürfen Züge Waren hinbringen, aber keine mitnehmen (Mehrspieler, Stufe 5).
+func halt_bei_freund(bahnhof: int) -> bool:
+	var st = station_at_key(bahnhof)
+	return st != null and ColonySys.fremd((st as BuildingEntity).colony_id)
+
+var _gebracht: Dictionary = {}                 # Zug -> Tag, an dem der Empfänger zuletzt davon gelesen hat
+
 func meine_linie(id: int) -> bool:
 	return lines.has(id) and int((lines[id] as Dictionary).get("team", 0)) == ColonySys.mein_team()
 
@@ -485,7 +492,9 @@ func _exchange(t: TrainEntity, stop_idx: int, driver_bonus: float = 1.0) -> void
 	var sb = station_at_key(int(stops[stop_idx]))
 	if sb == null: return
 	var prev: int = ResourceSys.current_colony
-	ResourceSys.use_colony((sb as BuildingEntity).colony_id)
+	var ziel: int = (sb as BuildingEntity).colony_id
+	var freund: bool = not ColonySys.is_npc(ziel) and ColonySys.has_colony(t.colony_id) and ColonySys.team_von(ziel) != ColonySys.team_von(t.colony_id)
+	ResourceSys.use_colony(ziel)
 	var ships: Array = ln.get("shipments", []) as Array
 	for sh in ships:
 		var s: Dictionary = sh
@@ -497,6 +506,9 @@ func _exchange(t: TrainEntity, stop_idx: int, driver_bonus: float = 1.0) -> void
 		if added > 0.0 and ColonySys.is_npc((sb as BuildingEntity).colony_id):
 			NeighborSys.on_delivery((sb as BuildingEntity).colony_id, res, added, driver_bonus)   # v16.7: Ruf beim Nachbarn; v16.8: Bonus selbst gefahren
 		ln["delivered"] = float(ln.get("delivered", 0.0)) + added
+		if freund and added >= 1.0 and _gebracht.get(t.id, -1) != DayNight.day_count:
+			_gebracht[t.id] = DayNight.day_count
+			Handel.melden(ziel, "🚂 Ein Zug von %s bringt dir %s." % [ColonySys.get_name_of(t.colony_id), Handel.wort(int(added), res)])
 		var rest: float = amt - added
 		if rest <= 0.01: t.cargo.erase(res)
 		else:
@@ -504,12 +516,14 @@ func _exchange(t: TrainEntity, stop_idx: int, driver_bonus: float = 1.0) -> void
 			# Lager am Ziel voll: Fracht bleibt an Bord (einmal pro Tag melden)
 			if t.full_day != DayNight.day_count:
 				t.full_day = DayNight.day_count
+				if freund: ResourceSys.use_colony(t.colony_id)          # das liest der Besitzer des Zuges
 				GameState.notify("🚂 Zug %d: Das Lager in %s ist voll - %s bleibt an Bord." % [t.id, ColonySys.get_name_of((sb as BuildingEntity).colony_id), res], Color(0.85, 0.55, 0.15))
+				if freund: ResourceSys.use_colony(ziel)
 	var loads: Array = []
 	for sh in ships:
 		var s2: Dictionary = sh
 		if int(s2["from"]) == stop_idx and int(s2["to"]) != stop_idx: loads.append(s2)
-	if not loads.is_empty():
+	if not loads.is_empty() and not freund:
 		var share: float = floorf(maxf(0.0, t.capacity() - t.cargo_total()) / float(loads.size()))
 		for s3 in loads:
 			var res3: String = str((s3 as Dictionary)["res"])
