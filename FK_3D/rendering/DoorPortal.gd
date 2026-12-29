@@ -71,8 +71,18 @@ func treppe(an: bool) -> void:
 	var b := Basis(Vector3.RIGHT, atan2(1.2, 1.65))
 	cs.transform = Transform3D(b, Vector3(0.0, -0.6, 0.87) - b.y * 0.1)
 
+## Darstellungsebene wechseln, ohne dass Godot abstürzt (v16.43): Godot 4.7 löst mit Forward+ die Verknüpfung von Lampe und Objekt nicht,
+## wenn das Objekt inzwischen auf einer Ebene liegt, die die Lampe nicht beleuchtet. Ist die Lampe dann weg, greift der nächste Wechsel ins Leere.
+## Kurz ab- und wieder anmelden löst alles vorher sauber. Zu sehen ist das nicht, gezeichnet wird erst danach.
+static func auf_ebene(v: VisualInstance3D, ebene: int) -> void:
+	if v.layers == ebene: return
+	var an: bool = v is GeometryInstance3D and v.is_visible_in_tree()
+	if an: RenderingServer.instance_set_visible(v.get_instance(), false)
+	v.layers = ebene
+	if an: RenderingServer.instance_set_visible(v.get_instance(), true)
+
 static func _nur_ebene(n: Node, ebene: int) -> void:
-	if n is VisualInstance3D: (n as VisualInstance3D).layers = ebene
+	if n is VisualInstance3D: auf_ebene(n as VisualInstance3D, ebene)
 	for c in n.get_children(): _nur_ebene(c, ebene)
 
 func _angel(eltern: Node3D, s: float, ebene: int) -> Node3D:

@@ -78,5 +78,5 @@ func _bewegen(clip: String, platz: bool, werkzeug: bool = true) -> void:
 	if neu != _clip: _clip = neu; FerretTools.setzen(_figur, clip if werkzeug else "", "", platz); _ebene(_figur, 1 if _haus == Mehrspieler.DRAUSSEN else InteriorRoom.EBENE)
 
 static func _ebene(n: Node, e: int) -> void:
-	if n is VisualInstance3D: (n as VisualInstance3D).layers = e
+	if n is VisualInstance3D: DoorPortal.auf_ebene(n as VisualInstance3D, e)
 	for c in n.get_children(): _ebene(c, e)

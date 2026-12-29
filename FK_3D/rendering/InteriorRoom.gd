@@ -97,7 +97,7 @@ func _scheiben_suchen(mi: MeshInstance3D) -> void:
 		mi.set_surface_override_material(i, neu); _scheiben.append(neu)
 
 func _ebene_setzen(n: Node) -> void:
-	if n is VisualInstance3D and not (n is Light3D): (n as VisualInstance3D).layers = EBENE
+	if n is VisualInstance3D and not (n is Light3D): DoorPortal.auf_ebene(n as VisualInstance3D, EBENE)
 	for c in n.get_children(): _ebene_setzen(c)
 
 ## Die echten Arbeiter des Gebäudes, mit eigenem Fell und Kleidung.

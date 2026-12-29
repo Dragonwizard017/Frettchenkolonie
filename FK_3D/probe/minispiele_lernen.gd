@@ -10,6 +10,7 @@ func neues() -> Array: return [
 	"Mit [H] siehst du die Vorführung jederzeit noch einmal, oder du überspringst sie. Verbraucht wird dabei nichts.",
 	"Im Pause-Menü unter „Hilfe & Tutorial“ lassen sich alle Vorführungen wieder einschalten.",
 	"Fehler behoben: Die Testliste lag über der aufgeklappten Kolonie-Liste, deshalb ging dort kein Knopf. Außerdem gingen im Kolonien-Fenster manchmal Klicks verloren.",
+	"Absturz behoben: Nach einem Minispiel draußen neben einem Haus konnte das Spiel abstürzen, sobald man von der Tür wegging.",
 ]
 
 func liste() -> Array: return [
@@ -20,6 +21,7 @@ func liste() -> Array: return [
 	{"text": "In der Taverne: Ist zu sehen, wann genau man hüpfen muss?", "wo": "tanz"},
 	{"text": "Im Kochhaus drei verschiedene Spiele ansehen. Ist die Zeitlupe angenehm, oder zu langsam oder zu schnell?", "wo": "kochen"},
 	{"text": "Draußen am Baum anfangen: Die Vorführung kommt nur, wenn du sie dort noch nicht gesehen hast. [H] zeigt sie wieder.", "wo": "baum"},
+	{"text": "Am Baum neben dem Holzfäller spielen, danach weit weglaufen und zurück, das drei- bis viermal: Das Spiel darf nicht abstürzen, und das Haus darf nicht flackern.", "wo": "baum", "frettchen": true},
 	{"text": "Verdeckt die Tafel links unten irgendwo etwas Wichtiges? Dann bitte dazuschreiben, bei welchem Spiel."},
 	{"text": "iPhone: Zeigt das Bild einen Finger statt der Maus, und klappt der neue Knopf „?“ oben rechts?"},
 ]
