@@ -59,6 +59,7 @@ signal ferret_became_legendary(ferret: RefCounted)
 
 # ── Platzierungszustand ───────────────────────────────────────────────────────
 var placement_mode: String = ""      # "BUILDING", "PATH", "FIELD", "TERRAIN", ""
+var baustufe: int = 1                # auf dieser Stufe setzt man neue Gebäude (Bauleiste), jedes höchstens so weit, wie es Stufen hat
 var placement_sub: String = ""       # Building-ID, Path-Type, "SET"/"CLEAR" (FIELD), "RAISE"/"DYNAMITE"
 var ghost_tile: Vector2i = Vector2i(-1, -1)
 

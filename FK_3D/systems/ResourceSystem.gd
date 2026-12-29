@@ -146,7 +146,7 @@ func update_water_capacity(buildings: Array) -> void:
 	var cap: float = 50.0
 	for b in buildings:
 		var be: BuildingEntity = b
-		if not be.is_under_construction:
+		if not be.is_under_construction or be.is_rebuild:      # beim Ausbau läuft der Speicher nicht aus
 			cap += be.water_capacity
 	water_capacity = cap
 
@@ -163,7 +163,7 @@ func update_capacity(buildings: Array) -> void:
 	var cap: float = BASE_STORAGE_CAPACITY
 	for b in buildings:
 		var be: BuildingEntity = b
-		if not be.is_under_construction:
+		if not be.is_under_construction or be.is_rebuild:
 			cap += be.storage_capacity
 	storage_capacity = cap
 

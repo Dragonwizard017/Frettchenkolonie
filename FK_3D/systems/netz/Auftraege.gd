@@ -13,7 +13,7 @@ const S: int = TYPE_STRING
 const B: int = TYPE_BOOL
 const ARTEN: Dictionary = {
 	"bauen": [I, I, S], "weg": [I, I, S, B], "gleis": [I, I, S, B], "feld": [I, I, S, B], "gelaende": [I, I, S], "ruine": [I, I],
-	"verkaufen": [I, I], "ausbauen": [I, I], "umbauen": [I, I], "stellen": [I, I, I], "vorrang": [I, I, I], "filter": [I, I, S],
+	"verkaufen": [I, I], "ausbauen": [I, I], "stellen": [I, I, I], "vorrang": [I, I, I], "filter": [I, I, S],
 	"forschen": [S], "epoche": [S], "kolonie_name": [I, S], "bezirk_name": [I, S], "expedition": [I, I], "annektieren": [I],
 	"linie_neu": [], "linie_weg": [I], "linie_name": [I, S], "halt_dazu": [I, I], "halt_weg": [I, I], "halt_tauschen": [I, I, I],
 	"fracht_dazu": [I], "fracht_weg": [I, I], "fracht_ware": [I, I, S], "fracht_halte": [I, I, I, I],
@@ -119,8 +119,10 @@ func _linie(id: int, liste: String, i: int) -> bool:
 
 func _a_bauen(x: int, y: int, id: String) -> bool:
 	var k: Dictionary = _kachel(x, y)
-	if k.is_empty() or not BuildingData.BUILDINGS.has(id): return false
-	if fuer_gast and not id in TechTreeSys.get_unlocked_buildings(): return false
+	var was: Array = BuildingData.aufloesen(id)               # "HOUSE@3" = gleich auf Stufe 3
+	if k.is_empty() or was[0] == "": return false
+	if fuer_gast and not was[0] in TechTreeSys.get_unlocked_buildings(): return false
+	if was[1] > maxi(TechTreeSys.get_epoch(), BuildingData.start_stufe(was[0])) and not GameState.dev_all_buildings: return false
 	var vorher: Variant = k.get("building")
 	gc.call("_place_building", x, y, id)
 	return k.get("building") != null and vorher == null
@@ -135,10 +137,10 @@ func _a_arbeit(x: int, y: int, w: String, koennen: int) -> bool:
 	var g: float = clampf(koennen / 100.0, 0.0, 1.0); var e: Dictionary = {}
 	var b: BuildingEntity = k.get("building")
 	if b != null and b.is_under_construction:
-		if w != "BUILD" or b.is_rebuild or not WorkRewards.zu_tun(b): return false
+		if w != "BUILD" or not WorkRewards.zu_tun(b): return false
 		e = WorkRewards.bauen(b, g, WorkRewards.bau_menge(b))
 	elif b != null:
-		if not w in InteriorData.WAREN.get(b.id, []) and str(InteriorData.AM_HAUS.get(b.id, "")) != w: return false
+		if not w in InteriorData.WAREN.get(b.aussehen, []) and str(InteriorData.AM_HAUS.get(b.aussehen, "")) != w: return false
 		var m: Dictionary = WorkRewards.moeglich(b, w)
 		if not (m["fehlt"] as Array).is_empty(): GameState.notify("Dafür fehlt %s" % " und ".join(m["fehlt"]), Color(0.8, 0.6, 0.2)); return false
 		e = WorkRewards.abrechnen(b, w, g, float(m["menge"]))
@@ -196,6 +198,10 @@ func _a_verkaufen(x: int, y: int) -> bool:
 	if b == null: return false
 	if b.btype == "TOWN_HALL": GameState.notify("Das Rathaus kann nicht verkauft werden.", Color(0.8, 0.3, 0.1)); return false
 	var r: WorldRenderer3D = gc.get("renderer")
+	if b.is_rebuild:                                        # während des Ausbaus heißt der Knopf "Ausbau abbrechen"
+		BuildingSys.ausbau_abbrechen(b); r.add_building(b)
+		GameState.notify("Ausbau abgebrochen, das Material liegt wieder im Lager.")
+		return true
 	BuildingSys.sell(b, gc.get("world")); r.remove_building(x, y)
 	if r.selected_building == b: r.selected_building = null; r.clear_selection(); GameState.building_deselected.emit()
 	GameState.notify(b.name + " verkauft!")
@@ -204,17 +210,10 @@ func _a_verkaufen(x: int, y: int) -> bool:
 func _a_ausbauen(x: int, y: int) -> bool:
 	var b: BuildingEntity = _haus(x, y)
 	if b == null: return false
-	if not b.upgrade(): GameState.notify("Upgrade nicht möglich!"); return false
+	var grund: String = BuildingSys.ausbauen(b)
+	if grund != "": GameState.notify(grund); return false
 	(gc.get("renderer") as WorldRenderer3D).add_building(b)
-	GameState.notify("Upgrade auf Stufe %d!" % b.level); gc.call("_on_hud_update")
-	return true
-
-func _a_umbauen(x: int, y: int) -> bool:
-	var b: BuildingEntity = _haus(x, y)
-	if b == null: return false
-	var alt: String = b.name
-	if not BuildingSys.start_rebuild(b): GameState.notify("Umbau nicht möglich!"); return false
-	GameState.notify("Umbau von " + alt + " gestartet!"); gc.call("_on_hud_update")
+	GameState.notify("Ausbau auf Stufe %d beginnt: %s" % [b.ziel_stufe, b.name]); gc.call("_on_hud_update")
 	return true
 
 ## Eine Stelle mehr (1) oder weniger (-1)

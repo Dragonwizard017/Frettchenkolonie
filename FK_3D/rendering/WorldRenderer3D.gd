@@ -1378,9 +1378,9 @@ func _spawn_building(b: BuildingEntity) -> void:
 	var key: String = "%d,%d" % [b.tile_x, b.tile_y]
 	var wp:  Vector3 = tile_to_world3d(b.tile_x, b.tile_y)
 	var vis: Dictionary = BUILDING_VISUALS.get(
-		b.id, {"color": Color(0.65, 0.65, 0.65), "h": 2.0}
+		b.aussehen, {"color": Color(0.65, 0.65, 0.65), "h": 2.0}
 	) as Dictionary
-	var bh:  float = float(vis.get("h",  2.0)) * (1.0 + float(b.level - 1) * 0.18)
+	var bh:  float = float(vis.get("h",  2.0)) * (1.0 + float(b.level - BuildingData.start_stufe(b.id)) * 0.04)      # höhere Stufen sind etwas größer, passen aber auf ihre Kachel
 	var col: Color = vis.get("color", Color(0.65, 0.65, 0.65)) as Color
 
 	# ── Root ──
@@ -1414,7 +1414,7 @@ func _spawn_building(b: BuildingEntity) -> void:
 		# v12.8: eigenes Modell verwenden, falls für diesen Gebäudetyp
 		# eins hinterlegt ist (aktuell WELL/STORAGE), sonst generisches
 		# building.glb wie bisher.
-		var override: Dictionary = BUILDING_MODEL_OVERRIDES.get(b.id, {}) as Dictionary
+		var override: Dictionary = BUILDING_MODEL_OVERRIDES.get(b.aussehen, {}) as Dictionary
 		var scene_to_use: PackedScene = override.get("scene", BUILDING_SCENE) as PackedScene
 		var raw_h: float = float(override.get("raw_h", BUILDING_MODEL_RAW_HEIGHT))
 		var bottom_off: float = float(override.get("bottom_off", BUILDING_MODEL_BOTTOM_OFFSET))
@@ -1612,7 +1612,7 @@ func refresh_storage_labels(buildings: Array) -> void:
 func _start_building_work_anim(root: Node, model: Node, b: BuildingEntity) -> void:
 	var ap: AnimationPlayer = model.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	if ap == null: return
-	var clip: String = b.id + "_Work"
+	var clip: String = b.aussehen + "_Work"
 	if not ap.has_animation(clip): return
 	var a: Animation = ap.get_animation(clip)
 	if a != null and a.loop_mode == Animation.LOOP_NONE:
@@ -1949,7 +1949,7 @@ func update_ghost(tx: int, ty: int, building_id: String) -> void:
 	_ghost_node.visible  = true
 
 	# Feature (v14.0): Reichweiten-Ring bei Sammelgebäuden mit collection_radius.
-	var bdata: Dictionary = BuildingData.BUILDINGS.get(building_id, {}) as Dictionary
+	var bdata: Dictionary = BuildingData.get_building(building_id)
 	# v16.0: das Rathaus zeigt seinen Gebietsradius (territory_radius) als Ring.
 	if bdata.has("collection_radius") or bdata.has("territory_radius"):
 		var r: float = float(bdata.get("collection_radius", bdata.get("territory_radius", 0))) * TILE_SIZE

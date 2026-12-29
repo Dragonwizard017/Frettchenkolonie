@@ -11,7 +11,6 @@ var _worker_plus_btn: Button = null
 var _progress_bar: ProgressBar = null
 var _upgrade_btn: Button = null
 var _sell_btn: Button = null
-var _rebuild_btn: Button = null
 var _priority_slider: HSlider = null
 var _priority_label: Label = null
 var _desc_label: Label = null
@@ -33,7 +32,6 @@ func _ready() -> void:
 	_progress_bar   = get_node_or_null("VBox/ProgressBar")
 	_upgrade_btn    = get_node_or_null("VBox/Buttons/UpgradeBtn")
 	_sell_btn       = get_node_or_null("VBox/More/SellBtn")
-	_rebuild_btn    = get_node_or_null("VBox/More/RebuildRow/RebuildBtn")
 	_priority_slider = get_node_or_null("VBox/More/PriorityRow/PrioritySlider")
 	_priority_label = get_node_or_null("VBox/More/PriorityRow/PriorityLabel")
 	_desc_label     = get_node_or_null("VBox/More/DescLabel")
@@ -57,7 +55,6 @@ func _ready() -> void:
 	if close: close.pressed.connect(func(): GameState.building_deselected.emit())
 	if _sell_btn:    _sell_btn.pressed.connect(_on_sell)
 	if _upgrade_btn: _upgrade_btn.pressed.connect(_on_upgrade)
-	if _rebuild_btn: _rebuild_btn.pressed.connect(_on_rebuild)
 	if _priority_slider: _priority_slider.value_changed.connect(func(v): if _building: Auftraege.tun("vorrang", [_building.tile_x, _building.tile_y, int(v)]))
 	if _worker_minus_btn: _worker_minus_btn.pressed.connect(_on_worker_minus)
 	if _worker_plus_btn:  _worker_plus_btn.pressed.connect(_on_worker_plus)
@@ -86,20 +83,20 @@ func _refresh() -> void:
 		_more_btn.set_pressed_no_signal(_mehr)
 		_more_btn.text = "Weniger" if _mehr else "Mehr …"
 	if _geh_btn:
-		var am_haus: bool = InteriorData.AM_HAUS.has(_building.id) and not _building.is_under_construction
+		var am_haus: bool = InteriorData.AM_HAUS.has(_building.aussehen) and not _building.is_under_construction
 		_geh_btn.visible = InteriorData.betretbar(_building) or am_haus
 		if _geh_btn.visible and _innen() != null:
 			_geh_btn.disabled = not am_haus and not _innen().hat_tuer(_building)
 			_geh_btn.text = "Kein Platz für eine Tür" if _geh_btn.disabled else ("🐾 Hinlaufen und mitarbeiten" if am_haus else "🚪 Hinlaufen und reingehen")
 			_geh_btn.tooltip_text = "Mindestens eine Seite muss frei sein: kein Gebäude, kein Wasser, kein höherer Boden." if _geh_btn.disabled else ""
-	if _title_lbl: _title_lbl.text = "%s %s (Stufe %d)" % [_building.icon, _building.name, _building.level]
+	if _title_lbl: _title_lbl.text = "%s %s%s" % [_building.icon, _building.name, " · Stufe %d" % _building.level if BuildingData.GROESSE.has(_building.id) else ""]
 	if _status_lbl:
 		if _building.is_under_construction:
 			# Feature (v11.0): solange noch Baumaterial fehlt, gibt es noch
 			# gar keinen "echten" Baufortschritt (siehe GameController.
 			# _process_construction()) - die Status-Zeile zeigt das jetzt
 			# klar an, statt einfach bei 0% zu verharren.
-			var verb: String = "Wird umgebaut" if _building.is_rebuild else "Im Bau"
+			var verb: String = "Ausbau auf Stufe %d" % _building.ziel_stufe if _building.is_rebuild else "Im Bau"
 			if not _building.is_fully_supplied():
 				_status_lbl.text = "Wartet auf Material: %s" % _missing_str(_building)
 			else:
@@ -175,10 +172,13 @@ func _refresh() -> void:
 			_progress_bar.value = _building.production_progress / ct * 100.0; _progress_bar.show()
 		else: _progress_bar.hide()
 	if _upgrade_btn:
-		var uc: Dictionary = _building.get_upgrade_costs()
-		_upgrade_btn.text = "Max. Stufe" if uc.is_empty() else "Upgrade (%s)" % _costs_str(uc)
-		_upgrade_btn.tooltip_text = _upgrade_btn.text
-		_upgrade_btn.disabled = uc.is_empty() or not ResourceSys.can_afford(uc)
+		var auf: int = _building.naechste_stufe()
+		_upgrade_btn.visible = BuildingData.hat_stufen(_building.id) and not _building.is_under_construction
+		if auf == 0: _upgrade_btn.text = "Ganz ausgebaut"
+		elif auf > TechTreeSys.get_epoch() and not GameState.dev_all_buildings: _upgrade_btn.text = "Stufe %d erst in der\n%s" % [auf, BuildingData.ZEITALTER[auf - 1]]
+		else: _upgrade_btn.text = "Ausbauen auf Stufe %d\n%s" % [auf, _costs_str(BuildingData.ausbau_kosten(_building.id, auf))]
+		_upgrade_btn.disabled = BuildingSys.ausbau_hindernis(_building) != ""
+		_upgrade_btn.tooltip_text = "" if auf == 0 else "Stufe %d: %s\n%s" % [auf, BuildingData.ausbau_text(_building.id, auf), _costs_str(BuildingData.ausbau_kosten(_building.id, auf))]
 	if _sell_btn:
 		# Feature (v11.0): Erstattung basiert jetzt auf tatsächlich
 		# angeliefertem Material (delivered_resources), nicht mehr auf den
@@ -186,21 +186,8 @@ func _refresh() -> void:
 		var rd: Dictionary = {}
 		var src: Dictionary = _building.delivered_resources if _building.is_under_construction else _building.costs
 		for r in src: rd[r] = int(float(src[r]) * 0.7)
-		_sell_btn.text = "Verkaufen (%s)" % _costs_str(rd)
-	if _rebuild_btn:
-		# Feature (Tech Tree): "Umbauen"-Schaltfläche - nur sichtbar, wenn es
-		# für diesen Gebäudetyp überhaupt ein Umbau-Ziel gibt UND der dafür
-		# nötige Tech-Knoten bereits freigeschaltet wurde (siehe
-		# BuildingData.REBUILDS, TechTreeSys.can_rebuild()). Während eines
-		# bereits laufenden Umbaus (oder eines Neubaus) bleibt sie versteckt.
-		var rd2: Dictionary = BuildingData.REBUILDS.get(_building.id, {})
-		var show_rebuild: bool = not rd2.is_empty() and not _building.is_under_construction \
-			and TechTreeSys.can_rebuild(_building.id)
-		_rebuild_btn.visible = show_rebuild
-		if show_rebuild:
-			var rcosts: Dictionary = rd2.get("costs", {}) as Dictionary
-			_rebuild_btn.text = "Umbauen zu %s (%s)" % [str(rd2.get("name","")), _costs_str(rcosts)]
-			_rebuild_btn.disabled = not ResourceSys.can_afford(rcosts)
+		_sell_btn.text = "Ausbau abbrechen" if _building.is_rebuild else "Verkaufen (%s)" % _costs_str(rd)
+		_sell_btn.tooltip_text = "Das angelieferte Material kommt zurück ins Lager." if _building.is_rebuild else ""
 	if _priority_slider and _building.max_workers > 0:
 		_priority_slider.show(); if _priority_label: _priority_label.show()
 		_priority_slider.set_value_no_signal(float(_building.work_priority))
@@ -220,6 +207,8 @@ func _refresh() -> void:
 			_filter_option.select(maxi(0, idx))
 	if _desc_label:
 		var desc: String = BuildingTooltip.description(_building.id)
+		var weiter: int = _building.naechste_stufe()
+		if weiter > 0: desc += "\n\nNächste Stufe (%s): %s." % [BuildingData.ZEITALTER[weiter - 1], BuildingData.ausbau_text(_building.id, weiter)]
 		_desc_label.text = desc; _desc_label.visible = desc != ""
 	# Feature (v11.11, Distrikt-System): zeigt den Bezirk dieses Gebäudes,
 	# eingefärbt in der jeweiligen Bezirksfarbe (siehe DistrictSystem.gd).
@@ -237,7 +226,7 @@ func _refresh() -> void:
 func _fremd_pruefen() -> void:
 	if _handel_btn != null: _handel_btn.visible = _building != null and ColonySys.fremd(_building.colony_id)
 	if _building == null or not ColonySys.fremd(_building.colony_id): return
-	for k in [_upgrade_btn, _sell_btn, _rebuild_btn, _worker_minus_btn, _worker_plus_btn, _priority_slider, _priority_label, _filter_row, _more_btn, _more]:
+	for k in [_upgrade_btn, _sell_btn, _worker_minus_btn, _worker_plus_btn, _priority_slider, _priority_label, _filter_row, _more_btn, _more]:
 		if k != null: (k as Control).visible = false
 	if _title_lbl: _title_lbl.text = "%s %s · %s" % [_building.icon, _building.name, ColonySys.get_name_of(_building.colony_id)]
 
@@ -262,14 +251,12 @@ func _innen() -> InteriorManager:
 	return get_tree().get_first_node_in_group("innenraeume") as InteriorManager
 
 func _on_sell() -> void:
+	var abbruch: bool = _building != null and _building.is_rebuild
 	if _game_ctrl and _game_ctrl.has_method("sell_selected_building"): _game_ctrl.call("sell_selected_building")
-	hide()
+	if not abbruch: hide()
 
 func _on_upgrade() -> void:
 	if _game_ctrl and _game_ctrl.has_method("upgrade_selected_building"): _game_ctrl.call("upgrade_selected_building")
-
-func _on_rebuild() -> void:
-	if _game_ctrl and _game_ctrl.has_method("rebuild_selected_building"): _game_ctrl.call("rebuild_selected_building")
 
 func _on_worker_minus() -> void:
 	if _building == null: return

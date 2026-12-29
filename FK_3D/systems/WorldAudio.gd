@@ -114,8 +114,8 @@ func _play_work() -> void:
 		if be.is_under_construction:
 			if be.is_fully_supplied() and Vector2(be.tile_x, be.tile_y).distance_to(focus_tile) < HEAR_RADIUS: near.append([be, "hammer"])
 			continue
-		if not be.is_active or not WORK_SOUNDS.has(be.id): continue
-		if Vector2(be.tile_x, be.tile_y).distance_to(focus_tile) < HEAR_RADIUS: near.append([be, WORK_SOUNDS[be.id]])
+		if not be.is_active or not WORK_SOUNDS.has(be.aussehen): continue
+		if Vector2(be.tile_x, be.tile_y).distance_to(focus_tile) < HEAR_RADIUS: near.append([be, WORK_SOUNDS[be.aussehen]])
 	if near.is_empty(): return
 	var pick: Array = near[randi() % near.size()]
 	play_at(str(pick[1]), Vector2((pick[0] as BuildingEntity).tile_x, (pick[0] as BuildingEntity).tile_y), 0.42)

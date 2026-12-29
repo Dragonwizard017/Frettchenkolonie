@@ -151,7 +151,7 @@ func hin(punkt: Dictionary) -> void:
 	var innen: InteriorManager = gc.get("innen") as InteriorManager
 	var ziel: Variant = orte.get(str(punkt["wo"]))
 	var b: BuildingEntity = ziel if ziel is BuildingEntity else null
-	if b != null and innen != null and (InteriorData.AM_HAUS.has(b.id) or (InteriorData.betretbar(b) and innen.hat_tuer(b))):
+	if b != null and innen != null and (InteriorData.AM_HAUS.has(b.aussehen) or (InteriorData.betretbar(b) and innen.hat_tuer(b))):
 		innen.hinlaufen(b); return
 	var frei: Vector2i = gc.call("_find_free_tile_ring", k.x, k.y, gc.get("world"), 1, 6)
 	var p: PlayerController = gc.get("player") as PlayerController

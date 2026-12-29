@@ -284,9 +284,9 @@ func bootstrap_test_colony() -> void:
 	# _bootstrap_find_free_tiles().
 	var epoch1: Array = ["LUMBERJACK","LUMBERJACK","QUARRY","BERRY_GATHERER",
 		"HOUSE","HOUSE","HOUSE","GATHERING_PLACE","FORESTER","RESEARCH_HUT"]
-	var epoch2: Array = ["SAWMILL","WORKSHOP","WATER_TOWER","TAVERN","LARGE_STORAGE",
+	var epoch2: Array = ["SAWMILL","WORKSHOP","WATER_TOWER","TAVERN","STORAGE@2",
 		"DISTRICT_GATE","FARMHOUSE","COOKHOUSE","HUNTER_HUT"]
-	var epoch3: Array = ["IRON_MINE","COAL_MINE","SMELTER","WAREHOUSE","THEATER"]
+	var epoch3: Array = ["IRON_MINE","COAL_MINE","SMELTER","STORAGE@3","THEATER"]
 	var epoch4: Array = ["MACHINE_FACTORY","STATUE"]
 
 	var all_ids: Array = epoch1 + epoch2 + epoch3 + epoch4
@@ -649,12 +649,12 @@ func _process_construction(dt: float) -> void:
 	const WORKER_RATE: float = 0.7   # zusätzlich je Frettchen, das GERADE HIER baut
 	# Feature (Tech Tree): globaler Bautempo-Bonus aus dem Themenbereich
 	# "Bauwesen & Logistik" (siehe TechTree.gd, Keys "construction_speed_bonus").
-	var presence: Dictionary = {}    # Baustelle (instance_id) -> Anzahl Frettchen vor Ort
+	var presence: Dictionary = {}    # Baustelle (instance_id) -> Frettchen vor Ort mal Bautempo ihres Bauhofs
 	for f in PopMgr.ferrets:
 		var fe: FerretEntity = f
 		if fe.work_state == "BUILDING" and fe.construction_site != null:
 			var sid: int = (fe.construction_site as BuildingEntity).get_instance_id()
-			presence[sid] = int(presence.get(sid, 0)) + 1
+			presence[sid] = float(presence.get(sid, 0.0)) + ((fe.assigned_building as BuildingEntity).bautempo if fe.assigned_building != null else 1.0)
 	WorkRewards.fertigteile_liefern()
 	for site in BuildingSys.get_construction_sites():
 		var s: BuildingEntity = site as BuildingEntity
@@ -666,18 +666,14 @@ func _process_construction(dt: float) -> void:
 		if not s.is_fully_supplied() or ColonySys.ruht(s.colony_id): continue
 		ResourceSys.use_colony(s.colony_id)                      # Bautempo und Meldung gehören dem, der baut
 		var speed_mult: float = 1.0 + TechTreeSys.get_global_bonus("construction_speed_bonus")
-		var here: int = int(presence.get(s.get_instance_id(), 0))
-		var rate: float = (BASE_RATE + float(here) * WORKER_RATE) * speed_mult
+		var here: float = float(presence.get(s.get_instance_id(), 0.0))
+		var rate: float = (BASE_RATE + here * WORKER_RATE) * speed_mult
 		s.construction_progress = minf(s.construction_work_needed, s.construction_progress + rate * dt)
 		if s.construction_progress >= s.construction_work_needed:
-			# Feature (Tech Tree): eine Baustelle, die eigentlich ein Umbau
-			# ist (siehe BuildingEntity.start_rebuild()), verwandelt sich
-			# jetzt in ihr Zielgebäude, statt einfach nur "fertig" zu sein.
-			if s.is_rebuild:
-				var new_name: String = str(BuildingData.BUILDINGS.get(s.rebuild_target_id, {}).get("name", s.name))
-				s.finish_rebuild()
+			if s.is_rebuild:                                 # Ausbau: das Gebäude steht schon und steigt eine Stufe auf
+				s.ausbau_fertig()
 				if ResourceSys.team == 0: SoundSys.play_notify()
-				GameState.notify("Umbau abgeschlossen: %s!" % new_name)
+				GameState.notify("%s ist jetzt auf Stufe %d (%s)!" % [s.name, s.level, BuildingData.ZEITALTER[s.level - 1]])
 			else:
 				s.is_under_construction = false
 				# Bug6-Fix: assigned_builder ist BuildingEntity – kein current_construction_site-Feld
@@ -883,7 +879,7 @@ func _update_fp_interaction() -> void:
 	# da Gebäude auch mehrere Tiles gross sein können.
 	for site_any in BuildingSys.get_construction_sites():
 		var site: BuildingEntity = site_any as BuildingEntity
-		if site == null or not site.is_under_construction or site.is_rebuild: continue
+		if site == null or not site.is_under_construction: continue
 		if not WorkRewards.zu_tun(site): continue                            # ohne Material kann man schon vorarbeiten
 		var site_pos: Vector3 = renderer.tile_to_world3d(site.tile_x, site.tile_y)
 		var d: float = player.global_position.distance_to(site_pos)
@@ -894,13 +890,13 @@ func _update_fp_interaction() -> void:
 	# v16.26: Brunnen, Garten, Pumpe und Co. haben keinen Innenraum, gearbeitet wird direkt daran
 	for e in BuildingSys.buildings:
 		var h: BuildingEntity = e as BuildingEntity
-		if not InteriorData.AM_HAUS.has(h.id) or h.is_under_construction: continue
+		if not InteriorData.AM_HAUS.has(h.aussehen) or h.is_under_construction: continue
 		var hd: float = player.global_position.distance_to(renderer.tile_to_world3d(h.tile_x, h.tile_y))
 		if hd > maxf(2.4, interact_range): continue
 		var hin: Vector3 = renderer.tile_to_world3d(h.tile_x, h.tile_y) - player.global_position; hin.y = 0.0
 		if hin.normalized().dot(-player.global_basis.z) > 0.7: hd -= 3.0      # wer den Brunnen ansieht, meint ihn, auch wenn Ufer oder Baum näher sind
 		if hd < 2.4 and hd < best_d:
-			best_d = hd; best_kind = "HAUS"; best_res = str(InteriorData.AM_HAUS[h.id]); best_site = h
+			best_d = hd; best_kind = "HAUS"; best_res = str(InteriorData.AM_HAUS[h.aussehen]); best_site = h
 	# Feature (v14.4, Cosy-Interaktion): ein nahes Kolonie-Frettchen darf
 	# gestreichelt werden - kurze, persönliche Reichweite (PET_RANGE), bekommt
 	# aber Vorrang vor einem weiter entfernten Sammel-/Bau-Ziel, da es sich
@@ -1293,7 +1289,7 @@ func _handle_click(screen_pos: Vector2) -> void:
 	if tx < 0 or ty < 0 or tx >= world_gen.w or ty >= world_gen.h:
 		renderer.clear_selection(); GameState.building_deselected.emit(); return
 	match GameState.placement_mode:
-		"BUILDING": Auftraege.tun("bauen", [tx, ty, GameState.placement_sub])
+		"BUILDING": Auftraege.tun("bauen", [tx, ty, BuildingData.kennung(GameState.placement_sub, mini(GameState.baustufe, TechTreeSys.get_epoch()))])
 		"PATH":     Auftraege.tun("weg", [tx, ty, GameState.placement_sub, false])
 		"RAIL":     Auftraege.tun("gleis", [tx, ty, GameState.placement_sub, false])
 		"FIELD":    Auftraege.tun("feld", [tx, ty, GameState.placement_sub, false])
@@ -2021,11 +2017,6 @@ func sell_selected_building() -> void:
 
 func upgrade_selected_building() -> void:
 	if renderer.selected_building != null: Auftraege.tun("ausbauen", [renderer.selected_building.tile_x, renderer.selected_building.tile_y])
-
-## Feature (Tech Tree): startet den per Tech-Tree freigeschalteten Umbau des
-## gerade ausgewählten Gebäudes (siehe BuildingInfo.gd RebuildBtn).
-func rebuild_selected_building() -> void:
-	if renderer.selected_building != null: Auftraege.tun("umbauen", [renderer.selected_building.tile_x, renderer.selected_building.tile_y])
 
 # ── UI-Callbacks ──────────────────────────────────────────────────────────────
 func _on_hud_update() -> void:

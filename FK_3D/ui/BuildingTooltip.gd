@@ -18,8 +18,6 @@ const HUNT_FACTOR: float = 0.04         # BuildingEntity._hunt
 const FARM_INTERVAL: float = 5.0        # etwa so lange braucht ein Frettchen je Feld samt Weg (FieldWork)
 const FARM_YIELD: float = 12.0          # BuildingEntity.FARMHOUSE_HARVEST_YIELD
 const FARM_GROWTH: float = 200.0        # FarmFieldSystem.GROWTH_TIME
-const UPGRADE_BONUS: float = 0.35       # +35 % je Stufe (Sammler)
-const LOCAL_STORAGE: float = 50.0       # BuildingEntity.LOCAL_STORAGE_CAPACITY
 
 
 ## Wofür steht das "Vorkommen" im Radius (nur für Ressourcen mit Ertragsmalus ohne Vorkommen)?
@@ -37,7 +35,6 @@ const DESC: Dictionary = {
 	"CONSTRUCTION_YARD_1": "Frettchen arbeiten hier als Bauarbeiter und errichten die platzierten Gebäude.",
 	"LUMBERJACK": "Fällt Bäume in der Umgebung und liefert Holz.",
 	"QUARRY": "Baut Stein aus Felsen in der Umgebung ab.",
-	"QUARRY_ADV": "Größerer Steinbruch: mehr Arbeiter, größerer Radius, höherer Ertrag.",
 	"BERRY_GATHERER": "Sammelt Beeren von Büschen in der Umgebung - die wichtigste frühe Nahrungsquelle.",
 	"WELL": "Fördert Grundwasser. Je näher an See oder Fluss, desto ergiebiger.",
 	"WATER_TOWER": "Der große Speicher: hält viel Wasser für Dürre und Winter bereit und fördert ein wenig nach.",
@@ -45,14 +42,12 @@ const DESC: Dictionary = {
 	"AQUEDUCT": "Holt Wasser von weit her: ideal, wenn deine Kolonie nicht am Wasser liegt.",
 	"IRRIGATION": "Bewässert alle Felder im Umkreis: Sie wachsen 50 % schneller, und die Dürre schadet ihnen nicht.",
 	"GARDEN": "Zieht Beeren heran und hebt nebenbei die Stimmung.",
-	"GARDEN_ADV": "Gewächshaus: deutlich höherer Beeren-Ertrag als der einfache Garten.",
 	"IRON_MINE": "Fördert Eisenerz aus Vorkommen in der Umgebung.",
 	"COAL_MINE": "Fördert Kohle.",
 	"RESEARCH_HUT": "Produziert Wissenspunkte für den Technologiebaum.",
 	"RESERVOIR": "Speichert Wasser - ein Puffer für Dürrezeiten.",
 	"FOOD_STORE": "Lager für Nahrung mit großer Kapazität.",
 	"HOUSE": "Wohnraum für Frettchen. Ohne freie Betten wächst die Kolonie nicht.",
-	"HOUSE_ADV": "Wohnraum für mehr Frettchen und Stimmungsbonus in der Nähe.",
 	"GATHERING_PLACE": "Treffpunkt, der die Stimmung in der Umgebung hebt.",
 	"FORESTER": "Pflanzt neue Bäume, damit den Holzfällern das Holz nicht ausgeht.",
 	"GRAVEYARD": "Gedenkstätte für verstorbene Frettchen (Name, Tag und Ursache).",
@@ -60,12 +55,12 @@ const DESC: Dictionary = {
 	"COOKHOUSE": "Verarbeitet Nahrungsmittel zu höherwertigen Gerichten.",
 	"FARMHOUSE": "Arbeiter säen, ernten und bestellen die Felder, die du im Bezirk markierst.",
 	"WATERWHEEL": "Treibt Verarbeiter und Sammler in der Nähe an und steigert deren Ertrag.",
-	"SAWMILL": "Verarbeitet Holz zu Brettern für den Weiterbau und die Eisenbahn.",
-	"WORKSHOP": "Verarbeitet Holz und Stein zu Werkzeugen für höhere Gebäude und Umbauten.",
+	"SAWMILL": "Verarbeitet Holz zu Brettern. Die braucht jeder Ausbau.",
+	"WORKSHOP": "Verarbeitet Holz und Stein zu Werkzeugen für höhere Gebäude.",
 	"DYNAMITE_WORKSHOP": "Stellt Dynamit aus Kohle und Eisenbarren für den Abbau größerer Vorkommen her.",
-	"SMELTER": "Schmilzt Eisenerz zu Eisenbarren für Maschinen, Stahl und die Eisenbahn.",
-	"MACHINE_FACTORY": "Fertigt Maschinen aus Eisenbarren und Werkzeugen für die industrielle Epoche.",
-	"BLAST_FURNACE": "Stellt aus Eisenbarren und Kohle den Stahl für Züge, Depot und Handel her.",
+	"SMELTER": "Schmilzt Eisenerz zu Eisenbarren für den Ausbau in der Eisenzeit und für Stahl.",
+	"MACHINE_FACTORY": "Fertigt Maschinen aus Eisenbarren und Werkzeugen für die letzte Ausbaustufe und die Statue.",
+	"BLAST_FURNACE": "Stellt aus Eisenbarren und Kohle den Stahl für Züge, Depot und den Ausbau in der Eisenbahnzeit her.",
 }
 const DESC_BY_TYPE: Dictionary = {
 	"BUILDER": "Bauhof: hier arbeiten Frettchen als Bauarbeiter.",
@@ -77,23 +72,19 @@ const DESC_BY_TYPE: Dictionary = {
 
 ## Einheitliche Kurzbeschreibung für Tooltip und Gebäude-Infopanel.
 static func description(bid: String) -> String:
-	if not BuildingData.BUILDINGS.has(bid): return ""
+	bid = BuildingData.aufloesen(bid)[0]
+	if bid == "": return ""
 	var d: Dictionary = BuildingData.BUILDINGS[bid] as Dictionary
 	var desc: String = str(DESC.get(bid, ""))
 	if desc == "": desc = str(d.get("desc", ""))
 	if desc == "": desc = str(DESC_BY_TYPE.get(str(d.get("type", "")), ""))
-	if desc == "":
-		for source in BuildingData.REBUILDS:
-			var rd: Dictionary = BuildingData.REBUILDS[source] as Dictionary
-			if str(rd.get("target", "")) == bid:
-				desc = str(rd.get("desc", ""))
-				break
 	return desc
 
 # ── Öffentliche API ──────────────────────────────────────────────────────────────────────────
 static func build(bid: String) -> String:
-	if not BuildingData.BUILDINGS.has(bid): return ""
-	var d: Dictionary = BuildingData.BUILDINGS[bid] as Dictionary
+	var was: Array = BuildingData.aufloesen(bid)                       # auch "HOUSE@3"
+	if was[0] == "": return ""
+	var d: Dictionary = BuildingData.werte(was[0], was[1])
 	var t: String = str(d.get("type", ""))
 	var out: PackedStringArray = []
 	# Kopf
@@ -116,14 +107,14 @@ static func build(bid: String) -> String:
 		"WATERWHEEL": _wheel(d, prod, need)
 		"FORESTER": prod.append("Pflanzt Bäume im Radius von %d Kacheln." % int(d.get("planting_radius", 0)))
 		"DISTRICT_GATE": prod.append("Verbindet die Lager benachbarter Bezirke (Radius %d), solange hier jemand arbeitet." % int(d.get("collection_radius", 0)))
-		"EXPLORER": prod.append("Deckt den Nebel im Umkreis (Radius %d, +50%% je Upgrade) nach und nach auf, solange Frettchen hier arbeiten. Aufgedecktes Gebiet wird bebaubar." % int(d.get("collection_radius", 0)))
+		"EXPLORER": prod.append("Deckt den Nebel im Umkreis (Radius %d) nach und nach auf, solange Frettchen hier arbeiten. Aufgedecktes Gebiet wird bebaubar." % int(d.get("collection_radius", 0)))
 		"STATION": prod.append("Haltestelle für Güterzüge: Züge laden hier Waren aus dem Lager der Kolonie und liefern Waren aus anderen Kolonien ab.")
 		"DEPOT": prod.append("Hier werden Züge gekauft und abgestellt. Ein Zug braucht eine Linie (🚂-Knopf) und ein Gleisnetz zu den Bahnhöfen.")
 		"TOWN_HALL": prod.append("Gründet eine neue Kolonie mit Gebiet (Radius %d), eigenem Lager und eigener Bevölkerung. Mind. %d Kacheln Abstand zu jedem Rathaus, %d Frettchen als Siedler." % [int(d.get("territory_radius", 0)), int(ColonySys.MIN_HALL_DISTANCE), ColonySys.SETTLERS])
 	var seasonal: String = "MEAT" if t == "HUNTER" else str(d.get("collects_resource", ""))
 	if t == "FARMHOUSE":
 		need.append("Im Winter wachsen die Felder nicht.")
-	elif bid in SeasonSys.WEATHERPROOF:
+	elif BuildingData.aussehen(was[0], was[1]) in SeasonSys.WEATHERPROOF:
 		prod.append("Unabhängig von der Jahreszeit.")
 	elif SeasonSys.YIELD.has(seasonal):
 		need.append("Im Winter nur %d %% Ertrag." % int(round(float((SeasonSys.YIELD[seasonal] as Array)[SeasonSys.WINTER]) * 100.0)))
@@ -139,8 +130,8 @@ static func build(bid: String) -> String:
 	if mw > 0: info.append("Arbeiter: bis zu %d" % mw)
 	info.append("Bauaufwand: %d" % int(d.get("construction_work", 0)))
 	info.append("Kosten: " + costs_rich(d.get("costs", {}) as Dictionary))
-	if t in ["COLLECTOR"]:
-		info.append(_c("Ausbau bis Stufe 3: +%d %% Ertrag je Stufe" % int(UPGRADE_BONUS * 100.0), UITheme.C_TEXT_MUTED))
+	if BuildingData.hat_stufen(was[0]) and was[1] < BuildingData.STUFE_MAX:
+		info.append(_c("Stufe %d von %d. Nächste Stufe (%s): %s." % [was[1], BuildingData.STUFE_MAX, BuildingData.ZEITALTER[was[1]], BuildingData.ausbau_text(was[0], was[1] + 1)], UITheme.C_TEXT_MUTED))
 	out.append(_head("GEBÄUDE")); out.append_array(info)
 	return "\n".join(out)
 
@@ -181,7 +172,7 @@ static func _collector(d: Dictionary, prod: PackedStringArray, need: PackedStrin
 			need.append("%s im Radius von %d Kacheln - ohne nur %d %% Ertrag." % [str(NODE_NAMES[res]), radius, int(NO_NODE_FACTOR * 100.0)])
 		elif radius > 0:
 			need.append("Sammelradius: %d Kacheln." % radius)
-		prod.append(_c("Frettchen bringen die Ware aus dem Zwischenlager (%d) ins Lager." % int(LOCAL_STORAGE), UITheme.C_TEXT_MUTED))
+		prod.append(_c("Frettchen bringen die Ware aus dem Zwischenlager (%d) ins Lager." % int(d.get("local_storage_capacity", 0)), UITheme.C_TEXT_MUTED))
 
 static func _processor(d: Dictionary, prod: PackedStringArray, need: PackedStringArray) -> void:
 	var out_res: String = str(d.get("produces", ""))
@@ -234,9 +225,10 @@ static func _farm(d: Dictionary, prod: PackedStringArray, need: PackedStringArra
 	var ps: float = float(d.get("production_speed", 1.0))
 	var mw: int = int(d.get("max_workers", 1))
 	var interval: float = FARM_INTERVAL / (float(mw) * ps)
-	var per_field: float = FARM_YIELD / FARM_GROWTH * 60.0
-	var worker_cap: float = FARM_YIELD / (2.0 * interval) * 60.0
-	prod.append("%s Weizen: %d je Ernte; pro Feld ca. %s (Wachstum ~%d s)" % [ic("WHEAT"), int(FARM_YIELD), _min(per_field / 60.0), int(FARM_GROWTH)])
+	var ernte: float = FARM_YIELD * float(d.get("ertrag", 1.0))
+	var per_field: float = ernte / FARM_GROWTH * 60.0
+	var worker_cap: float = ernte / (2.0 * interval) * 60.0
+	prod.append("%s Weizen: %d je Ernte; pro Feld ca. %s (Wachstum ~%d s)" % [ic("WHEAT"), int(ernte), _min(per_field / 60.0), int(FARM_GROWTH)])
 	prod.append("Arbeiter-Limit: ca. %d Felder gleichzeitig (voll besetzt)" % int(round(worker_cap / per_field)))
 	need.append("Vom Spieler gesetzte Feld-Kacheln im selben Bezirk (Wiese).")
 	need.append("Mehr Felder = mehr Ertrag, bis die Arbeiter nicht mehr hinterherkommen.")

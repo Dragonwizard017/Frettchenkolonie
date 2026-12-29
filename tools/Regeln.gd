@@ -28,6 +28,7 @@ func _ready() -> void:
 	_bahn_und_baustelle()
 	_bewegungen()
 	_gelaende()
+	_stufen()
 	await _bauleiste()
 	await _untermenues()
 	await get_tree().process_frame
@@ -161,7 +162,7 @@ func _verzahnung() -> void:
 	FarmSys.update(20.0)
 	ok(float(FarmSys.get_field(20, 20)["growth"]) - near > (float(FarmSys.get_field(20, 38)["growth"]) - far) * 5.0, "Bewässerte Felder trotzen der Dürre")
 	DroughtSys.is_drought = false
-	ok(RailSys.TRAIN_COSTS.has("MACHINES"), "Lokomotiven brauchen Maschinen")
+	ok(RailSys.TRAIN_COSTS.has("STEEL"), "Lokomotiven brauchen Stahl")
 	# jedes Produkt hat eine Epoche, in der auch alle Zutaten herstellbar sind
 	var made: Dictionary = {"WHEAT": 2, "MEAT": 2, "BERRIES": 1, "WOOD": 1, "STONE": 1}
 	for pass_i in 6:
@@ -201,7 +202,7 @@ func _leben() -> void:
 	DayNight.is_day = false; _season(1)
 	ok(float(wa.target_levels()["crickets"]) > 0.3 and float(wa.target_levels()["birds"]) == 0.0, "Grillen in der Sommernacht")
 	for bid in WorldAudio.WORK_SOUNDS:
-		if not BuildingData.BUILDINGS.has(bid) or not wa._streams.has(WorldAudio.WORK_SOUNDS[bid]): ok(false, "Geräusch für %s" % bid)
+		if BuildingData.aufloesen(bid)[0] == "" or not wa._streams.has(WorldAudio.WORK_SOUNDS[bid]): ok(false, "Geräusch für %s" % bid)
 	DayNight.is_day = true; _season(0)
 	seed(3)
 	var seen: Dictionary = {}
@@ -654,7 +655,7 @@ func _untermenues() -> void:
 	bi._more_btn.button_pressed = false; bi._refresh()
 	ok(not bi._sell_btn.is_visible_in_tree() and bi._upgrade_btn.is_visible_in_tree(), "Gebäude-Info: Verkaufen erst unter 'Mehr'")
 	bi._more_btn.button_pressed = true; bi._refresh()
-	ok(bi._sell_btn.is_visible_in_tree() and bi._desc_label.is_visible_in_tree() and bi._priority_slider != null and bi._filter_option != null and bi._rebuild_btn != null and bi._district_label != null, "'Mehr' zeigt den Rest")
+	ok(bi._sell_btn.is_visible_in_tree() and bi._desc_label.is_visible_in_tree() and bi._priority_slider != null and bi._filter_option != null and bi._district_label != null, "'Mehr' zeigt den Rest")
 	bi._more_btn.button_pressed = false; bi.hide()
 	# Einstellungen
 	GameState.toggle_pause()
@@ -672,6 +673,77 @@ func _untermenues() -> void:
 	ok(GameState.game_speed == 2.0 and GameState.is_playing(), "Tempo-Knopf wirkt")
 	GameState.set_game_speed(1.0)
 
+## Ausbaustufen (v16.44): eine Rechnung für alles, Ausbau als Baustelle, alte Spielstände
+func _stufen() -> void:
+	print("[TEST] == Ausbaustufen (v16.44)")
+	gc.call("start_new_game", "SMALL", "qa-seed", "QA")
+	# Preise: jede Stufe braucht eine Ware, die es erst in ihrer Epoche gibt, und wird teurer
+	var ab: Dictionary = {"PLANKS": 2, "STONE": 1}
+	for id in BuildingData.BUILDINGS:
+		var aus: String = str(BuildingData.BUILDINGS[id].get("produces", ""))
+		if aus != "": ab[aus] = mini(int(ab.get(aus, 99)), BuildingData.start_stufe(id))
+	var falsch: Array = []; var gezaehlt: int = 0
+	for id in BuildingData.GROESSE:
+		if not BuildingData.BUILDINGS.has(id): falsch.append(id); continue
+		for s in range(BuildingData.start_stufe(id) + 1, 6):
+			var k: Dictionary = BuildingData.ausbau_kosten(id, s); gezaehlt += 1
+			var neu: bool = false
+			for r in k:
+				if int(ab.get(r, 99)) > s: falsch.append("%s@%d braucht %s zu früh" % [id, s, r])
+				if int(ab.get(r, 99)) == s: neu = true
+			if not neu: falsch.append("%s@%d ohne neue Ware" % [id, s])
+			if BuildingData.ausbau_text(id, s) == "": falsch.append("%s@%d ohne Text" % [id, s])
+			var a: Dictionary = BuildingData.werte(id, s - 1); var b: Dictionary = BuildingData.werte(id, s)
+			if a.has("production_speed") and str(a["type"]) != "FARMHOUSE" and not is_equal_approx(float(b["production_speed"]), float(a["production_speed"]) * 2.0): falsch.append("%s@%d Ertrag" % [id, s])
+	ok(falsch.is_empty() and gezaehlt > 90, "%d Ausbauten: Preis, Ertrag und Text stimmen %s" % [gezaehlt, falsch])
+	for alt in BuildingData.FRUEHER: ok(BuildingEntity.from_type(alt, 1, 1).aussehen == alt, "%s heißt jetzt %s Stufe %d" % [alt, BuildingData.FRUEHER[alt][0], BuildingData.FRUEHER[alt][1]])
+	ok(BuildingEntity.from_type("QUATSCH@3", 1, 1) == null and BuildingEntity.from_type("HOUSE@99", 1, 1).level == 5, "Unsinnige Kennungen richten nichts an")
+	# Ausbau am Lager: Platz bleibt währenddessen, danach mehr
+	TechTreeSys.unlocked_epochs.append("EPOCH_2"); ok(TechTreeSys.get_epoch() == 2, "Epoche 2")
+	var lager: BuildingEntity = null; var hof: BuildingEntity = null
+	for b: BuildingEntity in BuildingSys.buildings:
+		if b.colony_id != 0: continue
+		if b.btype == "STORAGE" and lager == null: lager = b
+		if b.btype == "BUILDER" and hof == null: hof = b
+	var h: Vector2i = gc._find_free_tile_ring(lager.tile_x, lager.tile_y, gc.world, 2, 10)
+	var haus: BuildingEntity = BuildingSys.build_free("HOUSE", h.x, h.y, gc.world)
+	ResourceSys.resources = ResourceSys.resources.duplicate(); ResourceSys.resources["PLANKS"] = 0.0
+	ok(BuildingSys.ausbauen(lager) != "" and not lager.is_under_construction, "Ohne Material kein Ausbau")
+	ResourceSys.resources["PLANKS"] = 500.0; ResourceSys.resources["STONE"] = 500.0
+	ResourceSys.update_capacity(BuildingSys.buildings); var platz: float = ResourceSys.storage_capacity; var betten: int = BuildingSys.get_total_beds(0)
+	ok(BuildingSys.ausbauen(lager) == "" and BuildingSys.ausbauen(haus) == "" and BuildingSys.ausbauen(hof) == "", "Lager, Wohnhaus und Bauhof werden ausgebaut")
+	ResourceSys.update_capacity(BuildingSys.buildings)
+	ok(is_equal_approx(ResourceSys.storage_capacity, platz) and BuildingSys.get_total_beds(0) == betten and hof.laeuft(), "Währenddessen bleiben Platz, Betten und Bauleute")
+	ok(BuildingSys.ausbauen(lager) != "", "Kein zweiter Ausbau zugleich")
+	var mitten: BuildingEntity = BuildingEntity.deserialize(lager.serialize())
+	ok(mitten.is_rebuild and mitten.ziel_stufe == 2 and int(mitten.costs["PLANKS"]) == 60 and int(mitten.costs["STONE"]) == 40 and is_equal_approx(mitten.construction_work_needed, 60.0), "Laufender Ausbau übersteht Speichern und Laden")
+	for b in [lager, haus, hof]: b.delivered_resources = b.costs.duplicate(); b.construction_progress = b.construction_work_needed
+	gc.call("_process_construction", 0.1); ResourceSys.update_capacity(BuildingSys.buildings)
+	ok(lager.level == 2 and lager.name == "Großes Lager" and is_equal_approx(ResourceSys.storage_capacity, platz + 130.0), "Lager Stufe 2: %d Platz" % ResourceSys.storage_capacity)
+	ok(haus.level == 2 and haus.max_residents == 4 and hof.max_workers == 4 and hof.bautempo == 1.5, "Fachwerkhaus hat 4 Betten, Großer Bauhof 4 Plätze")
+	ok(BuildingSys.ausbau_hindernis(lager).contains("Eisenzeit"), "Stufe 3 wartet auf die Eisenzeit")
+	# Forschung darf den Ausbau nicht zurücksetzen (Fehler bis v16.43)
+	BuildingSys.recalculate_all_bonuses()
+	ok(lager.storage_capacity == 250.0 and haus.max_residents == 4, "Forschung setzt den Ausbau nicht zurück")
+	# Abbrechen gibt alles zurück
+	TechTreeSys.unlocked_epochs.append("EPOCH_3"); ResourceSys.resources["IRON_BARS"] = 50.0; ResourceSys.storage_capacity = 5000.0
+	BuildingSys.ausbauen(haus); haus.delivered_resources = {"STONE": 20.0}; var stein: float = ResourceSys.resources["STONE"]
+	ok(BuildingSys.ausbau_abbrechen(haus) and is_equal_approx(ResourceSys.resources["STONE"], stein + 20.0) and haus.level == 2 and not haus.is_under_construction, "Abbrechen: Material zurück, Haus bleibt Stufe 2")
+	# Hohe Stufen verlieren auch bei langen Schritten nichts
+	var saege: BuildingEntity = BuildingEntity.from_type("SAWMILL@5", 2, 2); ResourceSys.resources["WOOD"] = 5000.0; ResourceSys.storage_capacity = 90000.0
+	for i in saege.max_workers: saege.assign_worker(PopMgr.ferrets[i])
+	saege._process(30.0); var lang: float = saege.get_local_storage_total(); saege.local_storage = {}; saege.production_progress = 0.0
+	for i in 300: saege._process(0.1)
+	saege.remove_all_workers()
+	ok(lang > 100.0 and absf(lang - saege.get_local_storage_total()) <= lang * 0.05, "Sägewerk Stufe 5: %.0f Bretter in 30 s, egal wie groß die Schritte sind" % lang)
+	# Alte Spielstände
+	var d: Dictionary = BuildingEntity.from_type("STORAGE", 4, 4).serialize(); d.erase("ziel_stufe"); d["is_under_construction"] = false
+	d["id"] = "WAREHOUSE"; d["level"] = 1; var neu_: BuildingEntity = BuildingEntity.deserialize(d); ok(neu_.id == "STORAGE" and neu_.level == 3 and neu_.storage_capacity == 500.0, "Altes Warenlager wird Lager Stufe 3")
+	d["id"] = "QUARRY"; d["level"] = 3; ok(BuildingEntity.deserialize(d).level == 3, "Zwei alte Upgrades zählen als zwei Stufen")
+	d["level"] = 1; d["is_rebuild"] = true; d["is_under_construction"] = true; d["rebuild_target_id"] = "QUARRY_ADV"; d["costs"] = {"STONE": 5.0}
+	neu_ = BuildingEntity.deserialize(d); ok(neu_.is_rebuild and neu_.ziel_stufe == 3 and neu_.costs.has("STONE"), "Alter Umbau läuft als Ausbau auf Stufe 3 weiter")
+	neu_.ausbau_fertig(); ok(neu_.level == 3 and neu_.aussehen == "QUARRY_ADV", "und wird der Großsteinbruch")
+
 func _bauleiste() -> void:
 	print("[TEST] == Bauleiste (v16.25)")
 	gc.call("start_new_game", "SMALL", "qa-seed", "QA")
@@ -682,10 +754,8 @@ func _bauleiste() -> void:
 		for e in k["items"]:
 			if e in alle: doppelt.append(e)
 			alle.append(e)
-	var ziele: Array = BuildingData.REBUILDS.values().map(func(r): return str(r["target"]))   # nur per Umbau
 	var fehlt: Array = []; var ohne_bild: Array = []
 	for id in BuildingData.BUILDINGS:
-		if id in ziele: continue
 		if not id in alle: fehlt.append(id)
 		if not ResourceLoader.exists("res://assets/build_icons/%s.png" % id): ohne_bild.append(id)
 	ok(bm.KATEGORIEN.size() == 7 and fehlt.is_empty() and doppelt.is_empty(), "7 Kategorien, jedes Gebäude genau einmal (fehlt: %s, doppelt: %s)" % [fehlt, doppelt])

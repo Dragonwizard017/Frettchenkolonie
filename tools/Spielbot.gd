@@ -26,7 +26,7 @@ func _ready() -> void:
 		if k % 60 == 0: await get_tree().process_frame
 		if DayNight.day_count != tag: tag = DayNight.day_count; bericht()
 	print("ENDE ", zeit(), " echt %d s" % ((Time.get_ticks_msec() - start_ms) / 1000), " Epoche ", TechTreeSys.get_epoch(), " Kapitel ", GoalSys.chapter, " Meldungen ", melde)
-	print("ERTRAG ", ertrag); get_tree().quit()
+	print("AUSBAU ", ausbauten, " STUFEN ", BuildingSys.buildings.filter(func(b): return b.colony_id == 0 and BuildingData.GROESSE.has(b.id)).map(func(b): return "%s%d" % [b.id.left(6), b.level])); print("ERTRAG ", ertrag); get_tree().quit()
 func zeit() -> String: return "Tag %d, %d min" % [DayNight.day_count, int(t / 60.0)]
 func bericht() -> void:
 	var r: Dictionary = ResourceSys.resources; var arbeitslos: int = PopMgr.ferrets.filter(func(f): return f.assigned_building == null).size()
@@ -48,13 +48,39 @@ func planen() -> void:
 	if arbeit and t - letzte_arbeit > 90.0: mitarbeiten()
 	if BuildingSys.get_construction_sites().size() >= 2: return
 	var w: String = wunsch()
-	if w != "" and BuildingSys.can_build(w): setzen(w)
+	# Abwechselnd ausbauen und neu bauen, wie es jemand macht, der beides will
+	if not BuildingSys.buildings.any(func(b): return b.is_rebuild and b.colony_id == 0) and (w == "" or dran): 
+		if ausbauen(): dran = false; return
+	# Lager voll: erst die vorhandenen ausbauen, ein neues gleich auf der höchsten Stufe, die man bezahlen kann
+	if w == "STORAGE" and n("STORAGE") > 1:
+		var ep: int = TechTreeSys.get_epoch()
+		if ausbauen("STORAGE"): return
+		for s in range(ep, 1, -1):
+			if BuildingSys.can_build("STORAGE@%d" % s): w = "STORAGE@%d" % s; break
+	if w != "" and BuildingSys.can_build(w): setzen(w); dran = true
+var ausbauten: Dictionary = {}; var dran: bool = true
+## Baut wie ein Mensch aus: erst was klemmt (Lager, Betten), dann das Billigste, das zurückliegt.
+func ausbauen(nur: String = "") -> bool:
+	var beste: BuildingEntity = null; var wert: float = 1e9
+	for b: BuildingEntity in BuildingSys.buildings:
+		var auf: int = b.naechste_stufe()
+		if b.colony_id != 0 or auf == 0 or auf > TechTreeSys.get_epoch() or b.is_under_construction or (nur != "" and b.id != nur) or not ResourceSys.can_afford(BuildingData.ausbau_kosten(b.id, auf)): continue
+		var preis: float = 0.0; var k: Dictionary = BuildingData.ausbau_kosten(b.id, auf)
+		for r in k: preis += float(k[r])
+		if b.id == "STORAGE" or b.id == "CONSTRUCTION_YARD_1": preis *= 0.3
+		if b.id in ["SAWMILL", "LUMBERJACK", "QUARRY"]: preis *= 0.5
+		if preis < wert: wert = preis; beste = b
+	if beste != null and BuildingSys.ausbauen(beste) == "":
+		var s: String = "%s auf %d" % [beste.id, beste.ziel_stufe]; ausbauten[s] = int(ausbauten.get(s, 0)) + 1
+		if ausbauten[s] == 1: print("   [%s] Ausbau %s" % [zeit(), s])
+		return true
+	return false
 func wunsch() -> String:
 	var p: int = PopMgr.ferrets.size(); var frei: Array = TechTreeSys.get_unlocked_buildings(); var ep: int = TechTreeSys.get_epoch()
 	var plan: Array = [["LUMBERJACK", 1], ["BERRY_GATHERER", 1], ["WELL", 1], ["QUARRY", 1], ["HOUSE", 1], ["RESEARCH_HUT", 1], ["HOUSE", 2], ["RESEARCH_HUT", 1], ["GATHERING_PLACE", 1]]
 	if p >= 8: plan += [["BERRY_GATHERER", 2], ["LUMBERJACK", 2], ["WELL", 2], ["SAWMILL", 1], ["FORESTER", 1]]
 	if BuildingSys.get_total_beds(0) - p <= 1: plan.append(["HOUSE", n("HOUSE") + 1])
-	if ResourceSys.get_total_stored() > ResourceSys.storage_capacity * 0.8: plan.append(["LARGE_STORAGE" if "LARGE_STORAGE" in frei else "STORAGE", n("LARGE_STORAGE" if "LARGE_STORAGE" in frei else "STORAGE") + 1])
+	if ResourceSys.get_total_stored() > ResourceSys.storage_capacity * 0.8: plan.append(["STORAGE", n("STORAGE") + 1])
 	# wie ein aufmerksamer Mensch: Wasser leer -> noch ein Brunnen oder eine Pumpe, solange es Leute dafür gibt
 	if ResourceSys.water < p * 2.0 and p >= 7:
 		var wo: String = "WATER_PUMP" if "WATER_PUMP" in frei else "WELL"
@@ -62,12 +88,13 @@ func wunsch() -> String:
 	if p >= 9:                                              # Engpass sehen und nachbauen
 		for q in [["STONE", "QUARRY", 7.0], ["WOOD", "LUMBERJACK", 7.0], ["PLANKS", "SAWMILL", 12.0]]:
 			if float(ResourceSys.resources[q[0]]) < 40.0 and n(q[1]) < ceili(p / float(q[2])) and n(q[1], false) == n(q[1]): plan.insert(0, [q[1], n(q[1]) + 1])
+	if ep >= 3: plan += [["IRON_MINE", 1], ["COAL_MINE", 1], ["SMELTER", 1]]
 	if p >= 11: plan += [["WORKSHOP", 1], ["RESEARCH_HUT", 2]]
 	if ep >= 2: plan += [["COOKHOUSE", 1], ["FARMHOUSE", 1], ["TAVERN", 1], ["RESERVOIR", 1], ["WATER_PUMP", 1], ["GARDEN", 1], ["HUNTER_HUT", 1], ["BATHHOUSE", 1]]
 	if PopMgr.food_days(0) < 1.5 and p > 8: plan.append(["GARDEN" if "GARDEN" in frei else "BERRY_GATHERER", ceili(p / 5.0)])
-	if ep >= 3: plan += [["IRON_MINE", 1], ["COAL_MINE", 1], ["SMELTER", 1], ["RESEARCH_HUT", 3], ["THEATER", 1], ["WAREHOUSE", 1]]
-	if ep >= 4: plan += [["STATION", 1], ["BLAST_FURNACE", 1], ["DEPOT", 1], ["MACHINE_FACTORY", 1], ["OBSERVATORY", 1]]
-	if ep >= 5: plan += [["STATUE", 1]]
+	if ep >= 3: plan += [["SMELTER", 2], ["RESEARCH_HUT", 3], ["THEATER", 1]]
+	if ep >= 4: plan += [["STATION", 1], ["BLAST_FURNACE", 1], ["DEPOT", 1], ["OBSERVATORY", 1]]
+	if ep >= 5: plan += [["MACHINE_FACTORY", 1], ["STATUE", 1]]
 	for q in plan:
 		if q[0] in frei and n(q[0]) < int(q[1]): return q[0]
 	return ""
@@ -103,8 +130,8 @@ func setzen(id: String) -> void:
 func mitarbeiten() -> void:
 	letzte_arbeit = t; var knapp: String = ""; var wenig: float = 1e9; var wo: BuildingEntity = null
 	for b in BuildingSys.buildings:
-		if b.is_under_construction or not InteriorData.WAREN.has(b.id): continue
-		for w in InteriorData.WAREN[b.id]:
+		if b.is_under_construction or not InteriorData.WAREN.has(b.aussehen): continue
+		for w in InteriorData.WAREN[b.aussehen]:
 			var da: float = ResourceSys.science if w == "SCIENCE" else float(ResourceSys.resources.get(w, 1e6))
 			if w == "SCIENCE": da *= 0.3
 			if da < wenig and float(WorkRewards.moeglich(b, w)["menge"]) > 0.0: wenig = da; knapp = w; wo = b

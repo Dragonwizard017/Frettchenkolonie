@@ -260,7 +260,7 @@ func _assign_homes(cid: int, cf: Array) -> void:
 		if fe.home != null: continue
 		for b in BuildingSys.buildings:
 			var be: BuildingEntity = b
-			if be.btype != "HOUSING" or be.is_under_construction: continue
+			if be.btype != "HOUSING" or not be.laeuft(): continue
 			if be.colony_id != cid: continue
 			if be.residents.size() < be.max_residents:
 				be.residents.append(fe)
@@ -326,7 +326,7 @@ func _balance_staff(cid: int, cf: Array) -> void:
 	var supplied: Dictionary = {}       # Rohstoff -> schon ein besetzter Betrieb
 	for b in BuildingSys.buildings:
 		var be: BuildingEntity = b
-		if be.colony_id != cid or be.is_under_construction or be.max_workers <= 0 or be.btype in NO_STAFF_TYPES: continue
+		if be.colony_id != cid or not be.laeuft() or be.max_workers <= 0 or be.btype in NO_STAFF_TYPES: continue
 		if not be.assigned_workers.is_empty():
 			if _is_vital(be): supplied[be.collects_resource] = true
 		elif be.get_effective_worker_cap() > 0:
@@ -362,7 +362,7 @@ func _assign_work(cid: int, cf: Array) -> void:
 		var best_pri: int = -1
 		for b in BuildingSys.buildings:
 			var be: BuildingEntity = b
-			if be.is_under_construction: continue
+			if not be.laeuft(): continue
 			if be.colony_id != cid: continue
 			if be.btype in ["STORAGE","HAPPINESS","DECO","GRAVEYARD","HOUSING"]: continue
 			if be.assigned_workers.size() >= be.get_effective_worker_cap(): continue
@@ -463,7 +463,7 @@ func _try_grow(cid: int) -> void:
 	for b in BuildingSys.buildings:
 		var be: BuildingEntity = b
 		if be.colony_id != cid: continue
-		if be.btype == "HOUSING" and not be.is_under_construction:
+		if be.btype == "HOUSING" and be.laeuft():
 			if be.residents.size() < be.max_residents:
 				be.residents.append(f)
 				f.home = be; break

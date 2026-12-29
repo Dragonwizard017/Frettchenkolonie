@@ -113,7 +113,7 @@ func _simulate_step(step: float) -> void:
 		if tile.get("is_water_source", false) and (lvl < POND_LEVEL or float(tile.get("height", 0.0)) <= 0.0): _delta[idx] += source_rate * step
 		if lvl <= MIN_FLOW: continue
 		var surface: float = float(tile.get("height", 0.0)) + lvl
-		var retention: float = (DAM_RETENTION - TechTreeSys.get_global_bonus("dam_retention_bonus")) if _has_dam(tile) else 1.0
+		var retention: float = (DAM_RETENTION - TechTreeSys.get_global_bonus("dam_retention_bonus")) * pow(0.8, (tile["building"] as BuildingEntity).level - 1) if _has_dam(tile) else 1.0
 		retention = clampf(retention, 0.05, 1.0)
 		for d in NEIGHBORS:
 			_flow_to(x, y, x + d.x, y + d.y, lvl, surface, retention, step, idx)
