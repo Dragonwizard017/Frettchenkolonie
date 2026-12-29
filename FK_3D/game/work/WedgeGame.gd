@@ -52,7 +52,7 @@ func _neuer_block() -> void:
 	for i in KEILE:
 		var k: Node3D = teil("Keil", _block); _keile.append(k)
 	_block.position.x = -1.5
-	create_tween().tween_property(_block, "position:x", 0.0, 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	bewegung().tween_property(_block, "position:x", 0.0, 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	_pause = 0.4
 
 func schritt(dt: float) -> void:
@@ -91,7 +91,7 @@ func _sprung() -> void:
 
 func _teilen() -> void:
 	var alt: Node3D = _block; _block = null; _keile = []
-	var tw: Tween = create_tween()
+	var tw: Tween = bewegung()
 	tw.tween_property(alt.get_child(0), "position:z", 0.22, 0.3); tw.parallel().tween_property(alt.get_child(1), "position:z", -0.22, 0.3)
 	tw.tween_property(alt, "position:x", 1.9, 0.45); tw.tween_callback(alt.queue_free)
 	if geschafft >= bloecke: fertig = true

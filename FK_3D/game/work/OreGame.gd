@@ -70,10 +70,10 @@ func _klopfen() -> void:
 		_wort = "Erz gefunden!"; gefunden += 1; klang.emit("anvil", 1.35)
 		var s: Node3D = _steine[wahl]; s.queue_free()
 		var e: Node3D = teil("Erz"); e.position = _ort(wahl); e.scale = Vector3.ONE * 1.3
-		var tw: Tween = create_tween(); tw.tween_interval(0.35)
+		var tw: Tween = bewegung(); tw.tween_interval(0.35)
 		tw.tween_callback(func(): werfen(e, Vector3(e.position.x * 0.6, -1.05, 0.75), 0.35, 0.6))
 		_stein(wahl); (_steine[wahl] as Node3D).scale = Vector3.ONE * 0.05
-		create_tween().tween_property(_steine[wahl], "scale", Vector3(1, 1, 0.8), 0.5).set_delay(0.9)
+		bewegung().tween_property(_steine[wahl], "scale", Vector3(1, 1, 0.8), 0.5).set_delay(0.9)
 		for p in _ringe: (_ringe[p] as Node).queue_free()
 		_ringe.clear()
 		if gefunden >= ziel_anzahl: fertig = true

@@ -131,4 +131,7 @@ func _process(_dt: float) -> void:
 		oben = maxf(spalte.get_global_rect().position.y, UITheme.free_top(self) + 8.0); x = spalte.get_global_rect().position.x - WEIT - 8.0      # zu wenig Platz darunter: daneben
 	var platz: float = maxf(80.0, (vp.y if _fp else UITheme.free_bottom(self)) - oben - 110.0)
 	_rollen.custom_minimum_size.y = minf(platz, _inhalt.get_combined_minimum_size().y)
+	var hud: Node = get_node_or_null("../HUD")                          # aufgeklappte Liste (Kolonie, Welt, Waren): daneben ausweichen, sonst fängt die Testliste deren Klicks ab
+	var auf: Rect2 = hud.call("popup_rect") if hud != null and not _fp else Rect2()
+	if auf.has_area() and auf.intersects(Rect2(x, oben, WEIT, _box.size.y)): x = auf.position.x - WEIT - 8.0
 	_box.size = Vector2(WEIT, 0.0); _box.position = Vector2(x, oben)

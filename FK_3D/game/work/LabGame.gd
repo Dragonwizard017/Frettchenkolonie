@@ -98,7 +98,7 @@ func _giessen() -> void:
 
 func _farbe(c: Color) -> void:
 	var m: StandardMaterial3D = _suppe.material_override
-	create_tween().tween_method(func(x: Color): m.albedo_color = x; m.emission = x, m.albedo_color, m.albedo_color.lerp(c, 0.75), 0.4)
+	bewegung().tween_method(func(x: Color): m.albedo_color = x; m.emission = x, m.albedo_color, m.albedo_color.lerp(c, 0.75), 0.4)
 
 func _rauch(c: Color) -> void:
 	var m: StandardMaterial3D = (_dampf.mesh as BoxMesh).material; m.albedo_color = c; m.emission = c; _dampf.restart()

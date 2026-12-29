@@ -97,4 +97,4 @@ func _fliegen(dt: float) -> void:
 		_neue(i); return
 	_wort = "Knapp daneben" if unruhe < 0.8 else "Zu hastig gezielt"; klang.emit("pick", 0.7)
 	n.position = nach + Vector3(0, 0, -0.45)
-	create_tween().tween_callback(n.queue_free).set_delay(1.2)
+	bewegung().tween_callback(n.queue_free).set_delay(1.2)

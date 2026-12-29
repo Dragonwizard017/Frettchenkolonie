@@ -59,7 +59,7 @@ func _werfen(f: Vector2) -> void:
 	var d: float = f.distance_to(PFLOECKE[ziel]); var hit: bool = d < 0.105 * leicht
 	var hin: Vector3 = Vector3(PFLOECKE[ziel].x, 0.060 + 0.036 * mini(6, int(_stand[ziel])), PFLOECKE[ziel].y) if hit else Vector3(f.x, 0.025, f.y)
 	if hit: _stand[ziel] = int(_stand[ziel]) + 1
-	create_tween().tween_property(n, "rotation:y", 7.0, FLUG); werfen(n, hin, 0.55, FLUG); _flug = FLUG; _landung = [d, hin]
+	bewegung().tween_property(n, "rotation:y", 7.0, FLUG); werfen(n, hin, 0.55, FLUG); _flug = FLUG; _landung = [d, hin]
 
 func _gelandet(d: float, wo: Vector3) -> void:
 	if d < 0.105 * leicht: punkte += 1.0; _wort = "Treffer!"; klang.emit("anvil", 1.6); _freude.position = wo + Vector3(0, 0.3, 0); _freude.restart()

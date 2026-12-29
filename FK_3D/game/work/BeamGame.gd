@@ -86,5 +86,5 @@ func _landen() -> void:
 	else:
 		_wort = "Daneben!"; klang.emit("chop", 0.6)
 		var n: Node3D = _balken; werfen(n, Vector3(_wurf + 0.2, -0.2, 0.7), 0.25, 0.5, n.queue_free)
-		create_tween().tween_property(n, "rotation:z", 2.0, 0.5)
+		bewegung().tween_property(n, "rotation:z", 2.0, 0.5)
 	_balken = null; _nr += 1; _pause = 0.3

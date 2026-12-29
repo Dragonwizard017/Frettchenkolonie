@@ -91,7 +91,7 @@ func _schneiden() -> void:
 	if (schalen[i] as Array).is_empty():
 		_wort = "Schale fertig!"; klang.emit("hammer", 1.6)
 		var fort: Array = _voll[i]; _voll[i] = []
-		var tw: Tween = create_tween(); tw.tween_interval(0.45)
+		var tw: Tween = bewegung(); tw.tween_interval(0.45)
 		for w in fort: tw.tween_callback((w as Node).queue_free)
 		_bestellen(i)
 

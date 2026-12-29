@@ -54,6 +54,37 @@ func _inhalt(p: Probe) -> void:
 		ok(str(punkt.get("text", "")).length() > 5, "%s: Punkt hat einen Text" % p.id)
 		if punkt.has("wo"): ok(p.kachel_von(str(punkt["wo"])).x >= 0, "%s: Ort \"%s\" gibt es in der Welt" % [p.id, punkt["wo"]])
 
+## Echte Mausklicks: Die Testliste darf die aufgeklappten Listen rechts nicht verdecken, und ein Klick zählt auch, wenn sich das Fenster gerade auffrischt
+func _maus(p: Vector2, an: bool) -> void:
+	p = get_viewport().get_final_transform() * p
+	var m := InputEventMouseMotion.new(); m.position = p; m.global_position = p; Input.parse_input_event(m)
+	var e := InputEventMouseButton.new(); e.button_index = MOUSE_BUTTON_LEFT; e.pressed = an; e.position = p; e.global_position = p
+	Input.parse_input_event(e); Input.flush_buffered_events()
+
+func _klick(c: Control) -> void:
+	var p: Vector2 = c.get_global_rect().get_center(); _maus(p, true); await bilder(2); _maus(p, false); await bilder(3)
+
+func _knoepfe(n: String, tafel: ProbePanel) -> void:
+	var hud: Control = main.find_child("HUD", true, false) as Control; var zu: Array = []
+	for k in hud._items:
+		if not FeatureGate.is_open(str(hud._items[k]["panel"])): continue
+		hud.open_group(str(hud._items[k]["gruppe"])); await bilder(3)
+		if hud.popup_rect().intersects(tafel._box.get_global_rect()): zu.append(k + " verdeckt")
+		await _klick(hud._items[k]["btn"])
+		var f: Control = hud.get_node("../" + str(hud._items[k]["panel"]))
+		if not f.visible: zu.append(k)
+		MenuManager.close_all(); hud.close_popups(); await bilder(2)
+	ok(zu.is_empty(), "%s: alle Fenster gehen per Mausklick auf %s" % [n, zu])
+	if ColonySys.player_count() < 2: return
+	var kf: Control = hud.get_node("../ColonyPanel"); kf.call("open"); await bilder(3)
+	var b: Button = null
+	for q in kf.find_children("*", "Button", true, false):
+		if (q as Button).text == "Anzeigen" and not (q as Button).is_queued_for_deletion(): b = q
+	var vor: int = ColonySys.active_id; var ort: Vector2 = b.get_global_rect().get_center()
+	_maus(ort, true); await bilder(2); GameState.hud_update_requested.emit(); await bilder(2); _maus(ort, false); await bilder(3)
+	ok(ColonySys.active_id != vor, "%s: Klick auf „Anzeigen“ zählt auch mitten im Auffrischen" % n)
+	ColonySys.set_active(vor); MenuManager.close_all(); await bilder(3)
+
 func _pruefen(p0: Probe) -> void:
 	var knopf: Button = main.find_child("Probe_" + p0.id, true, false) as Button
 	ok(knopf != null, "%s: Knopf im Hauptmenü" % p0.id)
@@ -69,6 +100,7 @@ func _pruefen(p0: Probe) -> void:
 	(tafel.find_child("Los", true, false) as Button).pressed.emit(); await bilder(4)
 	ok(tafel._box.visible, "%s: Testliste ist zu sehen" % p.id)
 	await bild(p.id + "_2_liste")
+	await _knoepfe(p.id, tafel)
 	var player: PlayerController = gc.player
 	var i: int = 0
 	for x in p.liste():

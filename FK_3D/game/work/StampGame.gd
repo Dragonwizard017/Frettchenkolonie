@@ -58,7 +58,7 @@ func _neuer() -> void:
 	var z: Node3D = teil("Anliegen_%d" % bild_, _antrag); z.position = Vector3(0, 0.014, -0.085)
 	if gesiegelt: teil("Siegel", _antrag).position = Vector3(0.115, 0.012, 0.135)
 	_antrag.position = PLATZ + Vector3(-0.95, 0.02, 0.05); _antrag.rotation.y = 0.5
-	create_tween().tween_property(_antrag, "position", PLATZ, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT); create_tween().tween_property(_antrag, "rotation:y", zufall.randf_range(-0.10, 0.10), 0.22)
+	bewegung().tween_property(_antrag, "position", PLATZ, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT); bewegung().tween_property(_antrag, "rotation:y", zufall.randf_range(-0.10, 0.10), 0.22)
 	_liegt = 0.0; geduld = 1.0; _wort = str(WORUM[bild_]) + ", bitte!"; klang.emit("rustle", 1.4); _buerger()
 
 ## Der Bürger dazu steht hinter dem Tisch
@@ -110,4 +110,4 @@ func _aufdruck() -> void:
 func _weg_damit() -> void:
 	var a: Node3D = _antrag; _antrag = null
 	if a == null: return
-	create_tween().tween_property(a, "position", PLATZ + Vector3(1.05, 0.02, -0.05), 0.24); create_tween().tween_callback(a.queue_free).set_delay(0.26)
+	bewegung().tween_property(a, "position", PLATZ + Vector3(1.05, 0.02, -0.05), 0.24); bewegung().tween_callback(a.queue_free).set_delay(0.26)

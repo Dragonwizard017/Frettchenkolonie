@@ -22,6 +22,7 @@ func bis(f: Callable, sek: float) -> bool:
 func ruhe(sek: float) -> void: await bis(func(): return false, sek)
 
 func _ready() -> void:
+	Vormacher.aus = true                                                 # Minispiele starten sofort, ohne Anleitung
 	Engine.max_fps = 60
 	var a: PackedStringArray = OS.get_cmdline_user_args()
 	if a.size() >= 3 and a[0] == "gast":
@@ -750,7 +751,9 @@ func _gastgeber() -> void:
 	var pids: Array = [_starte(netz.code, 1), _starte(netz.code, 2)]
 	await bis(func(): return netz.spieler.size() == 3 and netz.spieler[1]["bereit"] and netz.spieler[2]["bereit"], 60.0)
 	ok(netz.spieler.size() == 3, "Zwei Gäste sind beigetreten"); await ruhe(2.0)
-	ok(netz._figuren.size() == 2 and (netz._figuren[1] as Node3D).visible, "Der Gastgeber sieht beide Frettchen")
+	# Nicht nach der Uhr: Auf einem beschäftigten Rechner ist Gast 1 sonst gerade in einem Haus und deshalb zu Recht nicht zu sehen
+	var beide: Callable = func(): return netz._figuren.size() == 2 and netz._figuren.values().all(func(m): return (m as Node3D).visible)
+	ok(await bis(beide, 15.0), "Der Gastgeber sieht beide Frettchen")
 	ok((netz._figuren[1] as Node3D).find_child("Name", true, false).text.begins_with("Gast"), "Mit Namen darüber")
 	# Störer in der Rolle eines Gastes: nichts davon darf etwas bewirken
 	var vor: int = BuildingSys.buildings.size(); var alt: Dictionary = netz.spieler[1].duplicate()

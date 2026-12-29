@@ -55,6 +55,7 @@ func schritt() -> void:
 	if film: await bild()
 
 func _ready() -> void:
+	Vormacher.aus = true                                                 # Minispiele starten sofort, ohne Anleitung
 	var a := OS.get_cmdline_user_args()
 	if a.size() > 0: ordner = a[0]
 	film = a.size() > 2 and a[2] == "film"

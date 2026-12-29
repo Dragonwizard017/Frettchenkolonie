@@ -71,6 +71,6 @@ func schritt(dt: float) -> void:
 	if absf(x - topf_x(ziel)) < TREFFER * leicht:
 		gelandet += 1; _voll[ziel] = true; _wort = "Sitzt!"; klang.emit("dig", 1.5); _erde.position = Vector3(topf_x(ziel), 0.24, 0.0); _erde.restart()
 		var k: Node3D = teil("Keimling"); k.position = Vector3(topf_x(ziel), 0.215, 0.0); k.scale = Vector3.ONE * 0.05; _keime.append(k)
-		create_tween().tween_property(k, "scale", Vector3.ONE * 1.5, 0.6).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		bewegung().tween_property(k, "scale", Vector3.ONE * 1.5, 0.6).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	else:
 		_wort = "Im falschen Topf" if range(N).any(func(i): return absf(x - topf_x(i)) < TREFFER) else "Daneben"; klang.emit("rustle", 0.7)

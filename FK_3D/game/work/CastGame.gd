@@ -78,7 +78,7 @@ func _neue_form() -> void:
 	var hb: float = halbe_breite(strich)
 	for q in [-1.0, 1.0]: _klotz(Vector3(0.075, 0.012, 0.012), Vector3(q * (hb + 0.045), SOCKEL + strich, TIEF * 0.5 + 0.006), stoff(Color("fff4c8"), 1.0))
 	_klotz(Vector3(hb * 2.0, 0.006, 0.006), Vector3(0, SOCKEL + strich, TIEF * 0.5), stoff(Color(1.0, 0.96, 0.78, 0.65), 0.0, true))
-	create_tween().tween_property(_kasten, "position:x", 0.0, 0.5).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	bewegung().tween_property(_kasten, "position:x", 0.0, 0.5).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	_fuellen()
 
 func _klotz(g: Vector3, ort: Vector3, m: Material) -> MeshInstance3D:
@@ -114,10 +114,10 @@ func _fertig() -> void:
 	var weg: float = absf(stand - strich) / leicht; var q: float = clampf(1.0 - (weg - 0.012) / 0.060, 0.0, 1.0); _punkte += q
 	_wort = "Genau getroffen!" if q > 0.95 else ("Gut gegossen" if q > 0.6 else ("Zu voll" if stand > strich else "Zu wenig"))
 	klang.emit("anvil", 0.8 + 0.5 * q)
-	var k: Node3D = _kasten; var tw: Tween = create_tween(); tw.tween_property(k, "position:x", -1.7, 0.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN); tw.tween_callback(k.queue_free)
+	var k: Node3D = _kasten; var tw: Tween = bewegung(); tw.tween_property(k, "position:x", -1.7, 0.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN); tw.tween_callback(k.queue_free)
 	if q > 0.4:                                                          # fertiger Barren kommt rechts auf den Stapel
 		var b := BoxMesh.new(); b.size = Vector3(0.24, 0.065, 0.11); var n: MeshInstance3D = form(b, stoff(Color("f07818"), 0.6), Vector3(0, 0.3, 0.1))
 		werfen(n, Vector3(1.02 + 0.13 * (_kisten % 2), 0.035 + 0.068 * (_kisten / 2), 0.16), 0.30, 0.6); _kisten += 1
-		var m: StandardMaterial3D = n.material_override; var t2: Tween = create_tween().set_parallel(); t2.tween_property(m, "albedo_color", Color("7f8a93"), 2.5); t2.tween_property(m, "emission_energy_multiplier", 0.0, 2.5)
+		var m: StandardMaterial3D = n.material_override; var t2: Tween = bewegung().set_parallel(); t2.tween_property(m, "albedo_color", Color("7f8a93"), 2.5); t2.tween_property(m, "emission_energy_multiplier", 0.0, 2.5)
 	if _nr >= anzahl: fertig = true
 	else: _neue_form()

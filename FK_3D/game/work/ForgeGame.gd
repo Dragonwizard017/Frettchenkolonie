@@ -82,6 +82,6 @@ func _schlagen() -> void:
 
 func _fertiges() -> void:                                                # ein Werkzeug ist fertig und fliegt auf den Stapel
 	var n: Node3D = teil(str(STUECKE[_werke.size() % STUECKE.size()])); _werke.append(n); n.scale = Vector3.ONE * 0.7; n.position = Vector3(0, 0.1, 0)
-	werfen(n, Vector3(0.62, 0.02 + 0.05 * _werke.size(), -0.12), 0.25, 0.5); create_tween().tween_property(n, "rotation:z", 1.5, 0.5)
+	werfen(n, Vector3(0.62, 0.02 + 0.05 * _werke.size(), -0.12), 0.25, 0.5); bewegung().tween_property(n, "rotation:z", 1.5, 0.5)
 	_wort = "Werkzeug fertig!"
 	for t in _teile: (t as Node3D).scale = Vector3.ONE

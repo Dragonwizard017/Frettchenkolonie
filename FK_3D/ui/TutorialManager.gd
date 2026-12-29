@@ -55,7 +55,7 @@ const STEPS_BASIC: Array = [
 	 "text": "Drücke [F], um die Perspektive eines einzelnen Frettchens zu sehen! Du kannst dort herumlaufen, Bäume fällen und Beeren pflücken: Stell dich davor und drücke [E]. Probier's jetzt!",
 	 "wait_for": "fp_mode_entered"},
 	{"title": "Hinein in die Häuser",
-	 "text": "Fast jedes Gebäude hat eine Tür: Lauf einfach darauf zu und hindurch. Drinnen leuchtet der Arbeitsplatz, dort packst du mit [E] selbst mit an. Eine gute Runde bringt etwa so viel wie eine Minute Arbeit des ganzen Gebäudes."},
+	 "text": "Fast jedes Gebäude hat eine Tür: Lauf einfach darauf zu und hindurch. Drinnen leuchtet der Arbeitsplatz, dort packst du mit [E] selbst mit an. Beim ersten Mal mache ich dir jedes Minispiel in Zeitlupe vor und zeige, was deine Hand tun muss. Mit [H] siehst du es jederzeit noch einmal. Eine gute Runde bringt etwa so viel wie eine Minute Arbeit des ganzen Gebäudes."},
 	{"title": "Willkommen zurück!",
 	 "text": "Mit [ESC] oder erneut [F] kommst du zurück zur Kolonie-Ansicht. Dein Frettchen merkt sich seine Position."},
 	{"title": "Dein Frettchen personalisieren",
@@ -182,6 +182,14 @@ static func mark_done(track: String) -> void:
 static func reset_progress() -> void:
 	var cf := ConfigFile.new()
 	cf.save(CFG_PATH)   # leere Datei = nichts erledigt
+
+## Alle Minispiele beim nächsten Mal wieder vormachen (Pause-Menü, Hilfe & Tutorial)
+static func reset_spiele() -> void:
+	var cf := ConfigFile.new()
+	if cf.load(CFG_PATH) != OK or not cf.has_section("done"): return
+	for k in cf.get_section_keys("done"):
+		if k.begins_with("spiel_"): cf.erase_section_key("done", k)
+	cf.save(CFG_PATH)
 
 func is_running() -> bool:
 	return visible
