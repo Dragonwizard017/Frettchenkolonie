@@ -534,12 +534,16 @@ func _abgleich() -> void:
 	var platz: Vector2i = gc.guter_platz([]); gc.gruenden_fuer(3, "Dorf von Tom", platz.x, platz.y)
 	netz.runde = 5.0; netz.eroeffnen("Leander", "", false, PORT + 13); await bis(func(): return netz.stand == "drin", 5.0); var pid: int = _starte(netz.code, 6)
 	await bis(func(): return netz.spieler.size() == 2 and netz.spieler.values()[-1]["bereit"], 60.0); var g1: int = netz.spieler.keys().max(); netz.erlauben(g1, true); GameState.set_game_speed(3.0)
+	# Während verglichen wird, baut der Gastgeber aus: Baustelle, Stufe und Werte müssen beim Gast genauso ankommen
+	var hf: BuildingEntity = BuildingSys.buildings.filter(func(q): return q.id == "LUMBERJACK" and q.colony_id == 0)[0]
+	ok(Auftraege.tun("ausbauen", [hf.tile_x, hf.tile_y]) and hf.is_rebuild, "Gastgeber beginnt einen Ausbau")
 	# Kaputte Bitten um Ausbesserung
 	var vor: int = BuildingSys.buildings.size()
 	for w in [[], [99, [1]], [1, "x"], [1, [{}, null, -5, 99999999]], [2, ["x"]], [7, [-1, 9999, "a"]], "quatsch", [0, ["gibtesnicht"]]]:
 		var x := PackedByteArray([g1, Mehrspieler.P_FEHLT]); x.append_array(var_to_bytes(w)); netz._vom_gast(x)
 	var gross := PackedByteArray([g1, Mehrspieler.P_FEHLT]); gross.resize(20000); netz._vom_gast(gross); ok(BuildingSys.buildings.size() == vor and netz.stand == "drin", "Kaputte Bitten um Ausbesserung schaden nicht")
 	await bis(func(): return not _lade(DATEI % 6).is_empty(), 100.0); var g: Dictionary = _lade(DATEI % 6)
+	ok(hf.level == 2 and not hf.is_rebuild, "Der Ausbau ist unterwegs fertig geworden")
 	if g.is_empty(): ok(false, "Gast hat keinen Bericht geschickt")
 	else:
 		print("       ", g)

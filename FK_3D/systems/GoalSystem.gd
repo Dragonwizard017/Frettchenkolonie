@@ -27,6 +27,8 @@ const CHAPTERS: Array = [
 	 "reward": {"PLANKS": 40, "TOOLS": 10}, "science": 80,
 	 "goals": [
 		{"id": "EPOCH_2", "icon": "🔬", "title": "Dorfzeit erreichen", "hint": "Forschen, dann unten links in der Bauleiste aufsteigen", "type": "epoch", "count": 2},
+		{"id": "SAWMILL", "icon": "🪚", "title": "Sägewerk bauen", "hint": "Macht aus Holz Bretter", "type": "building", "target": "SAWMILL"},
+		{"id": "AUSBAU", "icon": "⬆️", "title": "Ein Gebäude ausbauen", "hint": "Anklicken, dann Ausbauen: Stufe 2 schafft doppelt so viel", "type": "ausbau", "count": 1},
 		{"id": "FIELDS", "icon": "🌾", "title": "6 Felder anlegen", "hint": "Braucht einen Bauernhof", "type": "fields", "count": 6},
 		{"id": "COOKHOUSE", "icon": "🍲", "title": "Kochhaus bauen", "hint": "Gekochtes macht länger satt", "type": "building", "target": "COOKHOUSE"},
 		{"id": "FOOD_150", "icon": "📦", "title": "150 Essen im Vorrat", "hint": "Beeren und alle Gerichte zählen", "type": "food", "count": 150}]},
@@ -224,7 +226,8 @@ func _progress(g: Dictionary) -> float:
 			for b in BuildingSys.buildings:
 				var be: BuildingEntity = b
 				if ColonySys.is_npc(be.colony_id) or ColonySys.fremd(be.colony_id) or be.is_under_construction: continue
-				if be.id == want or be.id == want + "_ADV": return 1.0
+				if be.id == want: return 1.0
+		"ausbau": return float(BuildingSys.buildings.filter(func(b): return b.level > BuildingData.start_stufe(b.id) and not ColonySys.is_npc(b.colony_id) and not ColonySys.fremd(b.colony_id)).size())
 		"population": return float(PopMgr.get_count(ColonySys.active_id))
 		"population_all": return float(PopMgr.ferrets.filter(func(f): return not ColonySys.fremd((f as FerretEntity).colony_id)).size())
 		"epoch": return float(TechTreeSys.get_epoch())

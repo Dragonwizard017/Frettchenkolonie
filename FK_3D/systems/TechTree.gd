@@ -43,9 +43,9 @@ const NODES: Dictionary = {
 		"effects": [{"type":"bstat","building":"LUMBERJACK","field":"production_speed","mode":"mult","value":0.15}]
 	},
 	"FORESTRY_2": {
-		"name": "Effiziente Stämme", "icon": "🪵", "desc": "Die ersten Sägeblätter verarbeiten Stämme spürbar schneller zu Brettern.",
+		"name": "Gutes Handwerk", "icon": "🪵", "desc": "Mit eingespielten Handgriffen fertigt die Werkstatt spürbar schneller.",
 		"section": "FORESTRY", "tier": 2, "epoch": 1, "cost": 20, "requires_node": "FORESTRY_1",
-		"effects": [{"type":"bstat","building":"SAWMILL","field":"production_speed","mode":"mult","value":0.15}]
+		"effects": [{"type":"bstat","building":"WORKSHOP","field":"production_speed","mode":"mult","value":0.15}]
 	},
 	"FORESTRY_3": {
 		"name": "Dichte Pflanzung", "icon": "🌱", "desc": "Die Försterei pflanzt in einem größeren Radius neue Setzlinge und hält den Wald weiträumiger am Leben.",
@@ -78,9 +78,9 @@ const NODES: Dictionary = {
 		"effects": [{"type":"global","key":"wood_regen_speed","value":0.15}]
 	},
 	"FORESTRY_9": {
-		"name": "Automatisierte Werkstatt", "icon": "🏭", "desc": "Fließbänder und Maschinenkraft erlauben es, die Werkstatt zu einer modernen Großwerkstatt umzubauen.",
+		"name": "Automatisierte Werkstatt", "icon": "🏭", "desc": "Fließbänder und Maschinenkraft beschleunigen die Werkstatt noch einmal deutlich.",
 		"section": "FORESTRY", "tier": 9, "epoch": 4, "cost": 70, "requires_node": "FORESTRY_8",
-		"effects": [{"type":"rebuild","building":"WORKSHOP"}]
+		"effects": [{"type":"bstat","building":"WORKSHOP","field":"production_speed","mode":"mult","value":0.25}]
 	},
 	"FORESTRY_10": {
 		"name": "Meister der Forstwirtschaft", "icon": "🌳", "desc": "Nachhaltige Forstwirtschaft im industriellen Maßstab steigert die Leistung aller holzbezogenen Gebäude spürbar.",
@@ -108,9 +108,9 @@ const NODES: Dictionary = {
 		"effects": [{"type":"bstat","building":"QUARRY","field":"production_speed","mode":"mult","value":0.2}]
 	},
 	"MINING_5": {
-		"name": "Bergbau-Zunft", "icon": "🏅", "desc": "Eine organisierte Zunft mit festen Schichtplänen erlaubt es, den Steinbruch zu einem Großsteinbruch umzubauen.",
+		"name": "Bergbau-Zunft", "icon": "🏅", "desc": "Eine organisierte Zunft mit festen Schichtplänen schafft einen weiteren Arbeitsplatz im Steinbruch.",
 		"section": "MINING", "tier": 5, "epoch": 2, "cost": 45, "requires_node": "MINING_4",
-		"effects": [{"type":"rebuild","building":"QUARRY"}]
+		"effects": [{"type":"bstat","building":"QUARRY","field":"max_workers","mode":"add","value":1}]
 	},
 	"MINING_6": {
 		"name": "Erfahrene Schürfer", "icon": "👷", "desc": "Jahrelange Erfahrung im Umgang mit Gestein steigert die Förderleistung des Steinbruchs weiter.",
@@ -178,9 +178,9 @@ const NODES: Dictionary = {
 		"effects": [{"type":"bstat","building":"IRRIGATION","field":"production_speed","mode":"mult","value":0.2}]
 	},
 	"WATER_9": {
-		"name": "Schleusentechnik", "icon": "🚪", "desc": "Steuerbare Schleusentore erlauben es, den Damm zu einer modernen Schleuse mit deutlich mehr Rückhalt umzubauen.",
+		"name": "Schleusentechnik", "icon": "🚪", "desc": "Steuerbare Tore sorgen dafür, dass jeder Damm mehr Wasser zurückhält.",
 		"section": "WATER", "tier": 9, "epoch": 4, "cost": 70, "requires_node": "WATER_8",
-		"effects": [{"type":"rebuild","building":"DAM"}]
+		"effects": [{"type":"global","key":"dam_retention_bonus","value":0.1}]
 	},
 	"WATER_10": {
 		"name": "Meister der Wasserwirtschaft", "icon": "🌊", "desc": "Jahrelange Erfahrung im Umgang mit Flüssen und Seen verbessert alle wasserbezogenen Gebäude und senkt die Verdunstung zusätzlich.",
@@ -228,9 +228,9 @@ const NODES: Dictionary = {
 		"effects": [{"type":"bstat","building":"FARMHOUSE","field":"production_speed","mode":"mult","value":0.2}]
 	},
 	"FARMING_9": {
-		"name": "Gewächshaustechnik", "icon": "🍅", "desc": "Ein verglastes Dach erlaubt es, den Garten zu einem modernen, wetterunabhängigen Gewächshaus umzubauen.",
+		"name": "Gewächshaustechnik", "icon": "🍅", "desc": "Verglaste Beete lassen im Garten deutlich mehr Beeren reifen.",
 		"section": "FARMING", "tier": 9, "epoch": 4, "cost": 70, "requires_node": "FARMING_8",
-		"effects": [{"type":"rebuild","building":"GARDEN"}]
+		"effects": [{"type":"bstat","building":"GARDEN","field":"production_speed","mode":"mult","value":0.25}]
 	},
 	"FARMING_10": {
 		"name": "Meister der Landwirtschaft", "icon": "🌾", "desc": "Generationen von Erfahrung in Anbau und Zubereitung steigern alle Nahrungsgebäude und senken den Grundhunger der Kolonie.",
@@ -263,9 +263,9 @@ const NODES: Dictionary = {
 		"effects": [{"type":"global","key":"newborn_health_bonus","value":20.0}]
 	},
 	"BREEDING_6": {
-		"name": "Größere Betten", "icon": "🛏️", "desc": "Zusätzliche Stockbetten erlauben es, ein Wohnhaus zu einem geräumigeren Großen Wohnhaus umzubauen.",
+		"name": "Größere Betten", "icon": "🛏️", "desc": "Stockbetten schaffen in jedem Wohnhaus Platz für ein weiteres Frettchen.",
 		"section": "BREEDING", "tier": 6, "epoch": 3, "cost": 50, "requires_node": "BREEDING_5",
-		"effects": [{"type":"rebuild","building":"HOUSE"}]
+		"effects": [{"type":"bstat","building":"HOUSE","field":"max_residents","mode":"add","value":1}]
 	},
 	"BREEDING_7": {
 		"name": "Ausdauertraining", "icon": "💪", "desc": "Regelmäßiges Training lässt Hunger, Durst und Laune der Frettchen langsamer absinken.",
@@ -298,9 +298,9 @@ const NODES: Dictionary = {
 		"effects": [{"type":"bstat","building":"STORAGE","field":"max_workers","mode":"add","value":1}]
 	},
 	"LOGISTICS_3": {
-		"name": "Großlager-Planung", "icon": "🏬", "desc": "Zusätzliche Regalreihen erhöhen die Kapazität des Großen Lagers deutlich.",
+		"name": "Regalbau", "icon": "🏬", "desc": "Zusätzliche Regalreihen erhöhen den Platz in jedem Lager.",
 		"section": "LOGISTICS", "tier": 3, "epoch": 2, "cost": 25, "requires_node": "LOGISTICS_2",
-		"effects": [{"type":"bstat","building":"LARGE_STORAGE","field":"storage_capacity","mode":"add","value":150}]
+		"effects": [{"type":"bstat","building":"STORAGE","field":"storage_capacity","mode":"mult","value":0.2}]
 	},
 	"LOGISTICS_4": {
 		"name": "Bauhof-Ausbau", "icon": "🚧", "desc": "Zusätzliche Werkbänke schaffen Platz für einen weiteren Bauarbeiter im Bauhof.",
@@ -313,14 +313,14 @@ const NODES: Dictionary = {
 		"effects": [{"type":"global","key":"construction_speed_bonus","value":0.15}]
 	},
 	"LOGISTICS_6": {
-		"name": "Kranbau", "icon": "🏗️", "desc": "Ein einfacher Baukran erlaubt es, den Bauhof zu einem Großbauhof umzubauen.",
+		"name": "Kranbau", "icon": "🏗️", "desc": "Ein einfacher Baukran schafft Platz für einen weiteren Bauarbeiter im Bauhof.",
 		"section": "LOGISTICS", "tier": 6, "epoch": 3, "cost": 50, "requires_node": "LOGISTICS_5",
-		"effects": [{"type":"rebuild","building":"CONSTRUCTION_YARD_1"}]
+		"effects": [{"type":"bstat","building":"CONSTRUCTION_YARD_1","field":"max_workers","mode":"add","value":1}]
 	},
 	"LOGISTICS_7": {
-		"name": "Lagerhaus-Erweiterung", "icon": "🗄️", "desc": "Ein zusätzliches Stockwerk erlaubt es, ein Lager zu einem Großlagerhaus umzubauen.",
+		"name": "Lagerhaus-Erweiterung", "icon": "🗄️", "desc": "Ein zusätzliches Zwischengeschoss erhöht den Platz in jedem Lager noch einmal.",
 		"section": "LOGISTICS", "tier": 7, "epoch": 3, "cost": 70, "requires_node": "LOGISTICS_6",
-		"effects": [{"type":"rebuild","building":"STORAGE"}]
+		"effects": [{"type":"bstat","building":"STORAGE","field":"storage_capacity","mode":"mult","value":0.25}]
 	},
 	"LOGISTICS_8": {
 		"name": "Schnelle Füße", "icon": "👟", "desc": "Leichteres, modernes Schuhwerk lässt alle Frettchen spürbar schneller laufen.",
@@ -386,25 +386,25 @@ const EPOCHS: Dictionary = {
 		"unlocks": ["CONSTRUCTION_YARD_1","LUMBERJACK","QUARRY","BERRY_GATHERER",
 			"WELL","DAM","STORAGE","HOUSE","GATHERING_PLACE","FORESTER","GRAVEYARD",
 			"DECO_FLOWERS","DECO_MUSHROOM","DECO_STONES","DECO_BUSH",
-			"SAWMILL","WORKSHOP","RESEARCH_HUT"]
+			"WORKSHOP","RESEARCH_HUT"]
 	},
 	"EPOCH_2": {
 		"name": "Dorfzeit", "epoch": 2, "cost": 150, "requires": ["EPOCH_1"],
-		"unlocks": ["CONSTRUCTION_YARD_2", "WATER_TOWER", "TAVERN", "GARDEN", "LARGE_STORAGE", "FARMHOUSE", "WATER_PUMP", "RESERVOIR", "FOOD_STORE", "WATERWHEEL", "BATHHOUSE", "EXPEDITION_CAMP", "COOKHOUSE", "HUNTER_HUT", "DECO_LANTERN", "DISTRICT_GATE", "TOWN_HALL"]
+		"unlocks": ["SAWMILL", "WATER_TOWER", "TAVERN", "GARDEN", "FARMHOUSE", "WATER_PUMP", "RESERVOIR", "FOOD_STORE", "WATERWHEEL", "BATHHOUSE", "EXPEDITION_CAMP", "COOKHOUSE", "HUNTER_HUT", "DECO_LANTERN", "DISTRICT_GATE", "TOWN_HALL"]
 	},
 	"EPOCH_3": {
 		"name": "Eisenzeit", "epoch": 3, "cost": 350, "requires": ["EPOCH_2"],
-		"unlocks": ["ENGINEERS_GUILD", "IRON_MINE", "COAL_MINE", "SMELTER", "DYNAMITE_WORKSHOP", "AQUEDUCT", "THEATER", "WAREHOUSE", "IRRIGATION"]
+		"unlocks": ["IRON_MINE", "COAL_MINE", "SMELTER", "DYNAMITE_WORKSHOP", "AQUEDUCT", "THEATER", "IRRIGATION"]
 	},
 	# v16.22: Schiene und Erkundung kamen früher NACH der "Moderne" als fünfte Epoche. Jetzt bilden sie
-	# zusammen mit Stahl und Maschinen Epoche 4; Epoche 5 ist der Abschluss (siehe GoalSystem.gd).
+	# zusammen mit Stahl Epoche 4; Epoche 5 ist der Abschluss (siehe GoalSystem.gd).
 	"EPOCH_4": {
 		"name": "Eisenbahnzeit", "epoch": 4, "cost": 600, "requires": ["EPOCH_3"],
-		"unlocks": ["BLAST_FURNACE", "MACHINE_FACTORY", "STATION", "DEPOT", "OBSERVATORY"]
+		"unlocks": ["BLAST_FURNACE", "STATION", "DEPOT", "OBSERVATORY"]
 	},
 	"EPOCH_5": {
 		"name": "Goldene Zeit", "epoch": 5, "cost": 1200, "requires": ["EPOCH_4"],
-		"unlocks": ["CONSTRUCTION_OFFICE", "STATUE"]
+		"unlocks": ["MACHINE_FACTORY", "STATUE"]
 	},
 }
 # ══════════════════════════════════════════════════════════════════════════════
@@ -580,8 +580,8 @@ func get_unlocked_buildings() -> Array:
 # Gebäude-STAT-BONI (angewendet in BuildingEntity.from_type()/finish_rebuild())
 # ══════════════════════════════════════════════════════════════════════════════
 ## Wendet alle freigeschalteten "bstat"-Effekte für die Gebäude-ID von b auf
-## dessen BASISWERTE an. WICHTIG: liest die Basiswerte bewusst frisch aus
-## BuildingData.BUILDINGS[b.id] statt aus den aktuellen Feldern von b - sonst
+## dessen BASISWERTE an. WICHTIG: liest die Basiswerte der Stufe bewusst frisch aus
+## BuildingData.werte() statt aus den aktuellen Feldern von b - sonst
 ## wäre die Funktion nicht idempotent (ein zweiter Aufruf würde bereits
 ## angewendete Mult-Boni erneut draufmultiplizieren). Dadurch kann diese
 ## Funktion jederzeit erneut aufgerufen werden, z.B. wenn NACH dem Bau eines
@@ -594,22 +594,12 @@ func get_unlocked_buildings() -> Array:
 ## angewendet wird - so stapeln sich mehrere "mult"-Boni additiv statt sich
 ## zu potenzieren (vorhersehbarer für die Balance).
 func apply_building_bonuses(b) -> void:
-	var base_data: Dictionary = BuildingData.BUILDINGS.get(b.id, {})
-	if base_data.is_empty(): return
-	# Basiswerte 1:1 wie in BuildingEntity.from_type() - muss synchron gehalten
-	# werden, falls sich dort die Default-Werte je Feld ändern.
+	var w: Dictionary = BuildingData.werte(b.id, b.level)
+	if w.is_empty(): return
 	var base_defaults: Dictionary = {
-		"production_speed": float(base_data.get("production_speed", 1.0)),
-		"collection_radius": int(base_data.get("collection_radius", 6)),
-		"planting_radius": int(base_data.get("planting_radius", 8)),
-		"storage_capacity": float(base_data.get("storage_capacity", 0.0)),
-		"water_capacity": float(base_data.get("water_capacity", 0.0)),
-		"max_residents": int(base_data.get("max_residents", 0)),
-		"max_workers": int(base_data.get("max_workers", 0)),
-		"local_storage_capacity": float(BuildingEntity.LOCAL_STORAGE_CAPACITY if base_data.get("type","") in \
-			["COLLECTOR","PROCESSOR","MULTIPROCESSOR","HUNTER","FARM","FARMHOUSE"] and \
-			str(base_data.get("collects_resource","")) not in ["WATER","SCIENCE"] else 0.0),
-		"happiness_bonus": float(base_data.get("happiness_bonus", 0.0)),
+		"production_speed": float(w.get("production_speed", 1.0)), "collection_radius": int(w.get("collection_radius", 6)), "planting_radius": int(w.get("planting_radius", 8)),
+		"storage_capacity": float(w.get("storage_capacity", 0.0)), "water_capacity": float(w.get("water_capacity", 0.0)), "local_storage_capacity": float(w["local_storage_capacity"]),
+		"max_residents": int(w.get("max_residents", 0)), "max_workers": int(w.get("max_workers", 0)), "happiness_bonus": float(w.get("happiness_bonus", 0.0)),
 	}
 	var mult_sums: Dictionary = {}   # field -> summierter Multiplikator-Zuschlag
 	var add_sums: Dictionary = {}    # field -> summierter Additions-Zuschlag
@@ -632,7 +622,7 @@ func apply_building_bonuses(b) -> void:
 		if mult_sums.has(field):
 			new_val = base_val * (1.0 + float(mult_sums[field]))
 		if add_sums.has(field):
-			new_val += float(add_sums[field])
+			new_val += float(add_sums[field]) * (float(w["ertrag"]) if field.ends_with("_capacity") else 1.0)      # mehr Platz wächst mit der Stufe mit
 		if field in ["collection_radius","planting_radius","max_residents","max_workers"]:
 			b.set(field, int(round(new_val)))
 		else:
@@ -670,21 +660,6 @@ func _boni_rechnen() -> void:
 			if str(e.get("type","")) != "global": continue
 			var k: String = str(e.get("key",""))
 			_boni[k] = float(_boni.get(k, 0.0)) + float(e.get("value", 0.0))
-
-# ══════════════════════════════════════════════════════════════════════════════
-# Gebäude-UMBAU (Rebuild) - Nachschlagen, ob/wofür ein Gebäudetyp umgebaut
-# werden kann. Die eigentlichen Umbau-Daten (Ziel-Gebäude, Kosten, Bauzeit)
-# stehen in BuildingData.REBUILDS; hier wird nur geprüft, ob der dafür
-# nötige Tech-Knoten bereits freigeschaltet ist.
-# ══════════════════════════════════════════════════════════════════════════════
-func can_rebuild(building_id: String) -> bool:
-	var rd: Dictionary = BuildingData.REBUILDS.get(building_id, {})
-	if rd.is_empty(): return false
-	var req: String = str(rd.get("requires_tech", ""))
-	return req == "" or (req in unlocked)
-
-func get_rebuild_info(building_id: String) -> Dictionary:
-	return BuildingData.REBUILDS.get(building_id, {})
 
 # ══════════════════════════════════════════════════════════════════════════════
 # SPEICHERN / LADEN

@@ -114,7 +114,7 @@ func _arbeiter_stellen() -> void:
 		FerretLook.anziehen(inst, FerretLook.aus_zahl(fe.look_seed))
 		var ap: AnimationPlayer = inst.find_child("AnimationPlayer", true, false) as AnimationPlayer
 		FerretAnimUtil.ensure_loops(ap)
-		var l: Array = FerretAnimDirector.ARBEIT.get(gebaeude.id, ["Sweep"])
+		var l: Array = FerretAnimDirector.ARBEIT.get(gebaeude.aussehen, ["Sweep"])
 		var clip: String = str(l[(i - 1) % l.size()])
 		if ap != null and ap.has_animation(clip): ap.play(clip)
 		FerretTools.setzen(inst, clip)

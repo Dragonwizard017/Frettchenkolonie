@@ -12,7 +12,13 @@ Hinweise weiter unten zu ZIP-Packen, Lock oder Push sind veraltet, wenn sie `AGE
 - **Fenster:** Kopfzeile über `UITheme.dialog_header(titel, hide)`, Farben nur `UITheme.C_*`. Rohstoffnamen: `BuildingData.res_name()`.
 - **Symbole über Gebäuden:** `WorldRenderer3D.refresh_status_labels()`; Grund für Stillstand: `BuildingEntity.get_problem()`.
 - **HUD-Knöpfe nach Fortschritt:** `ui/FeatureGate.gd` (gilt auch für Touch).
-- **Epochen:** 1 Siedlerzeit, 2 Dorfzeit, 3 Eisenzeit, 4 Eisenbahnzeit (Bahn, Erkundung, Stahl, Maschinen), 5 Goldene Zeit (Statue). `epoch` in `BuildingData` muss zu `TechTree.EPOCHS` passen (prüft `tools/Regeln.gd`).
+- **Epochen:** 1 Siedlerzeit, 2 Dorfzeit, 3 Eisenzeit, 4 Eisenbahnzeit (Bahn, Erkundung, Stahl), 5 Goldene Zeit (Maschinen, Statue). `epoch` in `BuildingData` muss zu `TechTree.EPOCHS` passen (prüft `tools/Regeln.gd`).
+- **Ausbaustufen (v16.44):** `BuildingEntity.level` 1 bis 5 = Zeitalter. Ein Gebäude startet in seiner `epoch` und wächst höchstens bis zur Epoche der Kolonie, jede Stufe verdoppelt den Ertrag.
+  - Alle Zahlen kommen aus `BuildingData.werte(id, stufe)`. Nie `BUILDINGS[id]` für Werte lesen, das ist nur die erste Stufe. Preise: `GROESSE` und `AUSBAU`, Ausnahmen: `STUFEN_WERTE`, Namen: `STUFEN_NAMEN`.
+  - Kennungen: `"HOUSE@3"` = gleich auf Stufe 3 (`BuildingData.aufloesen()`, `kennung()`). Alte Kennungen wie `WAREHOUSE` stehen in `FRUEHER` und werden beim Laden zu Gebäude und Stufe.
+  - `b.id` bleibt immer gleich (Spielregeln), `b.aussehen` wechselt mit der Stufe (Modell, Innenraum, Tür, Geräusch, Arbeitsbewegung).
+  - Ausbau = Baustelle auf einem fertigen Gebäude (`is_under_construction` und `is_rebuild`): `BuildingSys.ausbauen()`, `ausbau_abbrechen()`. Lager, Wohnhaus und Bauhof laufen weiter, deshalb `b.laeuft()` fragen statt `is_under_construction`.
+  - Tragkraft der Frettchen wächst mit der Epoche. Es gibt keine Höchstzahl je Gebäude.
 - **Roter Faden:** `GoalSys.CHAPTERS` (5 Kapitel, Finale), Anzeige `ui/GoalPanel.gd` und `ui/StoryPanel.gd`.
 - **Durst:** Werte und Regeln in `FerretEntity` (`THIRST_*`). Unter 35 Wasser langsamer und kein Nachwuchs, bis Gesundheit 30 schwächer, nie tödlich. Wasserholer bremst Durst nicht. Getrunken wird erst schnell, dann gemächlich (`PopMgr.DRINK_*`), damit sich der Tank füllt.
 - **Vorrat:** Reicht das Essen für `PopMgr.PLENTY_FOOD_DAYS`, pausieren Beerensammler und Gärten (`has_plenty_food()`).
@@ -304,7 +310,7 @@ sind aber gültiges GDScript (von Godot selbst korrekt geparst):
 ## Tooltips & UI-Größe (seit v15.7)
 - `ui/BuildingTooltip.gd`: `BuildingTooltip.build(id)` liefert BBCode; `BuildingTooltip.description(id)`
   ist die gemeinsame Beschreibungsquelle fuer Tooltip und `BuildingInfo` (Aufloesung: `DESC` ->
-  `BuildingData.desc` -> `DESC_BY_TYPE` -> Umbau-Text aus `REBUILDS`). Spiegelt die Produktionsformeln aus `BuildingEntity`
+  `BuildingData.desc` -> `DESC_BY_TYPE` -> Text der Art). Spiegelt die Produktionsformeln aus `BuildingEntity`
   (Sammler 0.35·Speed·Arbeiter /s, ×0.35 ohne Vorkommen, Brunnen 0.35-1.35, Verarbeiter Menge/(Zeit/Speed), Jäger 0.04, Bauernhof 12/Ernte,
   Feld-Wachstum 200 s). Neuer Gebäudetyp -> `match t:` in `build()` ergänzen; neue Beschreibung -> `DESC`
   oder `BuildingData.desc`.

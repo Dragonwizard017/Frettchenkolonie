@@ -26,7 +26,7 @@ func taste(a: String, an: bool) -> void:
 
 func haus(id: String, eben: bool) -> BuildingEntity:
 	for e in BuildingSys.buildings:
-		if not eben and (e as BuildingEntity).id == id: return e
+		if not eben and (e as BuildingEntity).aussehen == id: return e
 	var r: WorldRenderer3D = gc.renderer
 	var m: Vector2i = Vector2i(gc.world_gen.w / 2, gc.world_gen.h / 2)
 	for d in range(3, 14):

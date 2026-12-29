@@ -65,7 +65,7 @@ func _ready() -> void:
 func haus(id: String) -> BuildingEntity:
 	var im: InteriorManager = gc.innen
 	for e in BuildingSys.buildings:
-		if (e as BuildingEntity).id == id and im.freie_seite(e) != Vector2i.ZERO: return e
+		if (e as BuildingEntity).aussehen == id and im.freie_seite(e) != Vector2i.ZERO: return e
 	for x in range(3, gc.world_gen.w - 3):                                  # zugebaut: eines daneben stellen
 		for y in range(3, gc.world_gen.h - 3):
 			var k: Dictionary = gc.world[x][y]
@@ -163,10 +163,10 @@ func _hin_und_los(id: String, w: String) -> void:
 func _ertrag() -> void:
 	GameState.dev_unlimited_storage = false; ResourceSys.storage_capacity = 20000.0; ResourceSys.water_capacity = 900.0; ResourceSys._save_current()
 	for f in [["SAWMILL", "PLANKS", 30.0], ["COOKHOUSE", "STEW", 27.0], ["COOKHOUSE", "BREAD", 24.0], ["COOKHOUSE", "COOKED_MEAT", 43.0], ["COOKHOUSE", "FOOD", 36.0], ["IRON_MINE", "IRON", 63.0],
-			["LUMBERJACK", "WOOD", 54.6], ["QUARRY", "STONE", 46.2], ["WORKSHOP", "TOOLS", 12.0], ["RESEARCH_HUT", "SCIENCE", 42.0], ["WELL", "WATER", 50.4], ["FARMHOUSE", "WHEAT", 40.0], ["GARDEN_ADV", "BERRIES", 231.0],
+			["LUMBERJACK", "WOOD", 54.6], ["QUARRY", "STONE", 46.2], ["WORKSHOP", "TOOLS", 12.0], ["RESEARCH_HUT", "SCIENCE", 42.0], ["WELL", "WATER", 50.4], ["FARMHOUSE", "WHEAT", 40.0], ["GARDEN", "BERRIES", 176.0],
 			["COAL_MINE", "COAL", 63.0], ["SMELTER", "IRON_BARS", 8.0], ["BLAST_FURNACE", "STEEL", 5.0], ["MACHINE_FACTORY", "MACHINES", 3.0], ["DYNAMITE_WORKSHOP", "DYNAMITE", 15.0]]:
 		var b: BuildingEntity = haus(f[0])
-		var tempo: float = b.production_speed / float(BuildingData.get_building(f[0])["production_speed"])
+		var tempo: float = b.production_speed / float(BuildingData.werte(b.id, b.level)["production_speed"]) * b.max_workers / float(BuildingData.werte(b.id, b.level)["max_workers"])      # Forschung gibt Tempo und Plätze
 		var m: float = WorkRewards.hoechstens(b, f[1])
 		if WorkRewards.FEST.has(f[1]): tempo = 1.0
 		ok(absf(m / tempo - float(f[2])) < 1.5, "%s: höchstens %.0f (ohne Forschung %.0f)" % [f[1], m, m / tempo])
@@ -369,7 +369,7 @@ func _draussen_regeln() -> void:
 	ResourceSys.storage_capacity = 30000.0; ResourceSys.water = 0.0
 	for w in WorkRewards.VORBILD:
 		var voll: float = WorkRewards.draussen(w, {} if w == "WATER" else {"amount": 900.0})
-		var b: BuildingEntity = haus(str(WorkRewards.VORBILD[w])); var tempo: float = b.production_speed / float(BuildingData.get_building(b.id)["production_speed"])
+		var b: BuildingEntity = haus(str(WorkRewards.VORBILD[w])); var tempo: float = b.production_speed / float(BuildingData.werte(b.id, b.level)["production_speed"]) * b.max_workers / float(BuildingData.werte(b.id, b.level)["max_workers"])
 		ok(absf(voll - WorkRewards.hoechstens(b, w) / tempo * 0.5) < 1.0, "%s draußen: höchstens %.0f, halb so viel wie im Gebäude" % [w, voll])
 	var knoten: Dictionary = {"type": "WOOD", "amount": 9.0, "max_amount": 50.0, "depleted": false}
 	ResourceSys.resources["WOOD"] = 0.0

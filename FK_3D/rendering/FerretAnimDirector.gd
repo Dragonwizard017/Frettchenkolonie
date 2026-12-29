@@ -48,9 +48,9 @@ static func arbeit(fe: FerretEntity) -> String:
 			return ["Hammer", "Saw", "Hammer"][posmod(fe.look_seed, 3)]
 		"WORKING", "TO_BUILDING", "RETURN":
 			if b == null or b.is_under_construction: return ""
-			if b.btype == "BUILDER" or (b.btype == "COLLECTOR" and b.collects_resource in FerretEntity.NODE_RESOURCE_TYPES and not ARBEIT.has(b.id)): return ""   # wartet auf den nächsten Gang
+			if b.btype == "BUILDER" or (b.btype == "COLLECTOR" and b.collects_resource in FerretEntity.NODE_RESOURCE_TYPES and not ARBEIT.has(b.aussehen)): return ""   # wartet auf den nächsten Gang
 			if fe.work_state == "WORKING" and (not b.is_active or (b.btype == "PROCESSOR" and b.needs_input) or b.is_local_storage_full()): return ""
-			var l: Array = ARBEIT.get(b.id, ["Stack"] if b.btype == "STORAGE" else ["Sweep"])
+			var l: Array = ARBEIT.get(b.aussehen, ["Stack"] if b.btype == "STORAGE" else ["Sweep"])
 			return str(l[maxi(0, b.assigned_workers.find(fe)) % l.size()])
 	return ""
 

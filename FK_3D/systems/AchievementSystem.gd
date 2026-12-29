@@ -62,7 +62,7 @@ const ACHIEVEMENTS: Dictionary = {
 		"icon": "🏗️", "category": "ECONOMY", "condition_type": "stat_threshold", "reward": ""
 	},
 	"TEN_REBUILDS": {
-		"name": "Modernisierer", "desc": "10 Gebäude-Umbauten abgeschlossen.",
+		"name": "Modernisierer", "desc": "10 Gebäude ausgebaut.",
 		"icon": "🔧", "category": "ECONOMY", "condition_type": "event_flag", "reward": ""
 	},
 	"SCIENCE_500": {

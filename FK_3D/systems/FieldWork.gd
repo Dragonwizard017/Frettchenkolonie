@@ -16,7 +16,7 @@ static func hat(b: BuildingEntity) -> bool:
 	return b.btype in ["FARMHOUSE", "FORESTER", "HUNTER"] or b.id == "IRRIGATION"
 
 static func dauer(aufgabe: String, b: BuildingEntity) -> float:
-	var tempo: float = b.production_speed * b.get_worker_efficiency() if aufgabe in ["ERNTEN", "SAEEN"] else 1.0
+	var tempo: float = b.production_speed * b.get_worker_efficiency() if aufgabe in ["ERNTEN", "SAEEN"] else (1.0 + 0.5 * (b.level - 1) if aufgabe == "PFLANZEN" else 1.0)
 	return float((AUFGABEN[aufgabe] as Dictionary)["dauer"]) / maxf(0.1, tempo)
 
 ## Kacheln, an denen schon ein anderes Frettchen derselben Gebäudeart arbeitet
@@ -97,7 +97,7 @@ static func fertig(fe: FerretEntity, b: BuildingEntity, world: Array) -> void:
 	match fe.aufgabe:
 		"ERNTEN":
 			FarmSys.setze(p.x, p.y, "EMPTY")
-			b.local_add(b.collects_resource if b.collects_resource != "" else "WHEAT", BuildingEntity.FARMHOUSE_HARVEST_YIELD * (1.0 + b.get_worker_trait_bonus()))
+			b.local_add(b.collects_resource if b.collects_resource != "" else "WHEAT", BuildingEntity.FARMHOUSE_HARVEST_YIELD * b.ertrag * (1.0 + b.get_worker_trait_bonus()))
 			fe.korb += 1
 		"SAEEN": FarmSys.setze(p.x, p.y, "GROWING")
 		"PFLANZEN": b.baum_setzen((world[p.x] as Array)[p.y])

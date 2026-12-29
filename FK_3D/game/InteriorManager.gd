@@ -78,9 +78,9 @@ func tueren_pruefen() -> void:
 		if b == gebaeude: _haus_ebene(DoorPortal.EBENE_TUER)        # nach einem Ausbau steht dort ein neues Modell
 		if b == gebaeude and _tueren.has(b): continue              # Tür in Benutzung bleibt, wo sie ist
 		var p: DoorPortal = _tueren.get(b)
-		if p != null and p.art != b.id: p.queue_free(); p = null         # umgebaut: anderer Vorbau
+		if p != null and p.art != b.aussehen: p.queue_free(); p = null         # umgebaut: anderer Vorbau
 		if p == null:
-			p = DoorPortal.new(); p.art = b.id; p.name = "Tuer_%d_%d" % [b.tile_x, b.tile_y]; add_child(p); _tueren[b] = p
+			p = DoorPortal.new(); p.art = b.aussehen; p.name = "Tuer_%d_%d" % [b.tile_x, b.tile_y]; add_child(p); _tueren[b] = p
 		if s == Vector2i.ZERO: continue
 		var o: Vector3 = (gc.get("renderer") as WorldRenderer3D).tile_to_world3d(b.tile_x, b.tile_y)
 		p.treppe((gc.get("renderer") as WorldRenderer3D).tile_to_world3d(b.tile_x + s.x, b.tile_y + s.y).y < o.y - 0.1)
@@ -176,7 +176,7 @@ func _naechste_tuer() -> void:
 	_raum_schliessen()
 	if best == null: return
 	gebaeude = best; portal = _tueren[best]
-	_laedt = InteriorData.pfad(best.id)
+	_laedt = InteriorData.pfad(best.aussehen)
 	ResourceLoader.load_threaded_request(_laedt)
 
 func _laden_pruefen() -> void:
@@ -285,7 +285,7 @@ func hat_tuer(b: BuildingEntity) -> bool:
 ## Aus der Kolonie-Ansicht: das eigene Frettchen vor die Tür stellen und in den Frettchen-Modus wechseln.
 func hinlaufen(b: BuildingEntity) -> void:
 	if spiel != null or RailSys.riding != null: return
-	if b != null and InteriorData.AM_HAUS.has(b.id) and not b.is_under_construction:
+	if b != null and InteriorData.AM_HAUS.has(b.aussehen) and not b.is_under_construction:
 		if drinnen: _hinausstellen()
 		var r: WorldRenderer3D = gc.get("renderer") as WorldRenderer3D; var mitte: Vector3 = r.tile_to_world3d(b.tile_x, b.tile_y)
 		var s: Vector2i = freie_seite(b)
@@ -341,7 +341,7 @@ func arbeitet() -> bool: return spiel != null
 func ziel_ware() -> String:
 	if not drinnen or raum == null or spiel != null or GameState.nur_zuschauer(): return ""
 	var best: String = ""; var best_d: float = REICHWEITE
-	for w in InteriorData.WAREN.get(gebaeude.id, []):
+	for w in InteriorData.WAREN.get(gebaeude.aussehen, []):
 		var a: Transform3D = raum.global_transform * (raum.anker.get("Arbeit_" + str(w), Transform3D()) as Transform3D)
 		var k: Transform3D = raum.global_transform * (raum.anker.get("Kamera_" + str(w), Transform3D()) as Transform3D)
 		var p: Vector2 = Vector2(player.global_position.x, player.global_position.z)
@@ -438,8 +438,8 @@ func _selbst() -> void: Vormacher.gesehen(ware); _von_vorn(false)
 
 ## Am echten Gebäude im Freien (Brunnen), ohne Innenraum. Bringt so viel wie ein Arbeitsplatz drinnen.
 func arbeit_am_haus(b: BuildingEntity) -> bool:
-	if spiel != null or drinnen or b == null or not InteriorData.AM_HAUS.has(b.id): return false
-	var w: String = str(InteriorData.AM_HAUS[b.id])
+	if spiel != null or drinnen or b == null or not InteriorData.AM_HAUS.has(b.aussehen): return false
+	var w: String = str(InteriorData.AM_HAUS[b.aussehen])
 	var haus: Node3D = _haus_modell(b)
 	var winde: Node3D = haus.find_child("*_Winde", true, false) as Node3D if haus != null and b.id == "WELL" else null
 	if winde == null and b.id == "WELL": return false

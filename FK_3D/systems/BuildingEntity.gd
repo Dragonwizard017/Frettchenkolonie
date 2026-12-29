@@ -74,15 +74,13 @@ var delivered_resources: Dictionary = {}
 # für STORAGE-Gebäude mit storage_capacity > 0 eine Wirkung.
 var storage_filter: String = ""
 
-# ── Feature (Tech Tree): Gebäude-Umbau ──────────────────────────────────────
-# Ein per Tech-Tree freigeschaltetes Upgrade kann ein bestehendes Gebäude
-# "umbauen": is_under_construction wird während des Umbaus wiederverwendet
-# (identische Baustellen-Logistik wie bei einem Neubau - Material muss
-# angeliefert werden, das Gebäude produziert in der Zeit nichts, siehe
-# start_rebuild()/finish_rebuild() unten sowie GameController._process_construction()).
-# is_rebuild unterscheidet "wird gerade umgebaut" von "wird gerade neu gebaut".
+# ── Ausbau (v16.44) ──
+# Ein Ausbau ist eine Baustelle auf einem fertigen Gebäude: is_under_construction UND is_rebuild, siehe ausbau_beginnen().
 var is_rebuild: bool = false
-var rebuild_target_id: String = ""
+var ziel_stufe: int = 0                 # Stufe, auf die gerade ausgebaut wird
+var aussehen: String = ""               # Kennung für Modell, Innenraum und Tür dieser Stufe (BuildingData.STUFEN_AUSSEHEN)
+var ertrag: float = 1.0                 # so viel Mal mehr als auf der ersten Stufe
+var bautempo: float = 1.0               # Bauhof: so schnell baut jedes Frettchen
 
 ## Feature (v11.11, Distrikt-System): jedes Gebäude gehört zu genau einem
 ## Bezirk (siehe DistrictSystem.gd). Wird bei der Platzierung automatisch
@@ -98,54 +96,36 @@ var colony_id: int = 0
 func accepts_resource(res: String) -> bool:
 	return storage_filter == "" or storage_filter == res
 
+## building_id darf eine Stufe tragen ("HOUSE@3") oder eine Kennung aus alten Spielständen sein (siehe BuildingData.aufloesen).
 static func from_type(building_id: String, tx: int, ty: int) -> BuildingEntity:
-	var all_buildings: Dictionary = BuildingData.BUILDINGS
-	if not all_buildings.has(building_id):
-		return null
-	var data: Dictionary = all_buildings[building_id]
+	var was: Array = BuildingData.aufloesen(building_id)
+	if was[0] == "": return null
 	var b := BuildingEntity.new()
-	b.id = building_id
-	b.name = str(data.get("name", building_id))
-	b.btype = str(data.get("type", ""))
-	b.epoch = int(data.get("epoch", 1))
-	b.icon = str(data.get("icon", "?"))
-	b.tile_x = tx
-	b.tile_y = ty
-	b.costs = (data.get("costs", {}) as Dictionary).duplicate()
-	b.max_workers = int(data.get("max_workers", 0))
-	b.production_speed = float(data.get("production_speed", 1.0))
-	b.produces = str(data.get("produces", ""))
-	b.needs_input = bool(data.get("needs_input", false))
-	var ir = data.get("input_resources", [])
-	b.input_resources = (ir as Array).duplicate()
-	var rec = data.get("recipes", [])
-	b.recipes = (rec as Array).duplicate()
-	b.collects_resource = str(data.get("collects_resource", ""))
-	b.collection_radius = int(data.get("collection_radius", 6))
-	b.planting_radius = int(data.get("planting_radius", 8))
-	b.storage_capacity = float(data.get("storage_capacity", 0.0))
-	b.water_capacity = float(data.get("water_capacity", 0.0))
-	b.max_residents = int(data.get("max_residents", 0))
-	b.happiness_bonus = float(data.get("happiness_bonus", 0.0))
-	b.happiness_radius = float(data.get("happiness_radius", 8.0))
-	b.boost_radius = float(data.get("boost_radius", 10.0))
-	b.boost_factor = float(data.get("boost_factor", 0.5))
-	b.construction_work_needed = float(data.get("construction_work", 30.0))
-	b.is_under_construction = true
-	b.construction_progress = 0.0
-	b.delivered_resources = {}
-	# Lokales Lager nur für "echte" Produktionsgebäude, und nicht für
-	# Wasser-Sammler (Brunnen/Wasserturm/Aquädukt/Bewässerungskanal) - deren
-	# Fördermenge bleibt weiterhin direkt im globalen Wassertank, da Wasser
-	# nicht per Frettchen getragen wird.
-	if b.btype in ["COLLECTOR", "PROCESSOR", "MULTIPROCESSOR", "HUNTER", "FARM", "FARMHOUSE"] \
-			and b.collects_resource != "WATER" and b.collects_resource != "SCIENCE":
-		b.local_storage_capacity = LOCAL_STORAGE_CAPACITY
-	# Feature (Tech Tree): wendet alle über den Tech Tree freigeschalteten
-	# Gebäude-Stat-Boni (Produktionsgeschwindigkeit, Radius, Kapazitäten, ...)
-	# für diesen Gebäudetyp auf die gerade gesetzten Basiswerte an.
-	TechTreeSys.apply_building_bonuses(b)
+	b.id = was[0]; b.level = was[1]; b.tile_x = tx; b.tile_y = ty
+	b.werte_anwenden()
 	return b
+
+## Setzt alles, was an Gebäude und Stufe hängt, dazu die Forschung. Bauzustand, Arbeiter und Vorräte bleiben.
+func werte_anwenden() -> void:
+	var data: Dictionary = BuildingData.werte(id, level)
+	name = str(data.get("name", id)); btype = str(data.get("type", "")); icon = str(data.get("icon", "?"))
+	epoch = int(data.get("epoch", 1)); aussehen = BuildingData.aussehen(id, level)
+	produces = str(data.get("produces", "")); needs_input = bool(data.get("needs_input", false))
+	input_resources = (data.get("input_resources", []) as Array).duplicate()
+	recipes = (data.get("recipes", []) as Array).duplicate()
+	collects_resource = str(data.get("collects_resource", ""))
+	happiness_radius = float(data.get("happiness_radius", 8.0))
+	boost_radius = float(data.get("boost_radius", 10.0)); boost_factor = float(data.get("boost_factor", 0.5))
+	ertrag = float(data["ertrag"]); bautempo = float(data["bautempo"])
+	if not is_rebuild:                                     # während eines Ausbaus gelten dessen Preis und Aufwand
+		costs = (data.get("costs", {}) as Dictionary).duplicate()
+		construction_work_needed = float(data.get("construction_work", 30.0))
+	TechTreeSys.apply_building_bonuses(self)
+
+## Ist das Gebäude in Betrieb? Lager, Wohnhäuser und Bauhöfe bleiben es auch während ihres Ausbaus,
+## sonst stünde die Kolonie ohne Lager, Betten oder Bauleute da.
+func laeuft() -> bool:
+	return not is_under_construction or (is_rebuild and btype in ["STORAGE", "HOUSING", "BUILDER"])
 
 func get_effective_worker_cap() -> int:
 	return max_workers if worker_cap < 0 else mini(worker_cap, max_workers)
@@ -246,89 +226,35 @@ func deliver_resource(res: String, amount: float) -> void:
 	if leftover > 0.0:
 		ResourceSys.add(res, leftover)
 
-## Feature (Tech Tree): startet den Umbau dieses Gebäudes zu rebuild_id
-## (muss ein Eintrag in BuildingData.REBUILDS[self.id] sein). Nutzt exakt
-## dieselben Baustellen-Felder wie ein Neubau (costs/delivered_resources/
-## construction_progress/construction_work_needed/is_under_construction) -
-## Bau-Frettchen und Lagerarbeiter behandeln diese Baustelle dadurch
-## automatisch genauso wie einen Neubau (siehe GameController._process_construction(),
-## FerretEntity._update_builder_work()). Während is_under_construction == true
-## produziert das Gebäude nichts (siehe update() oben).
-func start_rebuild(rebuild_id: String, rebuild_costs: Dictionary, work_needed: float) -> void:
-	rebuild_target_id = rebuild_id
-	is_rebuild = true
-	is_under_construction = true
-	costs = rebuild_costs.duplicate()
-	delivered_resources = {}
-	construction_progress = 0.0
-	construction_work_needed = work_needed
-	assigned_builder = null
+## Nächste Stufe, 0 = schon ganz ausgebaut oder ohne Stufen
+func naechste_stufe() -> int:
+	return level + 1 if BuildingData.hat_stufen(id) and level < BuildingData.STUFE_MAX else 0
 
-## Wird von GameController._process_construction() aufgerufen, sobald der
-## Umbau-Baufortschritt abgeschlossen ist. Übernimmt alle Basiswerte des
-## Zielgebäudetyps (inkl. eventueller Tech-Tree-Boni, siehe from_type()) in
-## dieses bestehende BuildingEntity, behält aber Position, Bewohner
-## (z.B. beim Wohnhaus-Umbau) und zugewiesene Arbeiter so weit wie möglich.
-## Das lokale Lager wird bewusst geleert - während des Umbaus wurde ohnehin
-## nicht produziert, und die neue lokale Lagerkapazität kann sich geändert
-## haben.
-func finish_rebuild() -> void:
-	var target_id: String = rebuild_target_id
-	var kept_residents: Array = residents.duplicate()
-	var kept_workers: Array = assigned_workers.duplicate()
-	var kept_placed_day: int = placed_day
-	var new_b: BuildingEntity = BuildingEntity.from_type(target_id, tile_x, tile_y)
-	is_rebuild = false
-	rebuild_target_id = ""
-	is_under_construction = false
-	construction_progress = 0.0
-	assigned_builder = null
-	local_storage = {}
-	if new_b == null:
-		delivered_resources = {}
-		return
-	id = new_b.id; name = new_b.name; btype = new_b.btype; epoch = new_b.epoch; icon = new_b.icon
-	costs = new_b.costs
-	# Bugfix: ein fertiges Gebäude hält normalerweise delivered_resources ==
-	# costs (siehe BuildingSystem.sell(), das die Verkaufserstattung darauf
-	# stützt). Würde man delivered_resources hier auf {} zurücksetzen,
-	# könnte ein umgebautes Gebäude nie wieder mit Erstattung verkauft
-	# werden. Stattdessen wird es auf die neuen (Ziel-)Kosten gesetzt, exakt
-	# wie bei einem ganz normal fertiggestellten Neubau.
-	delivered_resources = new_b.costs.duplicate()
-	max_workers = new_b.max_workers
-	production_speed = new_b.production_speed
-	produces = new_b.produces
-	needs_input = new_b.needs_input
-	input_resources = new_b.input_resources
-	recipes = new_b.recipes
-	collects_resource = new_b.collects_resource
-	collection_radius = new_b.collection_radius
-	planting_radius = new_b.planting_radius
-	storage_capacity = new_b.storage_capacity
-	water_capacity = new_b.water_capacity
-	max_residents = new_b.max_residents
-	happiness_bonus = new_b.happiness_bonus
-	happiness_radius = new_b.happiness_radius
-	boost_radius = new_b.boost_radius
-	boost_factor = new_b.boost_factor
-	local_storage_capacity = new_b.local_storage_capacity
-	construction_work_needed = new_b.construction_work_needed
-	placed_day = kept_placed_day
-	worker_cap = -1
-	residents = kept_residents
-	if residents.size() > max_residents:
-		for i in range(max_residents, residents.size()):
-			var extra = residents[i]
-			extra.home = null
-		residents = residents.slice(0, max_residents)
-	assigned_workers = kept_workers
-	while assigned_workers.size() > max_workers:
-		remove_worker(assigned_workers[assigned_workers.size() - 1])
-	# Feature (v11.8, Achievement-System): "Modernisierer"-Achievement muss
-	# abgeschlossene Umbauten zählen können - vorher gab es dafür kein
-	# Signal, AchievementSystem.gd hängt sich hier ein (siehe GameState.gd).
-	GameState.building_rebuilt.emit(self)
+## Beginnt den Ausbau als Baustelle: dieselben Felder wie beim Neubau, deshalb bringen Bau- und Lagerfrettchen das Material
+## und bauen wie gewohnt (GameController._process_construction). Der Betrieb steht solange still, siehe laeuft().
+func ausbau_beginnen() -> void:
+	ziel_stufe = naechste_stufe()
+	costs = BuildingData.ausbau_kosten(id, ziel_stufe)
+	construction_work_needed = BuildingData.ausbau_arbeit(id, ziel_stufe)
+	is_rebuild = true; is_under_construction = true
+	delivered_resources = {}; construction_progress = 0.0; assigned_builder = null
+
+func ausbau_fertig() -> void:
+	level = ziel_stufe
+	_ausbau_ende()
+	GameState.building_rebuilt.emit(self)                   # für Erfolge und Aufträge
+
+## Bricht den Ausbau ab und gibt zurück, was schon angeliefert war.
+func ausbau_abbrechen() -> Dictionary:
+	var zurueck: Dictionary = delivered_resources.duplicate()
+	_ausbau_ende()
+	return zurueck
+
+func _ausbau_ende() -> void:
+	is_rebuild = false; ziel_stufe = 0; is_under_construction = false; assigned_builder = null
+	werte_anwenden()
+	construction_progress = construction_work_needed
+	delivered_resources = costs.duplicate()                 # davon hängt die Erstattung beim Verkauf ab
 
 func update(dt: float, is_day: bool, world: Array) -> void:
 	if is_under_construction:
@@ -456,9 +382,8 @@ func _collect(dt: float, world: Array) -> void:
 	# gerade Ressourcen zum Lagerhaus trägt, produziert in der Zeit nichts.
 	var workers: int = get_active_worker_count()
 	if workers == 0: return
-	var level_bonus: float = float(level - 1) * 0.35
 	var base_rate: float = production_speed * dt * float(workers) * 0.35 * get_worker_efficiency()
-	base_rate *= SeasonSys.yield_for(collects_resource, id)
+	base_rate *= SeasonSys.yield_for(collects_resource, aussehen)
 	if collects_resource == "WATER":
 		# Bug-Fix/Feature (Wasserphysik): Fördermenge hängt jetzt vom
 		# TATSAECHLICHEN, simulierten Wasserstand in der Umgebung ab
@@ -482,14 +407,14 @@ func _collect(dt: float, world: Array) -> void:
 		# Dürre senkt die Förderung immer noch stark (siehe DroughtSystem) -
 		# nur eben nie mehr auf hart Null für immer.
 		var level_factor: float = WELL_GROUNDWATER + avg_level
-		var got: float = base_rate * level_factor * (1.0 + level_bonus + waterwheel_boost)
+		var got: float = base_rate * level_factor * (1.0 + waterwheel_boost)
 		if dt > 0.0: water_rate = got / dt
 		ResourceSys.add_water(got)
 	elif collects_resource == "SCIENCE":
 		# Feature (Tech Tree): Wissenspunkte fliessen wie Wasser direkt in
 		# einen globalen Pool statt in ein lokales Lager - sie werden nicht
 		# von Frettchen zu einem Lagerhaus getragen (siehe ResourceSystem.science).
-		ResourceSys.add_science(base_rate * (1.0 + level_bonus + waterwheel_boost))
+		ResourceSys.add_science(base_rate * (1.0 + waterwheel_boost))
 	else:
 		# Feature (v11.0): ist das lokale Lager voll, kann das Gebäude die
 		# Ernte nirgends mehr ablegen - die Produktion stoppt komplett, bis es
@@ -497,7 +422,7 @@ func _collect(dt: float, world: Array) -> void:
 		# interne Lager voll ist").
 		if is_local_storage_full(): return
 		if collects_resource == "BERRIES" and PopMgr.has_plenty_food(colony_id): return
-		var rate: float = base_rate * (1.0 + waterwheel_boost + level_bonus)
+		var rate: float = base_rate * (1.0 + waterwheel_boost)
 		# Feature (v10.10): die Fördermenge hängt jetzt auch davon ab, ob
 		# überhaupt eine erntbare Quelle (WOOD/STONE/BERRIES/IRON) in
 		# Reichweite liegt - sind alle Quellen gerade erschöpft (siehe
@@ -543,14 +468,14 @@ func _process(dt: float) -> void:
 	production_progress += dt * production_speed * bonus * (1.0 + waterwheel_boost) * get_worker_efficiency()
 	var chain: Dictionary = chains[produces]
 	var chain_time: float = float(chain.get("time", 5.0))
-	if production_progress >= chain_time:
-		production_progress = 0.0
+	while production_progress >= chain_time and not is_local_storage_full():      # hohe Stufen schaffen mehrere Durchgänge je Schritt
+		production_progress -= chain_time
 		# Feature (v11.0): Inputs kommen weiterhin aus dem globalen Lagerpool,
 		# der Output landet aber im lokalen Lager dieses Gebäudes statt
 		# direkt global - muss erst per Frettchen ins Lagerhaus getragen
 		# werden, bevor er für Baukosten o.ä. verfügbar ist.
 		if needs_input:
-			if not ResourceSys.consume_inputs(produces): return
+			if not ResourceSys.consume_inputs(produces): production_progress = 0.0; return
 		local_add(produces, float(chain.get("output", 1.0)))
 
 func _multi_process(dt: float) -> void:
@@ -569,9 +494,9 @@ func _multi_process(dt: float) -> void:
 		production_progress = 0.0; return
 	var chains: Dictionary = BuildingData.PRODUCTION_CHAINS
 	var chain: Dictionary = chains[chosen]
-	if production_progress >= float(chain.get("time", 5.0)):
-		production_progress = 0.0
-		if not ResourceSys.consume_inputs(chosen): return
+	while production_progress >= float(chain.get("time", 5.0)) and not is_local_storage_full():
+		production_progress -= float(chain.get("time", 5.0))
+		if not ResourceSys.consume_inputs(chosen): production_progress = 0.0; return
 		local_add(chosen, float(chain.get("output", 1.0)))
 
 func _hunt(dt: float) -> void:
@@ -591,17 +516,10 @@ func _farmhouse() -> void:
 		GameState.notify(name + ": keine Feld-Kacheln im Bezirk zugewiesen!", Color(0.55, 0.4, 0.1, 0.92))
 	_warned_no_fields = leer
 
-func get_upgrade_costs() -> Dictionary:
-	if level >= 3: return {}
-	var result: Dictionary = {}
-	for res in costs:
-		result[res] = int(float(costs[res]) * (1.0 + float(level) * 0.5))
-	return result
-
 ## Feature (v16.6, Erkundung): wächst der aufgedeckte Radius mit der Arbeit der Besatzung bis zum Maximum
-## (collection_radius, +50% je Level). Die Fläche wird nur bei sichtbarer Änderung neu aufgedeckt.
+## (collection_radius, wächst mit dem Ausbau). Die Fläche wird nur bei sichtbarer Änderung neu aufgedeckt.
 func get_max_explore_radius() -> float:
-	return float(collection_radius) * (1.0 + 0.5 * float(level - 1))
+	return float(collection_radius)
 
 func _explore(dt: float) -> void:
 	if not ExploreSys.enabled: return
@@ -609,23 +527,13 @@ func _explore(dt: float) -> void:
 	if explore_radius_now >= max_r:
 		if not _explore_done_notified:
 			_explore_done_notified = true
-			GameState.notify("🔭 Erkundung abgeschlossen: Radius %d aufgedeckt. Ein Upgrade der Station deckt mehr auf." % int(max_r), Color(0.45, 0.8, 0.5))
+			GameState.notify("🔭 Erkundung abgeschlossen: Radius %d aufgedeckt. Ein Ausbau der Station deckt mehr auf." % int(max_r), Color(0.45, 0.8, 0.5))
 		return
 	_explore_done_notified = false
 	explore_radius_now = minf(max_r, explore_radius_now + dt * 0.3 * float(assigned_workers.size()) * production_speed)
 	if floorf(explore_radius_now * 2.0) != floorf(_explore_last_r * 2.0):
 		_explore_last_r = explore_radius_now
 		ExploreSys.reveal_circle(tile_x, tile_y, explore_radius_now)
-
-func upgrade() -> bool:
-	if level >= 3: return false
-	var up_costs: Dictionary = get_upgrade_costs()
-	if not ResourceSys.can_afford(up_costs): return false
-	ResourceSys.spend(up_costs)
-	level += 1
-	production_speed *= 1.35
-	if max_workers > 0: max_workers += 1
-	return true
 
 func serialize() -> Dictionary:
 	return {
@@ -639,7 +547,7 @@ func serialize() -> Dictionary:
 		"delivered_resources": delivered_resources.duplicate(),
 		"storage_filter": storage_filter,
 		"is_rebuild": is_rebuild,
-		"rebuild_target_id": rebuild_target_id,
+		"ziel_stufe": ziel_stufe,
 		"costs": costs.duplicate(),
 		"district_id": district_id,
 		"colony_id": colony_id,
@@ -653,14 +561,12 @@ static func deserialize(data: Dictionary) -> BuildingEntity:
 	b.is_under_construction = bool(data.get("is_under_construction", false))
 	b.construction_progress = float(data.get("construction_progress", b.construction_work_needed))
 	b.fertigteile = float(data.get("fertigteile", 0.0))
-	b.level = int(data.get("level", 1))
+	_stufe_laden(b, data)
 	b.production_progress = float(data.get("production_progress", 0.0))
 	b.work_priority = int(data.get("work_priority", 3))
 	b.placed_day = int(data.get("placed_day", 0))
 	b.worker_cap = int(data.get("worker_cap", -1))
 	b.storage_filter = str(data.get("storage_filter", ""))
-	b.is_rebuild = bool(data.get("is_rebuild", false))
-	b.rebuild_target_id = str(data.get("rebuild_target_id", ""))
 	# Feature (v11.11, Distrikt-System): fehlt bei alten Saves komplett -
 	# Fallback 0 ("Hauptbezirk") ist bereits der Feld-Default.
 	b.district_id = int(data.get("district_id", 0))
@@ -668,7 +574,7 @@ static func deserialize(data: Dictionary) -> BuildingEntity:
 	b.explore_radius_now = float(data.get("explore_radius_now", 0.0))
 	# Feature (Tech Tree): während eines laufenden Umbaus (is_under_construction
 	# UND is_rebuild) weichen die aktuellen Baustellen-Kosten von den normalen
-	# Basiskosten des Gebäudetyps ab (siehe start_rebuild()) - die müssen aus
+	# Basiskosten des Gebäudetyps ab (siehe ausbau_beginnen()) - die müssen aus
 	# dem Save wiederhergestellt werden, sonst würde nach dem Laden plötzlich
 	# wieder nach den vollen Neubau-Kosten verlangt.
 	if b.is_under_construction and b.is_rebuild:
@@ -693,6 +599,18 @@ static func deserialize(data: Dictionary) -> BuildingEntity:
 	# Ältere Saves (vor v11.0) kennen kein delivered_resources/Materiallogistik
 	# - bereits fertige Gebäude gelten automatisch als voll belieferter,
 	# damit sie nicht plötzlich wieder "auf Material warten" müssen.
-	if not b.is_under_construction and b.delivered_resources.is_empty():
-		b.delivered_resources = b.costs.duplicate()
+	if not b.is_under_construction: b.delivered_resources = b.costs.duplicate(); b.construction_progress = b.construction_work_needed
 	return b
+
+## Vor v16.44 gab es drei Upgrade-Stufen je Gebäude und eigene Kennungen für Umbauten. Beides wird zur neuen Stufe:
+## Ein Upgrade zählt so viel wie ein Ausbau, ein Umbau wird zur Stufe seines Nachfolgers (BuildingData.FRUEHER, macht from_type).
+static func _stufe_laden(b: BuildingEntity, data: Dictionary) -> void:
+	b.is_rebuild = bool(data.get("is_rebuild", false)) and b.is_under_construction
+	if data.has("ziel_stufe"):
+		b.level = clampi(int(data.get("level", 1)), 1, BuildingData.STUFE_MAX); b.ziel_stufe = int(data["ziel_stufe"])
+	else:
+		if BuildingData.hat_stufen(b.id): b.level = clampi(b.level + int(data.get("level", 1)) - 1, 1, BuildingData.STUFE_MAX)
+		if b.is_rebuild: b.ziel_stufe = maxi(int((BuildingData.FRUEHER.get(str(data.get("rebuild_target_id", "")), ["", 0]) as Array)[1]), b.level + 1)
+	if b.is_rebuild and (b.ziel_stufe <= b.level or b.ziel_stufe > BuildingData.STUFE_MAX or not BuildingData.hat_stufen(b.id)): b.is_rebuild = false; b.ziel_stufe = 0; b.is_under_construction = false
+	b.werte_anwenden()
+	if b.is_rebuild: b.construction_work_needed = BuildingData.ausbau_arbeit(b.id, b.ziel_stufe)

@@ -136,7 +136,7 @@ const HOMELESS_HAPPINESS_PENALTY: float = 0.18
 ## direkte Verwendung der CARRY_CAPACITY/WAREHOUSE_SEARCH_RANGE Konstanten an
 ## allen Stellen unten.
 func get_carry_capacity() -> float:
-	return CARRY_CAPACITY + TechTreeSys.get_global_bonus("carry_capacity_bonus")
+	return (CARRY_CAPACITY + TechTreeSys.get_global_bonus("carry_capacity_bonus")) * pow(2.0, TechTreeSys.get_epoch() - 1)      # wächst mit den Erträgen, sonst kämen die Träger nicht nach
 
 func get_warehouse_search_range() -> float:
 	return WAREHOUSE_SEARCH_RANGE + TechTreeSys.get_global_bonus("warehouse_search_range_bonus")
@@ -425,7 +425,7 @@ func _update_work(dt: float, world: Array) -> void:
 		return
 	stop_playing()
 	var ab: BuildingEntity = assigned_building
-	if ab.is_under_construction:
+	if not ab.laeuft():
 		work_anim_t = 0.0
 		construction_site = null
 		_wander(dt)
@@ -712,7 +712,7 @@ func _find_nearest_storage_building(from_pos: Vector2, res: String = "", from_bu
 	var best_d: float = INF
 	for b in BuildingSys.buildings:
 		var be: BuildingEntity = b
-		if be.btype != "STORAGE" or be.is_under_construction or be.storage_capacity <= 0.0: continue
+		if be.btype != "STORAGE" or not be.laeuft() or be.storage_capacity <= 0.0: continue
 		if be.colony_id != colony_id: continue
 		if res != "" and not be.accepts_resource(res): continue
 		if from_building != null and not DistrictSys.are_linked(from_building.district_id, be.district_id): continue

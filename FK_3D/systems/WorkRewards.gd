@@ -38,17 +38,17 @@ static func hoechstens(b: BuildingEntity, ware: String) -> float:
 	if ware == "SEED": return minf(BAEUME, pflanzstellen(b).size())
 	if ware == "BUILD":
 		var s: BuildingEntity = baustelle(b)
-		return bau_menge(s) if s != null else minf(FERTIGTEILE_RUNDE, FERTIGTEILE_MAX - b.fertigteile)
+		return bau_menge(s) if s != null else clampf(FERTIGTEILE_MAX * b.bautempo - b.fertigteile, 0.0, FERTIGTEILE_RUNDE * b.bautempo)
 	if ware == "SCOUT": return KUNDSCHAFT_WISSEN if _nebel_ziel(b).x < 0 else roundf(PI * KUNDSCHAFT_RADIUS * KUNDSCHAFT_RADIUS)
 	if ware == "PACK":
 		var da: float = abzuholen(b.colony_id)
-		return minf(PACK_RUNDE, da) if da >= 1.0 else PACK_FUND
+		return minf(PACK_RUNDE * b.ertrag, da) if da >= 1.0 else PACK_FUND
 	if ware == "PUMP":                                                   # Reservoir, Wasserrad und Schleuse fördern selbst nichts: so viel wie ein Brunnen
 		var d: Dictionary = BuildingData.get_building(VORBILD["WATER"])
 		var brunnen: float = float(d["production_speed"]) * float(d["max_workers"]) * SAMMLER_TAKT * SEKUNDEN
-		return _begrenzt("WATER", maxf(brunnen, b.production_speed * b.max_workers * SAMMLER_TAKT * SEKUNDEN if b.collects_resource == "WATER" else 0.0), b.colony_id)
+		return _begrenzt("WATER", maxf(brunnen * b.ertrag, b.production_speed * b.max_workers * SAMMLER_TAKT * SEKUNDEN if b.collects_resource == "WATER" else 0.0), b.colony_id)
 	var m: float = 0.0
-	if FEST.has(ware): m = float(FEST[ware])
+	if FEST.has(ware): m = float(FEST[ware]) * b.ertrag
 	elif BuildingData.PRODUCTION_CHAINS.has(ware):
 		var k: Dictionary = BuildingData.PRODUCTION_CHAINS[ware]
 		m = float(k["output"]) / float(k["time"]) * b.production_speed * SEKUNDEN
@@ -122,7 +122,7 @@ static func abrechnen(b: BuildingEntity, ware: String, guete: float, grenze: flo
 	if ware == "BUILD":
 		var s: BuildingEntity = baustelle(b)
 		if s != null: return bauen(s, guete, grenze)
-		var m: float = minf(_mit_bonus(_nach_koennen(guete, grenze)), FERTIGTEILE_MAX - b.fertigteile)
+		var m: float = minf(_mit_bonus(_nach_koennen(guete, grenze)), FERTIGTEILE_MAX * b.bautempo - b.fertigteile)
 		b.fertigteile += m
 		return {"menge": m, "voll": false}
 	if ware == "SCOUT" and _nebel_ziel(b).x >= 0: return _aufdecken(b, guete)
@@ -256,7 +256,7 @@ static func _pflanzen(b: BuildingEntity, m: float) -> Dictionary:
 # ── Baustellen ──────────────────────────────────────────────────────────────
 
 const FERTIGTEILE_RUNDE: float = 25.0           # ohne Baustelle baut man im Bauhof Fertigteile vor
-const FERTIGTEILE_MAX: float = 100.0
+const FERTIGTEILE_MAX: float = 100.0             # beides mal Bautempo der Stufe
 
 ## Nächste Baustelle derselben Kolonie, an der noch etwas zu tun ist. Solche mit allem Material zuerst, sonst wird schon vorgearbeitet
 ## (fertig wird das Haus erst, wenn auch das Material da ist).

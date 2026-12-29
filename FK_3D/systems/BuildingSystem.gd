@@ -154,9 +154,8 @@ func _check_stalled_construction() -> void:
 			_stall_track.erase(key); _stall_notified.erase(key)
 
 func build(building_id: String, tx: int, ty: int, world: Array, free: bool = false, colony_override: int = -1) -> BuildingEntity:
-	var all_buildings: Dictionary = BuildingData.BUILDINGS
-	if not all_buildings.has(building_id): return null
-	var data: Dictionary = all_buildings[building_id]
+	var data: Dictionary = BuildingData.get_building(building_id)
+	if data.is_empty(): return null
 	# Feature (v16.2, Schiene): auf einer Gleiskachel darf nichts stehen - ausser Bahnhof/Depot,
 	# die das Gleis ersetzen und selbst Knoten des Netzes werden.
 	if RailSys.has_rail(tx, ty):
@@ -204,21 +203,34 @@ func build_free(building_id: String, tx: int, ty: int, world: Array, colony_over
 		b.construction_progress = b.construction_work_needed
 	return b
 
-## Feature (Tech Tree): startet den Umbau eines bereits fertigen Gebäudes,
-## sofern BuildingData.REBUILDS einen Eintrag dafür hat und der nötige
-## Tech-Knoten bereits freigeschaltet ist (siehe TechTreeSys.can_rebuild()).
-## Es gilt bewusst dasselbe can_afford()-Gate wie bei build() - die
-## tatsächlichen Kosten werden erst Stück für Stück angeliefert.
-func start_rebuild(b: BuildingEntity) -> bool:
-	if b == null or b.is_under_construction: return false
-	var rd: Dictionary = BuildingData.REBUILDS.get(b.id, {})
-	if rd.is_empty(): return false
-	if not TechTreeSys.can_rebuild(b.id): return false
-	var rc: Dictionary = rd.get("costs", {}) as Dictionary
-	if not ResourceSys.can_afford(rc): return false
-	b.start_rebuild(str(rd.get("target", "")), rc, float(rd.get("construction_work", 30.0)))
+## Beginnt den Ausbau auf die nächste Stufe (v16.44). Leerer Text = geht los, sonst der Grund, warum nicht.
+## Wie beim Neubau muss das Material im Lager liegen, verbraucht wird es erst, wenn die Frettchen es hintragen.
+func ausbau_hindernis(b: BuildingEntity) -> String:
+	if b == null or b.is_under_construction: return "Hier wird schon gebaut."
+	var auf: int = b.naechste_stufe()
+	if auf == 0: return "Dieses Gebäude ist schon ganz ausgebaut."
+	if auf > TechTreeSys.get_epoch() and not GameState.dev_all_buildings: return "Das geht erst in der Epoche %s." % BuildingData.ZEITALTER[auf - 1]
+	if not ResourceSys.can_afford(BuildingData.ausbau_kosten(b.id, auf)) and not GameState.dev_all_buildings: return "Dafür ist nicht genug im Lager."
+	return ""
+
+func ausbauen(b: BuildingEntity) -> String:
+	var grund: String = ausbau_hindernis(b)
+	if grund != "": return grund
+	b.ausbau_beginnen()
+	if GameState.dev_all_buildings: b.delivered_resources = b.costs.duplicate()
 	GameState.hud_update_requested.emit()
 	GameState.build_menu_update_requested.emit()
+	return ""
+
+## Bricht einen laufenden Ausbau ab. Angeliefertes Material kommt vollständig zurück.
+func ausbau_abbrechen(b: BuildingEntity) -> bool:
+	if b == null or not b.is_rebuild: return false
+	var vorher: int = ResourceSys.current_colony
+	ResourceSys.use_colony(b.colony_id)
+	var zurueck: Dictionary = b.ausbau_abbrechen()
+	for r in zurueck: ResourceSys.force_add(str(r), float(zurueck[r]))
+	ResourceSys.use_colony(vorher)
+	GameState.hud_update_requested.emit()
 	return true
 
 func sell(b: BuildingEntity, world: Array) -> void:
@@ -230,6 +242,7 @@ func sell(b: BuildingEntity, world: Array) -> void:
 	if ColonySys.is_npc(b.colony_id) or ColonySys.fremd(b.colony_id):
 		GameState.notify("Das gehört einer fremden Kolonie.", Color(0.8, 0.3, 0.1))
 		return
+	if b.is_rebuild: ausbau_abbrechen(b)
 	b.remove_all_workers()
 	# Crash-Fix: assigned_builder ist eine BuildingEntity (RefCounted) und hat
 	# kein current_construction_site-Feld (das gibt es nur auf FerretEntity).
@@ -267,10 +280,8 @@ func sell(b: BuildingEntity, world: Array) -> void:
 	GameState.build_menu_update_requested.emit()
 
 func can_build(building_id: String) -> bool:
-	var all_buildings: Dictionary = BuildingData.BUILDINGS
-	if not all_buildings.has(building_id): return false
-	var data: Dictionary = all_buildings[building_id]
-	return ResourceSys.can_afford(data.get("costs", {}) as Dictionary)
+	var data: Dictionary = BuildingData.get_building(building_id)
+	return not data.is_empty() and ResourceSys.can_afford(data.get("costs", {}) as Dictionary)
 
 func get_construction_sites() -> Array:
 	var result: Array = []
@@ -290,8 +301,7 @@ func get_builders() -> Array:
 	var result: Array = []
 	for b in buildings:
 		var be: BuildingEntity = b
-		if be.btype in ["BUILDER", "ENGINEERS_GUILD", "CONSTRUCTION_OFFICE"] and \
-		   not be.is_under_construction and not be.assigned_workers.is_empty():
+		if be.btype == "BUILDER" and be.laeuft() and not be.assigned_workers.is_empty():
 			result.append(be)
 	return result
 
@@ -300,7 +310,7 @@ func get_total_beds(cid: int = -1) -> int:
 	for b in buildings:
 		var be: BuildingEntity = b
 		if cid >= 0 and be.colony_id != cid: continue
-		if be.btype == "HOUSING" and not be.is_under_construction:
+		if be.btype == "HOUSING" and be.laeuft():
 			total += be.max_residents
 	return total
 
@@ -309,7 +319,7 @@ func get_occupied_beds(cid: int = -1) -> int:
 	for b in buildings:
 		var be: BuildingEntity = b
 		if cid >= 0 and be.colony_id != cid: continue
-		if be.btype == "HOUSING" and not be.is_under_construction:
+		if be.btype == "HOUSING" and be.laeuft():
 			total += be.residents.size()
 	return total
 
@@ -321,7 +331,6 @@ func get_occupied_beds(cid: int = -1) -> int:
 ## betroffenen Gebäudetypen aufgerufen.
 func recalculate_all_bonuses() -> void:
 	for b in buildings:
-		if b.is_under_construction: continue
 		TechTreeSys.apply_building_bonuses(b)
 
 func serialize() -> Array:

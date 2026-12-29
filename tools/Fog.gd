@@ -154,8 +154,8 @@ func _ready() -> void:
 	await sim(800, 0.1)
 	check(absf(obs.explore_radius_now - 14.0) < 0.01, "Stufe 1 erreicht das Maximum 14 (%.1f)" % obs.explore_radius_now)
 	var rev_max1: int = ExploreSys.revealed_count
-	obs.level = 2
-	check(obs.get_max_explore_radius() == 21.0, "Stufe 2: Radius 21")
+	obs.level = 5; obs.werte_anwenden()
+	check(obs.get_max_explore_radius() == 21.0, "Letzte Stufe: Radius 21")
 	await sim(900, 0.1)
 	check(obs.explore_radius_now > 14.5 and ExploreSys.revealed_count > rev_max1, "Upgrade deckt weiter auf (%.1f)" % obs.explore_radius_now)
 	var spot := Vector2i(obs_pos.x + 18, obs_pos.y)
@@ -187,7 +187,7 @@ func _ready() -> void:
 	var obs2: BuildingEntity = null
 	for b in BuildingSys.buildings:
 		if (b as BuildingEntity).btype == "EXPLORER": obs2 = b
-	check(obs2 != null and absf(obs2.explore_radius_now - obs_r) < 0.01 and obs2.level == 2, "Erkundungsstation: Radius+Level geladen (%.1f)" % (obs2.explore_radius_now if obs2 else -1.0))
+	check(obs2 != null and absf(obs2.explore_radius_now - obs_r) < 0.01 and obs2.level == 5, "Erkundungsstation: Radius+Level geladen (%.1f)" % (obs2.explore_radius_now if obs2 else -1.0))
 	check((gp("explore_enabled") < 0.0 or gp("explore_enabled") == 1.0), "Shader nach Laden: Nebel an")
 	# Alt-Save ohne explore-Block: alles bekannt
 	var txt: String = FileAccess.get_file_as_string("user://saves/fog_test.json")

@@ -662,9 +662,9 @@ func _build_building_info(root: Control) -> void:
 	var wp:=Button.new(); wp.name="WorkerPlusBtn";  wp.text="+"; wp.custom_minimum_size=Vector2(30,0); wrow.add_child(wp)
 	var pb:=ProgressBar.new(); pb.name="ProgressBar"; pb.custom_minimum_size=Vector2(0,14); vb.add_child(pb)
 	var brow:=HBoxContainer.new(); brow.name="Buttons"; vb.add_child(brow)
-	var ub:=UITheme.btn("Upgrade"); ub.name="UpgradeBtn"; ub.size_flags_horizontal=Control.SIZE_EXPAND_FILL; ub.clip_text=true; brow.add_child(ub)
+	var ub:=UITheme.btn("Ausbauen"); ub.name="UpgradeBtn"; ub.size_flags_horizontal=Control.SIZE_EXPAND_FILL; ub.clip_text=true; brow.add_child(ub)
 	var mb:=UITheme.btn("Mehr …", "GhostButton"); mb.name="MoreBtn"; mb.toggle_mode=true
-	mb.tooltip_text="Beschreibung, Bezirk, Priorität, Filter, Umbauen und Verkaufen"; brow.add_child(mb)
+	mb.tooltip_text="Beschreibung, Bezirk, Priorität, Filter und Verkaufen"; brow.add_child(mb)
 	# v16.25: alles, was man selten braucht, steckt hinter "Mehr" (BuildingInfo._mehr merkt sich den Zustand)
 	var more:=VBoxContainer.new(); more.name="More"; more.visible=false; vb.add_child(more)
 	more.add_child(HSeparator.new())
@@ -687,12 +687,6 @@ func _build_building_info(root: Control) -> void:
 	var pl:=Label.new(); pl.name="PriorityLabel"; pl.text="Priorität: 3"; pr.add_child(pl)
 	var ps:=HSlider.new(); ps.name="PrioritySlider"; ps.min_value=1; ps.max_value=5; ps.step=1; ps.value=3
 	ps.size_flags_horizontal=Control.SIZE_EXPAND_FILL; pr.add_child(ps)
-	# Feature (Tech Tree): eigene Zeile für den Umbau-Button, da dessen Text
-	# (Zielname + Kosten) meist zu lang für die Upgrade/Verkaufen-Reihe ist.
-	var rbrow:=HBoxContainer.new(); rbrow.name="RebuildRow"; more.add_child(rbrow)
-	var rb:=Button.new(); rb.name="RebuildBtn"; rb.text="Umbauen"
-	rb.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	rb.add_theme_font_size_override("font_size", 11); rbrow.add_child(rb)
 	var sb:=UITheme.btn("Verkaufen"); sb.name="SellBtn"; more.add_child(sb)
 
 ## Bug-Fix (v10.14): ExpeditionPanel.gd baut seine UI komplett selbst dynamisch

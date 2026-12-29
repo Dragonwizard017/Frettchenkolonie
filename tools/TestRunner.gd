@@ -55,14 +55,14 @@ func _ready() -> void:
 	_log("load ok=%s" % ok2)
 	await sim(1000, 0.25)
 	summary("nach Laden")
-	# Gebäude verkaufen/upgraden/umbauen
+	# Gebäude verkaufen und ausbauen
 	var n := 0
 	for b in BuildingSys.buildings.duplicate():
 		n += 1
 		if n % 3 == 0:
 			BuildingSys.sell(b, gc.world)
 		elif n % 3 == 1:
-			b.upgrade()
+			b.ausbau_beginnen() if b.naechste_stufe() > 0 else null
 	await sim(500, 0.25)
 	summary("nach Verkauf/Upgrade")
 	# FP-Modus

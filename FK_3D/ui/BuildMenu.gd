@@ -11,7 +11,7 @@ const KATEGORIEN: Array = [
 		"COOKHOUSE", "FOOD_STORE", "WATER_PUMP", "WATER_TOWER", "RESERVOIR", "DAM", "IRRIGATION", "AQUEDUCT"]},
 	{"id": "ROHSTOFFE", "name": "Rohstoffe", "icon": "🪓", "items": ["LUMBERJACK", "FORESTER", "QUARRY", "IRON_MINE", "COAL_MINE"]},
 	{"id": "WERK", "name": "Werkstätten", "icon": "🔨", "items": ["SAWMILL", "WORKSHOP", "WATERWHEEL", "SMELTER", "DYNAMITE_WORKSHOP", "BLAST_FURNACE", "MACHINE_FACTORY"]},
-	{"id": "LAGER", "name": "Lager & Bauen", "icon": "📦", "items": ["STORAGE", "LARGE_STORAGE", "WAREHOUSE", "CONSTRUCTION_YARD_1", "CONSTRUCTION_YARD_2", "ENGINEERS_GUILD", "CONSTRUCTION_OFFICE"]},
+	{"id": "LAGER", "name": "Lager & Bauen", "icon": "📦", "items": ["STORAGE", "CONSTRUCTION_YARD_1"]},
 	{"id": "REISEN", "name": "Reisen & Wissen", "icon": "🧭", "items": ["RESEARCH_HUT", "EXPEDITION_CAMP", "DISTRICT_GATE", "OBSERVATORY", "STATION", "DEPOT", "RAIL:PLACE", "RAIL:REMOVE"]},
 	{"id": "GESTALTEN", "name": "Gestalten", "icon": "🌷", "items": ["PATH:DIRT", "PATH:STONE", "PATH:PLANKS", "TERRAIN:RAISE", "TERRAIN:DYNAMITE",
 		"DECO_FLOWERS", "DECO_BUSH", "DECO_MUSHROOM", "DECO_STONES", "DECO_LANTERN", "STATUE"]},
@@ -168,7 +168,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 func _on_suche_enter(_t: String) -> void:
 	_suchfeld.release_focus()
 	for c in _container.get_children():
-		if c is Button and not c.is_queued_for_deletion() and not (c as Button).disabled:
+		if c is Button and c.name != "Baustufe" and not c.is_queued_for_deletion() and not (c as Button).disabled:
 			(c as Button).pressed.emit(); return
 
 # ── Zuletzt gebaut ───────────────────────────────────────────────────────────
@@ -242,7 +242,7 @@ func _name(e: String) -> String:
 	if e.begins_with("PATH:"): return str((BuildingData.PATH_TYPES[e.get_slice(":", 1)] as Dictionary)["name"])
 	if e == "TERRAIN:DYNAMITE": return "Sprengstoff (%d)" % int(float(ResourceSys.resources.get("DYNAMITE", 0.0)))
 	if WERKZEUGE.has(e): return str((WERKZEUGE[e] as Dictionary)["name"])
-	return str((BuildingData.BUILDINGS[e] as Dictionary).get("name", e))
+	return str(BuildingData.get_building(_kennung(e)).get("name", e))
 
 func _kosten(e: String) -> Dictionary:
 	if e.begins_with("PATH:"): return (BuildingData.PATH_TYPES[e.get_slice(":", 1)] as Dictionary).get("costs", {}) as Dictionary
@@ -251,13 +251,25 @@ func _kosten(e: String) -> Dictionary:
 		"TERRAIN:RAISE": return {"STONE": 2}
 		"TERRAIN:DYNAMITE": return {"DYNAMITE": 1}
 	if e.contains(":"): return {}
-	return (BuildingData.BUILDINGS[e] as Dictionary).get("costs", {}) as Dictionary
+	return BuildingData.get_building(_kennung(e)).get("costs", {}) as Dictionary
+
+## Auf welcher Stufe wird gerade gebaut? Höchstens so weit wie die Epoche.
+func _stufe() -> int: return clampi(GameState.baustufe, 1, TechTreeSys.get_epoch())
+func _kennung(e: String) -> String: return BuildingData.kennung(e, _stufe())
+
+## Karte ganz links: ein Klick wählt die nächste Stufe, nach der höchsten geht es wieder von vorn los.
+func _stufen_karte() -> Button:
+	var btn := UITheme.btn("Neue Gebäude:\nStufe %d\n%s\n(antippen wechselt)" % [_stufe(), BuildingData.ZEITALTER[_stufe() - 1]], "BuildItem", Vector2(KARTE.x, KARTE.y))
+	btn.name = "Baustufe"; btn.add_theme_font_size_override("font_size", 12)
+	btn.tooltip_text = "Antippen wechselt die Stufe. Höhere Stufen kosten den Bau und alle Ausbauten auf einmal."
+	btn.pressed.connect(func(): GameState.baustufe = _stufe() % TechTreeSys.get_epoch() + 1; refresh(true))
+	return btn
 
 func _baubar(e: String) -> bool:
 	if e.begins_with("TERRAIN:"): return ResourceSys.can_afford(_kosten(e))
 	if GameState.dev_all_buildings: return true
 	if e.contains(":"): return _kosten(e).is_empty() or ResourceSys.can_afford(_kosten(e))
-	return BuildingSys.can_build(e)
+	return BuildingSys.can_build(_kennung(e))
 
 ## Passt der Eintrag zur Suche? Gesucht wird im Namen und in den Waren, die das Gebäude liefert.
 func _passt(e: String, suche: String) -> bool:
@@ -303,7 +315,7 @@ func _inhalt() -> Dictionary:
 var _last_sig: String = ""
 
 func _menu_signature(inhalt: Dictionary) -> String:
-	var parts: PackedStringArray = ["%s:%s" % [GameState.placement_mode, str(GameState.placement_sub)], str(inhalt["info"])]
+	var parts: PackedStringArray = ["%s:%s" % [GameState.placement_mode, str(GameState.placement_sub)], str(inhalt["info"]), "%d/%d" % [_stufe(), TechTreeSys.get_epoch()]]
 	for e in inhalt["liste"]:
 		var bits: String = "1" if _baubar(e) else "0"
 		var costs: Dictionary = _kosten(e)
@@ -329,6 +341,7 @@ func refresh(force: bool = false) -> void:
 	# gebunden. Schließen tut ihn nur: Maus weg, Klick, Menü weg.
 	var keep_tip: String = _tip_bid if (_tip != null and _tip.visible) else ""
 	_leeren()
+	if TechTreeSys.get_epoch() > 1 and (inhalt["liste"] as Array).any(func(e): return BuildingData.hat_stufen(str(e))): _container.add_child(_stufen_karte())
 	for e in inhalt["liste"]: _container.add_child(_karte(str(e)))
 	_info.text = str(inhalt["info"]); _info.visible = _info.text != ""
 	_strip.visible = true
@@ -350,7 +363,8 @@ func _karte(e: String) -> Button:
 	var vb := VBoxContainer.new(); vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vb.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 4)
 	vb.add_theme_constant_override("separation", 0); btn.add_child(vb)
-	var pfad: String = "res://assets/build_icons/%s.png" % e
+	var pfad: String = "res://assets/build_icons/%s.png" % (e if werkzeug else BuildingData.aussehen(e, _stufe()))
+	if not werkzeug and not ResourceLoader.exists(pfad): pfad = "res://assets/build_icons/%s.png" % e
 	if not werkzeug and ResourceLoader.exists(pfad):
 		var bild := TextureRect.new(); bild.texture = load(pfad)
 		bild.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; bild.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -470,7 +484,7 @@ func _tip_rebind(bid: String) -> void:
 			_tip_btn = c as Control
 			_tip_bid = bid
 			_tip_grace_until = Time.get_ticks_msec() + 250
-			_tip_label.text = BuildingTooltip.build(bid)
+			_tip_label.text = BuildingTooltip.build(_kennung(bid))
 			_tip.reset_size()
 			call_deferred("_tip_place")
 			return
@@ -478,7 +492,7 @@ func _tip_rebind(bid: String) -> void:
 
 func _tip_show() -> void:
 	if _tip == null or _tip_btn == null or not is_instance_valid(_tip_btn) or _tip_bid == "": return
-	_tip_label.text = BuildingTooltip.build(_tip_bid)
+	_tip_label.text = BuildingTooltip.build(_kennung(_tip_bid))
 	_tip.visible = true
 	_tip.reset_size()
 	if _tip_poll != null: _tip_poll.start()
