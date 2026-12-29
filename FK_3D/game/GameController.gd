@@ -576,7 +576,7 @@ func _process(delta: float) -> void:
 ## Mehrspieler, als Gast: nur zeigen, was der Gastgeber schickt (siehe Mehrspieler.gd). Hier darf nichts die Welt weiterrechnen.
 func _gast_process(delta: float) -> void:
 	if not _fp_mode: _handle_camera_keys(delta)
-	elif _fp_hud: _fp_hud.set_prompt("")
+	elif not _is_minigame_active(): _update_fp_interaction()
 	_update_day_night_visuals()
 	if _day_prev != DayNight.day_count:
 		_day_prev = DayNight.day_count; renderer.refresh_buildings()
@@ -808,23 +808,29 @@ const PET_FLAVOR_TEXTS: Array = [
 
 func _pet_ferret() -> void:
 	if _fp_target_ferret == null or not is_instance_valid(_fp_target_ferret): return
-	var fid: int = _fp_target_ferret.get_instance_id()
+	if GameState.gast: Auftraege.tun("streicheln", [netz.nummer_von(_fp_target_ferret)]); SoundSys.play_notify(); return
+	if streicheln(_fp_target_ferret): SoundSys.play_notify()
+
+## Auch für Gäste (Auftraege._a_streicheln)
+func streicheln(f: FerretEntity) -> bool:
+	var fid: int = f.get_instance_id()
 	var now: float = Time.get_ticks_msec() / 1000.0
 	var last: float = float(_last_pet_time.get(fid, -1000.0))
 	if now - last < PET_COOLDOWN:
-		if _fp_hud: _fp_hud.set_prompt("💤 %s braucht noch eine Pause..." % _fp_target_ferret.ferret_name)
-		return
+		if Auftraege.fuer_gast: GameState.notify("💤 %s braucht noch eine Pause..." % f.ferret_name)
+		elif _fp_hud: _fp_hud.set_prompt("💤 %s braucht noch eine Pause..." % f.ferret_name)
+		return false
 	_last_pet_time[fid] = now
-	var needs: Dictionary = _fp_target_ferret.needs
+	var needs: Dictionary = f.needs
 	needs["happiness"] = minf(100.0, float(needs.get("happiness", 50.0)) + 8.0)
 	# v15.6: das Frettchen reagiert sichtbar (Streichel-Pose oder Freudensprung)
 	var joy: bool = randf() < 0.4
-	_fp_target_ferret.react_clip = "Jump_Joy" if joy else "Pet"
-	if _world_audio != null: _world_audio.play_at("dook", _fp_target_ferret.pos, 0.9)
-	_fp_target_ferret.react_until = now + (1.0 if joy else 1.5)
+	f.react_clip = "Jump_Joy" if joy else "Pet"
+	if _world_audio != null: _world_audio.play_at("dook", f.pos, 0.9)
+	f.react_until = now + (1.0 if joy else 1.5)
 	var flavor: String = str(PET_FLAVOR_TEXTS[randi() % PET_FLAVOR_TEXTS.size()])
-	GameState.notify("🐹 %s %s" % [_fp_target_ferret.ferret_name, flavor], Color(0.75, 0.4, 0.65))
-	SoundSys.play_notify()
+	GameState.notify("🐹 %s %s" % [f.ferret_name, flavor], Color(0.75, 0.4, 0.65))
+	return true
 
 ## Sucht in INTERACT_RANGE um den Spieler die nächstgelegene erntbare
 ## Ressourcenülle (resource_node WOOD/STONE/BERRIES/IRON) ODER ein
@@ -908,6 +914,7 @@ func _update_fp_interaction() -> void:
 	# ein Frettchen in der Nähe soll das Einsteigen nicht blockieren - der Zug hält ja nur kurz).
 	_fp_target_train = _find_boardable_train()
 	if _fp_target_train != null: best_kind = "TRAIN"
+	elif GameState.nur_zuschauer(): best_kind = ""
 	_fp_target_kind = best_kind; _fp_target_res = best_res; _fp_target_tile = best_tile
 	_fp_target_site = best_site
 	if _fp_hud == null: return
@@ -984,7 +991,7 @@ func _board_train(t: TrainEntity) -> void:
 	AchievementSys.report_train_ride()
 	_fp_target_kind = ""; _fp_target_train = null
 	SoundSys.set_riding(true)   # v16.8: ruhigere Musik + Begrüßungs-Pfeife
-	GameState.notify("🚂 Du fährst mit: %s · [W]/[S] selbst fahren · [T] Automatik" % str((RailSys.lines.get(t.line_id, {}) as Dictionary).get("name", "Zug")), Color(0.45, 0.8, 0.5))
+	GameState.notify(("🚂 Du fährst mit: %s" if GameState.gast else "🚂 Du fährst mit: %s · [W]/[S] selbst fahren · [T] Automatik") % str((RailSys.lines.get(t.line_id, {}) as Dictionary).get("name", "Zug")), Color(0.45, 0.8, 0.5))
 
 ## forced = true: Fahrt endet ohne Halt (Zug weg / Frettchenmodus verlassen) - dann steigt man
 ## einfach neben dem Gleis ab.
@@ -1014,7 +1021,7 @@ func _update_ride_prompt() -> void:
 		if sb != null: stop_name = RailSys.get_station_name(sb as BuildingEntity)
 	if t.state == "DWELL":
 		_fp_target_kind = "TRAIN_EXIT"
-		if _fp_hud: _fp_hud.set_prompt("[E] 🚪 Aussteigen · %s · [W] vorzeitig abfahren" % stop_name)
+		if _fp_hud: _fp_hud.set_prompt(("[E] 🚪 Aussteigen · %s" if GameState.gast else "[E] 🚪 Aussteigen · %s · [W] vorzeitig abfahren") % stop_name)
 	else:
 		_fp_target_kind = ""
 		if _fp_hud:
@@ -1022,7 +1029,7 @@ func _update_ride_prompt() -> void:
 				if t.manual:
 					_fp_hud.set_prompt("🚂 Fahrt nach %s · %.0f %% · [W] Gas · [S] Bremse · [T] Automatik" % [stop_name, clampf(t.speed / RailSys.TRAIN_SPEED, 0.0, 1.0) * 100.0])
 				else:
-					_fp_hud.set_prompt("🚂 Fahrt nach %s · [W]/[S] selbst fahren" % stop_name)
+					_fp_hud.set_prompt(("🚂 Fahrt nach %s" if GameState.gast else "🚂 Fahrt nach %s · [W]/[S] selbst fahren") % stop_name)
 			else:
 				_fp_hud.set_prompt("🚂 Der Zug wartet auf freie Strecke")
 	# v16.8: Zuggeräusche (Rattern/Klacken) an das SoundSystem melden; steht der
@@ -1031,7 +1038,7 @@ func _update_ride_prompt() -> void:
 
 ## Wird per "interact"-Taste (E) ausgelöst, wenn ein Ziel in Reichweite ist.
 func _try_start_fp_interaction() -> void:
-	if GameState.gast: return
+	if GameState.nur_zuschauer() and not _fp_target_kind in ["TRAIN", "TRAIN_EXIT"]: return      # mitfahren darf jeder
 	if _fp_target_kind == "": return
 	if _fp_target_kind == "ARBEIT":
 		if innen.arbeit_starten() and _fp_hud: _fp_hud.set_prompt("")

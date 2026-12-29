@@ -153,10 +153,14 @@ static func abrechnen(b: BuildingEntity, ware: String, guete: float, grenze: flo
 static func _nach_koennen(guete: float, grenze: float) -> float:
 	return maxf(1.0, roundf(grenze * (MITMACHEN + (1.0 - MITMACHEN) * clampf(guete, 0.0, 1.0))))
 
+const ZUSAMMEN: float = 1.25                    # Mehrspieler: Arbeitet ein Freund am selben Ort, gibt es für beide ein Viertel mehr
+static var gemeinsam: float = 1.0               # gilt nur für die Abrechnung, die gerade läuft
+
 static func _mit_bonus(menge: float) -> float:
 	if menge <= 0.0: return 0.0
-	var m: float = menge * PlayerAccessories.get_boost_mult("minigame_reward_mult") * (1.0 + TechTreeSys.get_global_bonus("minigame_reward_mult"))
-	return roundf(m + PlayerAccessories.get_boost_flat("minigame_flat_bonus"))
+	var m: float = menge * gemeinsam * (1.0 + TechTreeSys.get_global_bonus("minigame_reward_mult"))
+	if Auftraege.fuer_gast: return roundf(m)                             # was ein Gast trägt, weiß der Gastgeber nicht: Seine eigene Kleidung zählt hier nicht
+	return roundf(m * PlayerAccessories.get_boost_mult("minigame_reward_mult") + PlayerAccessories.get_boost_flat("minigame_flat_bonus"))
 
 static func _frei(ware: String) -> float:
 	if ware == "SCIENCE" or (ware != "WATER" and GameState.dev_unlimited_storage): return INF
@@ -236,7 +240,7 @@ static func _nebel_ziel(b: BuildingEntity) -> Vector2i:
 
 static func _aufdecken(b: BuildingEntity, guete: float) -> Dictionary:
 	var z: Vector2i = _nebel_ziel(b)
-	var r: float = KUNDSCHAFT_RADIUS * sqrt(MITMACHEN + (1.0 - MITMACHEN) * clampf(guete, 0.0, 1.0))
+	var r: float = KUNDSCHAFT_RADIUS * sqrt(MITMACHEN + (1.0 - MITMACHEN) * clampf(guete, 0.0, 1.0)) * sqrt(gemeinsam)
 	var hin: Vector2 = Vector2(z.x - b.tile_x, z.y - b.tile_y).normalized() * r * 0.6      # der Kreis soll möglichst weit in den Nebel reichen
 	return {"menge": float(ExploreSys.reveal_circle(roundi(z.x + hin.x), roundi(z.y + hin.y), r)), "voll": false}
 

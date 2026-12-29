@@ -287,6 +287,21 @@ func get_loco_node(t: TrainEntity) -> Node3D:
 	var n: Node3D = _train_nodes.get(t.id) as Node3D
 	return n.get_node_or_null("Loco") as Node3D if n != null else null
 
+## Platz für einen sichtbaren Mitfahrer (Mehrspieler): -1 = Führerhaus, ab 0 die Wagen, je einer. Leer = kein Platz mehr.
+const WAGEN_BODEN: float = 0.42
+const LADUNG_OBEN: float = 0.58                 # auf den Stämmen, hinter dem Sack
+const LOK_BODEN: float = 0.30
+func sitz(t: TrainEntity, i: int) -> Dictionary:
+	var n: Node3D = _train_nodes.get(t.id) as Node3D
+	var teil: Node3D = n.get_node_or_null("Loco" if i < 0 else "Wagon%d" % i) as Node3D if n != null else null
+	if teil == null: return {}
+	var auge: Node3D = teil.find_child("Kamera_Sitz", true, false) as Node3D if i < 0 else null
+	var pos: Vector3 = teil.global_position + Vector3(0.0, WAGEN_BODEN, 0.0)
+	if auge != null: pos = Vector3(auge.global_position.x, teil.global_position.y + LOK_BODEN, auge.global_position.z) + teil.global_basis.x.normalized() * 0.09
+	var ld: Node3D = teil.get_meta("ladung", null) as Node3D if i >= 0 else null
+	if ld != null and ld.visible: pos = teil.global_position + Vector3(0.0, LADUNG_OBEN, 0.0) - teil.global_basis.x.normalized() * 0.16
+	return {"pos": pos, "yaw": teil.global_rotation.y + PI * 0.5, "lok": i < 0}
+
 ## v16.4: Weltpositionen von Lok und Waggons (zum Einsteigen: nah an IRGENDEINEM Teil des Zuges).
 func train_part_positions(t: TrainEntity) -> Array:
 	var out: Array = [_world_pos(t.head)]
