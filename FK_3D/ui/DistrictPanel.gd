@@ -12,7 +12,7 @@ func _ready() -> void:
 	# _process()-Polling nötig (siehe FerretProfilePanel.gd-Bugfix-Historie
 	# für WARUM das wichtig ist), stattdessen reicht ein generisches
 	# HUD-Update-Signal, das ohnehin bei solchen Änderungen feuert.
-	GameState.hud_update_requested.connect(func(): if visible: _refresh())
+	GameState.hud_update_requested.connect(func(): if visible and UITheme.darf_neu(): _refresh())
 
 func open() -> void:
 	show(); _refresh()

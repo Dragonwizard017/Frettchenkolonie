@@ -8,9 +8,9 @@ func _ready() -> void:
 	hide()
 	MenuManager.register(self)
 	NeighborSys.neighbors_changed.connect(func():
-		if visible and not _is_busy(): _refresh())
+		if visible and not _is_busy() and UITheme.darf_neu(): _refresh())
 	GameState.hud_update_requested.connect(func():
-		if visible and not _is_busy(): _refresh())
+		if visible and not _is_busy() and UITheme.darf_neu(): _refresh())
 
 func open() -> void:
 	show(); _refresh()

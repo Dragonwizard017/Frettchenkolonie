@@ -73,6 +73,7 @@ var am_haus: bool = false                        # am echten Gebäude: Brunnenri
 var feld_kamera: Vector3 = Vector3(0.0, 1.0, 1.15)      # Blick auf die Arbeit, wenn sie draußen steht
 var feld_breite: float = 0.0                    # > 0: braucht draußen so viel ebenen Platz nach links und rechts
 var feld_hoehe: float = 0.0                     # so hoch über dem Boden liegt der Ursprung draußen
+var vorfuehrung: bool = false                   # das Spiel macht es gerade in Zeitlupe vor (Vormacher), es zählt nicht
 var _kits: Array = []
 
 static var _ebene_jetzt: int = InteriorRoom.EBENE         # Räume und Kolonie liegen auf verschiedenen Darstellungsebenen
@@ -84,6 +85,7 @@ func starten() -> void:
 	_ebene_jetzt = 1 if im_freien else InteriorRoom.EBENE
 	leicht = 1.0 / maxf(0.2, PlayerAccessories.get_boost_mult("minigame_ease_mult"))
 	kurz = clampf(PlayerAccessories.get_boost_mult("minigame_duration_mult"), 0.4, 1.0)
+	if vorfuehrung: kurz = 0.4
 	var licht := OmniLight3D.new(); licht.position = kamera.origin * 0.65 + Vector3(0.25, 0.55, 0.0)      # Lampe über dem Arbeitsplatz
 	licht.light_color = Color(1.0, 0.90, 0.74); licht.light_energy = 1.1; licht.omni_range = 3.2; licht.light_cull_mask = _ebene_jetzt
 	if im_freien: licht.light_energy = 0.35
@@ -151,12 +153,19 @@ func funken(c: Color, ort: Vector3, menge: int = 24, groesse: float = 0.02) -> C
 	var p := CPUParticles3D.new(); var b := BoxMesh.new(); b.size = Vector3.ONE * groesse; b.material = stoff(c, 0.25)
 	p.mesh = b; p.amount = menge; p.lifetime = 0.7; p.emitting = false; p.position = ort; p.layers = _ebene_jetzt
 	p.direction = Vector3.UP; p.spread = 50.0; p.initial_velocity_min = 0.6; p.initial_velocity_max = 1.6; p.gravity = Vector3(0, -4.5, 0)
+	if vorfuehrung: p.speed_scale = Vormacher.LUPE
 	add_child(p)
 	return p
+
+## Wie create_tween(), aber im Tempo der Vorführung. Alle Minispiele benutzen das.
+func bewegung() -> Tween:
+	var t: Tween = create_tween()
+	if vorfuehrung: t.set_speed_scale(Vormacher.LUPE)
+	return t
 
 ## Kleiner Hüpfer von a nach b (Bogen), danach Aufruf von ende.
 func werfen(n: Node3D, ziel: Vector3, hoch: float, sek: float, ende: Callable = Callable()) -> void:
 	var a: Vector3 = n.position
-	var tw: Tween = create_tween()
+	var tw: Tween = bewegung()
 	tw.tween_method(func(q: float): n.position = a.lerp(ziel, q) + Vector3.UP * hoch * 4.0 * q * (1.0 - q), 0.0, 1.0, sek)
 	if ende.is_valid(): tw.tween_callback(ende)

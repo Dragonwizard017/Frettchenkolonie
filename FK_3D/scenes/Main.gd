@@ -1022,6 +1022,10 @@ func _build_pause_menu(root: Control) -> void:
 		tbtn.custom_minimum_size = Vector2(0, 32); tbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tbtn.clip_text = true
 		tut_row.add_child(tbtn)
+	# v16.41: Beim ersten Mal macht jedes Minispiel sich selbst vor
+	var spiel_btn := UITheme.btn("Minispiele wieder vormachen", "", Vector2(0, 40)); spiel_btn.name = "TutSpieleBtn"
+	spiel_btn.tooltip_text = "Jedes Minispiel zeigt beim nächsten Mal wieder in Zeitlupe, wie es geht"
+	spiel_btn.pressed.connect(func(): TutorialManager.reset_spiele(); spiel_btn.text = "Erledigt: Alle werden wieder vorgemacht"); tut_body.add_child(spiel_btn)
 	vb.add_child(tut_body)
 	var dev_body:=VBoxContainer.new(); dev_body.name="Dev"; dev_body.add_theme_constant_override("separation",6)
 	dev_body.visible = false

@@ -76,6 +76,6 @@ func _angekommen(w: Dictionary) -> void:
 	wagen.erase(w); gezaehlt += 1; var n: Node3D = w["n"]
 	if int(w["g"]) == int(w["f"]):
 		richtig += 1; _wort = "Gut rangiert"; klang.emit("anvil", 1.3 + 0.15 * int(w["f"]))
-		create_tween().tween_property(n, "position:x", 0.95, 0.35); create_tween().tween_callback(n.queue_free).set_delay(0.36); return
+		bewegung().tween_property(n, "position:x", 0.95, 0.35); bewegung().tween_callback(n.queue_free).set_delay(0.36); return
 	_wort = "Falscher Schuppen"; klang.emit("pick", 0.5); _rauch.position = n.position + Vector3(0, 0.1, 0); _rauch.restart()
 	werfen(n, n.position + Vector3(-0.10, 0.0, 0.75), 0.25, 0.5, n.queue_free)

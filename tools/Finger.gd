@@ -24,6 +24,7 @@ func zieh(nr: int, von: Vector2, nach: Vector2, schritte: int = 6) -> void:
 func mitte(n: String) -> Vector2: return (ov._knoepfe[n]["box"] as Control).get_global_rect().get_center()
 
 func _ready() -> void:
+	Vormacher.aus = true                                                 # Minispiele starten sofort, ohne Anleitung
 	var main: Node = (load("res://scenes/Main.tscn") as PackedScene).instantiate(); add_child(main)
 	await warte(5); main.get("_intro").skip(); await warte(5)
 	gc = main.get("_game_ctrl"); gc.call("start_new_game", "SMALL", "finger", "Finger")
@@ -114,6 +115,8 @@ func _spiel(m: Vector2) -> void:
 func _texte() -> void:
 	var tasten := RegEx.create_from_string("Maus|Pfeil(e|tasten)\\b|WASD|\\[[A-Z]+\\]|ESC|[Kk]lick|\\bTaste"); var n: int = 0; var schlecht: Array = []
 	var alle: Array = []
+	for w in WorkAnleitung.ALLE:
+		for s in WorkAnleitung.ALLE[w]["s"]: alle.append(str(s[1]))
 	for d in DirAccess.get_files_at("res://game/work"):
 		if not d.trim_suffix(".remap").ends_with("Game.gd") or d.begins_with("WorkGame"): continue
 		var sp: WorkGame = load("res://game/work/" + d.trim_suffix(".remap")).new()

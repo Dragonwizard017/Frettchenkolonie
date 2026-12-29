@@ -45,7 +45,7 @@ func _fleck(vogel: bool) -> void:
 		var m: MeshInstance3D = form(c, stoff(Color("f7f3ea") if vogel else [Color("6d7a4a"), Color("7a5236"), Color("5d6b45")][_gekommen % 3], 0.0, true), Vector3([0.0, 0.055, -0.045][i], [0.0, 0.035, -0.045][i], 0.0), n); m.rotation.x = PI * 0.5
 		(m.material_override as StandardMaterial3D).shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
 	flecken.append({"p": p, "rest": 1.0, "n": n})
-	if vogel: _wort = "Platsch! Ein Vogel"; klang.emit("splash", 1.8); n.scale = Vector3.ONE * 0.1; create_tween().tween_property(n, "scale", Vector3.ONE, 0.15)
+	if vogel: _wort = "Platsch! Ein Vogel"; klang.emit("splash", 1.8); n.scale = Vector3.ONE * 0.1; bewegung().tween_property(n, "scale", Vector3.ONE, 0.15)
 
 func schritt(dt: float) -> void:
 	var neu: Vector2 = Vector2(zeiger.x * HB, zeiger.y * HH); var strich: float = minf(neu.distance_to(_pos), 2.4 * dt); _pos = neu; _laut -= dt      # schneller als 2,4 m/s putzt niemand

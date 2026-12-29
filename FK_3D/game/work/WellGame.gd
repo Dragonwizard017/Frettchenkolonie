@@ -81,7 +81,7 @@ func schritt(dt: float) -> void:
 	if eimer <= 0.34:
 		_nr += 1; geliefert += fuell; _pause = 0.55; klang.emit("splash", 1.0)
 		_wort = "Randvoll!" if fuell > 0.95 else "Ausgeleert"
-		create_tween().tween_property(_eimer, "rotation:x", 1.9, 0.35)
+		bewegung().tween_property(_eimer, "rotation:x", 1.9, 0.35)
 		_spritzer.position = _eimer.position + Vector3(0, 0.05, 0.15); _spritzer.restart()
 
 func _ruck() -> void:

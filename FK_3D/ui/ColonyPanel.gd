@@ -11,7 +11,7 @@ func _ready() -> void:
 	# Zahlen ändern sich ständig - das generische HUD-Update (1x/Sek.) reicht.
 	# Nicht neu aufbauen, solange der Spieler gerade einen Namen tippt.
 	GameState.hud_update_requested.connect(func():
-		if visible and not _is_editing(): _refresh())
+		if visible and not _is_editing() and UITheme.darf_neu(): _refresh())
 
 func open() -> void:
 	show(); _refresh()
@@ -53,7 +53,7 @@ func _refresh() -> void:
 		name_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var c_id: int = cid
 		name_input.text_submitted.connect(func(t): _umbenennen(c_id, t); _refresh())
-		name_input.focus_exited.connect(func(): _umbenennen(c_id, name_input.text); _refresh())
+		name_input.focus_exited.connect(func(): _umbenennen(c_id, name_input.text))      # kein _refresh: Der Klick, der hier herausführt, soll noch ankommen
 		row.add_child(name_input)
 
 		var go := Button.new()

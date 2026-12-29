@@ -22,6 +22,7 @@ func bis(f: Callable, sek: float) -> bool:
 func ruhe(sek: float) -> void: await bis(func(): return false, sek)
 
 func _ready() -> void:
+	Vormacher.aus = true                                                 # Minispiele starten sofort, ohne Anleitung
 	Engine.max_fps = 60
 	var a: PackedStringArray = OS.get_cmdline_user_args()
 	if a.size() >= 3 and a[0] == "gast":

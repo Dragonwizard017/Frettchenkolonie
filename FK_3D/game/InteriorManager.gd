@@ -315,6 +315,11 @@ signal vorkommen_leer()
 var spiel: WorkGame = null
 var ware: String = ""
 var _hud: WorkHud = null
+var _lehrer: WorkLehrer = null                  # Tafel mit bewegtem Bild: was die Hand tut
+var _vormacher: Vormacher = null                # das Spiel macht sich gerade selbst vor, null = der Spieler ist dran
+var _auge: Vector3 = Vector3.ZERO
+var _platz: float = 0.0                         # 1 = Kamera rückt zur Seite, damit die Tafel nichts verdeckt
+var _anlauf: float = 0.0                        # kurze Pause zwischen Vormachen und eigener Runde
 var _zeiger: Vector2 = Vector2.ZERO
 var _druck: bool = false
 var _gleiten: float = 0.0                       # 0 = Spielerblick, 1 = Blick auf die Arbeit
@@ -386,9 +391,9 @@ static func _voll_text(w: String) -> String:
 	return "Der Wasserspeicher ist voll" if WorkRewards._echt(w) in ["WATER", "PUMP"] else "Das Lager ist voll"
 
 func _beginnen(w: String, grenze: float, auge: Vector3) -> void:
-	ware = w; _grenze = grenze; spiel.name = "Minispiel"
-	spiel.kamera = Transform3D(Basis(), auge).looking_at(spiel.blickpunkt, Vector3.UP)
-	spiel.klang.connect(_klang); spiel.starten()
+	ware = w; _grenze = grenze; _auge = auge; _anlauf = 0.0
+	var zeigt: bool = Vormacher.noetig(w)                               # beim ersten Mal
+	_aufstellen(zeigt)
 	_weg(false)
 	_blick = spiel.global_transform * spiel.kamera
 	_zeiger = Vector2.ZERO; _druck = false; _gleiten = 0.0; _nachlauf = 0.0; _richtung = [0, 0]
@@ -397,7 +402,39 @@ func _beginnen(w: String, grenze: float, auge: Vector3) -> void:
 	if _hud == null:
 		_hud = WorkHud.new(); var ui: Node = gc.get_node_or_null("GameUI/UIRoot")
 		(ui if ui != null else self).add_child(_hud)
-	_hud.zeigen(spiel, ware); _fp_anzeige(true)
+	_hud.zeigen(spiel, ware); _fp_anzeige(true); _lehren(zeigt)
+
+func _aufstellen(zeigt: bool) -> void:
+	spiel.name = "Minispiel"; spiel.vorfuehrung = zeigt; _vormacher = Vormacher.new(ware) if zeigt else null
+	spiel.kamera = Transform3D(Basis(), _auge).looking_at(spiel.blickpunkt, Vector3.UP)
+	spiel.klang.connect(_klang); spiel.starten()
+
+## Tafel zeigen: beim Vormachen und in der eigenen Runde gleich danach
+func _lehren(zeigt: bool) -> void:
+	if not zeigt and _anlauf <= 0.0:
+		if _lehrer != null: _lehrer.hide()
+		return
+	if _lehrer == null: _lehrer = WorkLehrer.new(); _lehrer.theme = UITheme.get_theme(); _hud.get_parent().add_child(_lehrer)
+	_lehrer.zeigen(ware, zeigt)
+
+## Dasselbe Spiel noch einmal frisch hinstellen: zum Vormachen ([H]) oder danach für den Spieler. Verbraucht ist dabei nichts.
+func _von_vorn(zeigt: bool) -> void:
+	var alt: WorkGame = spiel; alt.ausklingen(); _klang_aus(); alt.name = "Vorbei"; alt.hide()
+	spiel = WorkGame.neu(ware); spiel.im_freien = alt.im_freien; spiel.am_haus = alt.am_haus
+	alt.get_parent().add_child(spiel); spiel.transform = alt.transform; alt.queue_free()
+	_aufstellen(zeigt); _anlauf = 0.0 if zeigt else 1.1
+	_zeiger = Vector2.ZERO; _druck = false; _richtung = [0, 0]
+	_hud.zeigen(spiel, ware); _lehren(zeigt)
+
+func _vormachen(dt: float) -> void:
+	if _druck: _vormacher.mitmachen(); _druck = false
+	_vormacher.schritt(spiel, minf(dt, 0.05))
+	_lehrer.stand(_vormacher.zeiger, _vormacher.art, _vormacher.halt > 0.0, dt, false, _vormacher.sprung)
+	_hud.stand()
+	if _vormacher.fertig or spiel.fertig: _selbst()
+
+## Vormachen vorbei oder übersprungen: Jetzt spielt der Spieler
+func _selbst() -> void: Vormacher.gesehen(ware); _von_vorn(false)
 
 ## Am echten Gebäude im Freien (Brunnen), ohne Innenraum. Bringt so viel wie ein Arbeitsplatz drinnen.
 func arbeit_am_haus(b: BuildingEntity) -> bool:
@@ -511,6 +548,8 @@ func _weg(sichtbar: bool) -> void:
 func abbrechen(sofort: bool = false) -> void:
 	if spiel == null: return
 	spiel.ausklingen(); _klang_aus()
+	_vormacher = null
+	if _lehrer != null: _lehrer.hide()
 	if _nachlauf <= 0.0: _hud.ergebnis("Abgebrochen", "Nichts verbraucht, nichts verdient", false); _nachlauf = 0.6
 	if sofort: _arbeit_ende()
 
@@ -524,7 +563,10 @@ func _arbeiten(dt: float) -> void:
 	_gleiten = move_toward(_gleiten, 0.0 if zurueck else 1.0, dt * 1.7)
 	var selbst: Transform3D = player.global_transform.orthonormalized() * Transform3D(Basis(Vector3.RIGHT, player._pitch), Vector3(0.0, PlayerController.EYE_HEIGHT * player.duck, 0.0))
 	player.camera.global_transform = selbst.interpolate_with(_blick, smoothstep(0.0, 1.0, _gleiten))
-	player.camera.fov = lerpf(PlayerController.FOV, 68.0, smoothstep(0.0, 1.0, _gleiten))
+	_platz = move_toward(_platz, 1.0 if _lehrer != null and _lehrer.visible else 0.0, dt * 2.0)
+	var weg: float = smoothstep(0.0, 1.0, _platz)
+	player.camera.fov = lerpf(PlayerController.FOV, lerpf(68.0, WorkLehrer.FOV, weg), smoothstep(0.0, 1.0, _gleiten))
+	player.camera.h_offset = -WorkLehrer.versatz(spiel, get_viewport().get_visible_rect().size) * weg * _gleiten
 	if zurueck:
 		if _gleiten <= 0.0: _arbeit_ende()
 		return
@@ -533,7 +575,10 @@ func _arbeiten(dt: float) -> void:
 		if _nachlauf <= 0.0: _nachlauf = -1.0; _hud.hide()
 		return
 	if _gleiten < 1.0: _druck = false; return
+	if _vormacher != null: _vormachen(dt); return
+	if _anlauf > 0.0: _anlauf -= dt; _druck = false; _lehrer.stand(_zeiger, "", false, dt); return
 	_tasten(dt)
+	if _lehrer != null and _lehrer.visible: _lehrer.stand(_zeiger, "", false, dt, _druck)
 	spiel.spielen(dt, _zeiger, _druck); _druck = false
 	_hud.stand()
 	if spiel.fertig: _abrechnen()
@@ -566,6 +611,7 @@ func _tasten(dt: float) -> void:
 			_zeiger[achse] = clampf(_zeiger[achse] + r * spiel.tasten_tempo * ((0.05 if neu != 0 else 0.0) + dt * lerpf(1.4, 2.6, minf(1.0, vor / 0.4))), -1.0, 1.0)
 
 func _abrechnen() -> void:
+	if _lehrer != null: _lehrer.hide()
 	var g: float = spiel.guete()
 	var e: Dictionary = {}
 	spiel.ausklingen(); _klang_aus()
@@ -619,8 +665,10 @@ func _arbeit_ende() -> void:
 		if is_instance_valid(n): (n as Node3D).visible = true
 	_gewaechse = []
 	_feld = null; _knoten = {}; _bau = null; _haus = null; _versteckt = null
-	spiel = null; ware = ""; _fp_anzeige(false); player.camera.fov = PlayerController.FOV
+	spiel = null; ware = ""; _fp_anzeige(false); player.camera.fov = PlayerController.FOV; player.camera.h_offset = 0.0; _platz = 0.0
+	_vormacher = null
 	if _hud != null: _hud.hide()
+	if _lehrer != null: _lehrer.hide()
 	player.camera.transform = Transform3D(Basis(Vector3.RIGHT, player._pitch), Vector3(0.0, PlayerController.EYE_HEIGHT * player.duck, 0.0))
 	player.movement_enabled = bool(gc.get("_fp_mode"))
 
@@ -642,6 +690,9 @@ func eingabe(e: InputEvent) -> bool:
 		var k: InputEventKey = e as InputEventKey
 		if not k.pressed or k.echo: return true
 		if k.keycode == KEY_ESCAPE: abbrechen()
+		elif k.keycode == KEY_H and _nachlauf == 0.0 and _gleiten >= 1.0:
+			if _vormacher == null: _von_vorn(true)
+			else: _selbst()
 		elif k.keycode in [KEY_E, KEY_SPACE, KEY_ENTER]: _druck = true
 	else: return false
 	_zeiger = _zeiger.clamp(-Vector2.ONE, Vector2.ONE)

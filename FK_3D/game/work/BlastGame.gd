@@ -89,5 +89,5 @@ func _neuer_traeger() -> void:                                           # alle 
 		var b := BoxMesh.new(); b.size = e[0]; form(b, stoff(Color("ff9440"), 1.0), Vector3(0, e[1], 0), n)
 	werfen(n, Vector3(1.32, 0.11 * (_traeger / 2), 0.10 + 0.14 * (_traeger % 2)), 0.45, 0.7); _traeger += 1; klang.emit("anvil", 1.1)
 	for c in n.get_children():
-		var m: StandardMaterial3D = (c as MeshInstance3D).material_override; var tw: Tween = create_tween().set_parallel()
+		var m: StandardMaterial3D = (c as MeshInstance3D).material_override; var tw: Tween = bewegung().set_parallel()
 		tw.tween_property(m, "albedo_color", Color("b9c2c9"), 3.0); tw.tween_property(m, "emission_energy_multiplier", 0.0, 3.0)

@@ -54,7 +54,7 @@ func aufbauen() -> void:
 
 func _neue_huelse(i: int) -> void:
 	var n: Node3D = teil("Huelse"); n.position = Vector3(HUELSEN[i], 0.0, 0.0); _rohre[i] = n; n.scale = Vector3.ONE * 0.05
-	create_tween().tween_property(n, "scale", Vector3.ONE, 0.25)
+	bewegung().tween_property(n, "scale", Vector3.ONE, 0.25)
 
 func _umstellen() -> void:                                               # nächste Hülse und andere Flaschen im Weg
 	huelse = (huelse + zufall.randi_range(1, 2)) % 3
@@ -108,8 +108,8 @@ func _wegwerfen(n: Node3D) -> void: werfen(n, Vector3(n.position.x + 0.1, 0.0, 1
 func _gefuellt() -> void:
 	var q: float = clampf(ladung * 1.05, 0.0, 1.0); _punkte += q; ladung = 0.0; fertige += 1; _sperre = 0.05
 	_wort = "Prall gefüllt!" if q > 0.9 else "Etwas ist verschüttet"
-	var n: Node3D = _rohre[huelse]; var d: Node3D = teil("Huelsendeckel", n); d.position = Vector3(0, 0.55, 0); create_tween().tween_property(d, "position:y", 0.30, 0.16)
-	var tw: Tween = create_tween(); tw.tween_interval(0.22); tw.tween_callback(_wegwerfen.bind(n)); klang.emit("anvil", 1.5)
+	var n: Node3D = _rohre[huelse]; var d: Node3D = teil("Huelsendeckel", n); d.position = Vector3(0, 0.55, 0); bewegung().tween_property(d, "position:y", 0.30, 0.16)
+	var tw: Tween = bewegung(); tw.tween_interval(0.22); tw.tween_callback(_wegwerfen.bind(n)); klang.emit("anvil", 1.5)
 	_neue_huelse(huelse)
 	if fertige >= ziel_zahl: fertig = true
 	else: _umstellen()

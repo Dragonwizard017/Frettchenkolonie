@@ -74,7 +74,7 @@ func _exit_tree() -> void:
 	super._exit_tree(); SoundSys.resume_music()
 
 func _process(dt: float) -> void:
-	if _musik == null: return
+	if _musik == null or vorfuehrung: return      # beim Vormachen in Zeitlupe passt die Musik nicht
 	_musik.stream_paused = not GameState.is_playing()
 	if _aus < 0.0: SoundSys.pause_music(); return
 	_aus = maxf(0.0, _aus - dt); _musik.volume_db -= dt * 45.0
@@ -90,7 +90,7 @@ func _abgleich() -> void:
 	elif zeit < dauer - 1.0 and fmod(zeit, 1.0) < 0.05: _musik.seek(zeit)
 
 func schritt(dt: float) -> void:
-	_abgleich()
+	if not vorfuehrung: _abgleich()
 	var neu: int = clampi(roundi((zeiger.x * 0.5 + 0.5) * (PLATTEN - 1)), 0, PLATTEN - 1)
 	if neu != wahl: wahl = neu; _hopp = 1.0; _seit = zeit
 	_hopp = move_toward(_hopp, 0.0, dt * 4.5); _x = lerpf(_x, _px(wahl), minf(1.0, dt * 16.0))

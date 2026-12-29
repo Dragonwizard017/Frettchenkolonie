@@ -112,6 +112,9 @@ static func font_title() -> Font:
 
 ## Kleine Fabrik-Helfer, damit neue UI-Teile nicht wieder mit Einzel-Overrides
 ## gebaut werden.
+## Fenster, die sich jede Sekunde neu aufbauen: nicht zwischen Drücken und Loslassen, sonst ist der Knopf unter der Maus weg und der Klick verloren
+static func darf_neu() -> bool: return not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+
 static func lbl(text: String, variation: String = "") -> Label:
 	var l := Label.new(); l.text = text
 	if variation != "": l.theme_type_variation = variation

@@ -77,7 +77,7 @@ func schritt(dt: float) -> void:
 	elif _s >= LANG + 0.25:
 		_nr += 1
 		var weg: Node3D = _brett
-		var tw: Tween = create_tween(); tw.tween_property(weg, "position:x", weg.position.x + 1.6, 0.6); tw.tween_callback(weg.queue_free)
+		var tw: Tween = bewegung(); tw.tween_property(weg, "position:x", weg.position.x + 1.6, 0.6); tw.tween_callback(weg.queue_free)
 		klang.emit("hammer", 1.2)
 		if _nr >= anzahl: fertig = true
 		else: _neues_brett()

@@ -26,6 +26,7 @@ func _ready() -> void:
 	for t in [["Hoch", "⬆", KEY_W], ["Runter", "⬇", KEY_S], ["Links", "⬅", KEY_A], ["Rechts", "➡", KEY_D], ["Benutzen", "E", KEY_E], ["Springen", "Hopp", KEY_SPACE], ["Verlassen", "✖", KEY_ESCAPE], ["Automatik", "Auto", KEY_T]]:
 		var k: Key = t[2]
 		_knopf(t[0], t[1], 80 if t[0] == "Benutzen" else 64, true, _taste.bind(k, true), _taste.bind(k, false))
+	_knopf("Vormachen", "?", 48, true, _taste.bind(KEY_H, true), _taste.bind(KEY_H, false))
 	_knopf("Pause", "II", 48, true, func(): GameState.toggle_pause())
 	TouchControlsSettings.changed.connect(func(_an): _zeigen())
 	GameState.state_changed.connect(func(_s): _zeigen())
@@ -104,13 +105,14 @@ func _lage() -> void:
 		if arbeit and not _arbeit: _loslassen()
 		_arbeit = arbeit
 		for n in ["Hoch", "Runter", "Links", "Rechts", "Springen"]: (_knoepfe[n]["box"] as Control).visible = not arbeit      # im Minispiel wird gewischt
+		(_knoepfe["Vormachen"]["box"] as Control).visible = arbeit
 		(_knoepfe["Automatik"]["box"] as Control).visible = RailSys.riding != null and not GameState.gast      # Gäste fahren nur mit
 	for n in _knoepfe: _faerben(n)
 	if _fp:
 		var m := Vector2(RAND + 100.0, vp.y - UNTEN - 100.0)      # Mitte des Steuerkreuzes
 		_mitte("Hoch", m + Vector2(0, -66)); _mitte("Runter", m + Vector2(0, 66)); _mitte("Links", m + Vector2(-66, 0)); _mitte("Rechts", m + Vector2(66, 0))
 		_mitte("Benutzen", Vector2(vp.x - RAND - 40.0, vp.y - UNTEN - 110.0)); _mitte("Springen", Vector2(vp.x - RAND - 118.0, vp.y - UNTEN - 46.0)); _mitte("Automatik", Vector2(vp.x - RAND - 126.0, vp.y - UNTEN - 124.0))
-		_mitte("Verlassen", Vector2(vp.x - RAND - 32.0, RAND + 32.0)); _mitte("Pause", Vector2(vp.x - RAND - 98.0, RAND + 32.0))
+		_mitte("Verlassen", Vector2(vp.x - RAND - 32.0, RAND + 32.0)); _mitte("Pause", Vector2(vp.x - RAND - 98.0, RAND + 32.0)); _mitte("Vormachen", Vector2(vp.x - RAND - 158.0, RAND + 32.0))
 		return
 	# Kolonie: eine Reihe rechts unten; reicht die HUD-Spalte so weit herunter, links daneben
 	var y: float = UITheme.free_bottom(self) - ABSTAND - 28.0

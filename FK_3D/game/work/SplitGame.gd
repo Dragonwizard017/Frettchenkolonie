@@ -48,7 +48,7 @@ func _neuer_klotz() -> void:
 	for i in 2:                                                         # feine Risse führen in die Irre
 		_strich(_riss + zufall.randf_range(0.5, 1.1) * (1.0 if i == 0 else -1.0), zufall.randf_range(0.15, 0.22), 0.007, Color("8a5a38"))
 	_klotz.rotation.y = _dreh; _klotz.position.y = 0.5
-	create_tween().tween_property(_klotz, "position:y", 0.0, 0.16)
+	bewegung().tween_property(_klotz, "position:y", 0.0, 0.16)
 
 func _strich(w: float, lang: float, breit: float, c: Color) -> void:
 	var b := BoxMesh.new(); b.size = Vector3(breit, 0.008, lang)
@@ -83,5 +83,5 @@ func _schlagen() -> void:
 		if q <= 0.15 and s < 0.0: continue
 		var h: Node3D = teil("Scheit" if q > 0.15 else "Klotz"); h.position = Vector3(0.03 * s, 0.0, 0.0); h.rotation.y = 0.0 if s > 0.0 else PI
 		werfen(h, Vector3(0.62 * s, -0.22, 0.10 * _nr - 0.4), 0.22, 0.5)
-		create_tween().tween_property(h, "rotation:z", -1.5 * s, 0.5)
-		var weg: Tween = create_tween(); weg.tween_interval(2.4); weg.tween_callback(h.queue_free)
+		bewegung().tween_property(h, "rotation:z", -1.5 * s, 0.5)
+		var weg: Tween = bewegung(); weg.tween_interval(2.4); weg.tween_callback(h.queue_free)

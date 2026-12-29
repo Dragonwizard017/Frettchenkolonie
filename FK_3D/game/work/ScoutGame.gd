@@ -84,4 +84,4 @@ func schritt(dt: float) -> void:
 func _weg_damit(gefunden: bool) -> void:
 	sichtbar = false; _pause = 0.45; var b: Node3D = _bild; _bild = null
 	if gefunden: return                                                  # bleibt im Tal stehen
-	create_tween().tween_property(b, "scale", Vector3.ONE * 0.01, 0.25); create_tween().tween_callback(b.queue_free).set_delay(0.3)
+	bewegung().tween_property(b, "scale", Vector3.ONE * 0.01, 0.25); bewegung().tween_callback(b.queue_free).set_delay(0.3)

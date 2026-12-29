@@ -45,6 +45,7 @@ func bfs(a: Vector2i, b: Vector2i) -> Array:
 	path.push_front(a)
 	return path
 func _ready() -> void:
+	Vormacher.aus = true                                                 # Minispiele starten sofort, ohne Anleitung
 	await get_tree().process_frame
 	main = load("res://scenes/Main.tscn").instantiate(); add_child(main)
 	for i in 30: await get_tree().process_frame

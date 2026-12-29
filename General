@@ -88,6 +88,11 @@ Hinweise weiter unten zu ZIP-Packen, Lock oder Push sind veraltet, wenn sie `AGE
   Platz, im Wasser zählt die Oberfläche). Kamera und Höhe dafür: `feld_kamera`, `feld_hoehe` im Spiel. Ertrag: `WorkRewards.DRAUSSEN` (halb so viel wie im
   Gebäude), begrenzt durch das Vorkommen. Das alte Fenster `ui/MinigameOverlay.gd` gibt es seit v16.30 nicht mehr.
 - **Mitbauen** (`BUILD`): höchstens die halbe Baustelle je Runde (`WorkRewards.BAU_ANTEIL`). Fertig wird das Haus im normalen Baubetrieb.
+- **Minispiele machen sich vor (v16.42):** `game/work/Vormacher.gd` spielt das echte Spiel mit halbem Tempo (`LUPE`) und hält vor jedem Druck kurz an. Texte und Bewegungsrichtungen stehen in
+  `WorkAnleitung.ALLE`, die Tafel mit Maus/Finger, Pfeiltasten und E ist `ui/WorkLehrer.gd`. Gesehen = `spiel_<WARE>` in `user://tutorial.cfg`. Der geübte Spieler `Vormacher.zug()` ist derselbe wie in
+  `tools/Arbeit.gd`. In Spielen `bewegung()` statt `create_tween()` nehmen, sonst laufen Tweens beim Vormachen zu schnell. Tests setzen `Vormacher.aus = true`.
+  Ein neues Minispiel braucht einen Eintrag in `WorkAnleitung.ALLE` und einen Zweig in `zug()`, `Arbeit.tscn -- "" vormachen` prüft beides.
+- **Fenster, die sich jede Sekunde neu aufbauen:** vorher `UITheme.darf_neu()` fragen. Sonst verschwindet der Knopf zwischen Drücken und Loslassen, und der Klick ist verloren.
 - **Neues Minispiel:** Datei in `game/work/`, erbt von `WorkGame`, Eintrag in `WorkGame.SPIELE` und `TAETIGKEIT`. Eingaben kommen nur über `spielen()`.
 - **Ertrag:** nur in `systems/WorkRewards.gd` und immer aus `BuildingData` berechnet (1 Minute Produktion, halbe Rohstoffe, höchstens ein Drittel des Lagers).
 

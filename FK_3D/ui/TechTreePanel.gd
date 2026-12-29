@@ -77,7 +77,7 @@ const EPOCH_LABEL_COLORS := [
 func _ready() -> void:
 	hide()
 	MenuManager.register(self)
-	GameState.hud_update_requested.connect(func(): if visible: _refresh())
+	GameState.hud_update_requested.connect(func(): if visible and UITheme.darf_neu(): _refresh())
 
 func open() -> void:
 	show(); _refresh()
