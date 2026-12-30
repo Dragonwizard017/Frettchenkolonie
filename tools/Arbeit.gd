@@ -145,6 +145,7 @@ func _anleitung_im_raum() -> void:
 	TutorialManager.reset_spiele(); Vormacher.aus = false; GameState.dev_unlimited_storage = true
 	var im: InteriorManager = gc.innen; var gebucht: Array = [0]; var zaehl: Callable = func(_a, _b, _c): gebucht[0] += 1
 	im.fertig_gearbeitet.connect(zaehl)
+	_auf_stufe(haus("LUMBERJACK"), 1)                                     # auf Stufe 5 schlägt der Dampfhammer von selbst, dort gibt es kein „Jetzt!“
 	await _hin_und_los("LUMBERJACK", "WOOD")
 	ok(im._vormacher != null and im._lehrer.visible and im.spiel.vorfuehrung, "Anleitung: kommt beim ersten Mal")
 	for i in 1500:

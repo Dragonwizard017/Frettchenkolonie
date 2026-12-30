@@ -15,6 +15,8 @@ func anleitung() -> Dictionary: return {"x": true, "y": false, "e": true, "n": 5
 	["s", "Neu: Ist eine Reihe ganz voll, fährt sie ab, und alles darüber rutscht nach."],
 	["e", "[E]: absetzen. Der gelbe Balken zeigt, wie lange die Ware noch wartet."]]}
 
+## Etwas großzügiger als das Grundspiel: Manche Reihenfolgen gehen nicht ganz ohne Lücke auf
+func guete() -> float: return clampf((float(gepackt) / maxf(1.0, _summe) - 0.52) / 0.36, 0.0, 1.0)
 func reihen_mehr() -> int: return maxi(0, roundi(4.0 * kurz))
 func geduld() -> float: return lerpf(3.4, 2.2, verlauf()) * leicht
 func aufbauen() -> void:
