@@ -808,17 +808,17 @@ func _baum() -> void:
 		var kosten: Dictionary = b.costs.duplicate(); var schritte: int = 0; var unter: float = INF; var arbeit: float = b.construction_work_needed
 		while b.is_rebuild and schritte < 25000:
 			for r in kosten:
-				if float(ResourceSys.resources.get(r, 0.0)) < 110.0 + 30.0 * e: ResourceSys.resources[r] = 110.0 + 30.0 * e
+				if float(ResourceSys.resources.get(r, 0.0)) < 110.0 + FerretEntity.baum_grundstock(r): ResourceSys.resources[r] = 110.0 + FerretEntity.baum_grundstock(r)
 			for f in PopMgr.ferrets: for q in f.needs: f.needs[q] = 100.0
 			DayNight.time = DayNight.day_length * 0.4; GameState.current_state = GameState.State.PLAYING
 			gc.call("_process", 0.1); schritte += 1; b.construction_progress += 0.3 if b.is_fully_supplied() and b.is_rebuild else 0.0
-			for r in kosten:                                              # von den seltenen Waren darf der Baum fast alles nehmen (v16.52)
-				unter = minf(unter, float(ResourceSys.resources.get(r, 0.0)) + (30.0 * e - 6.0 if r in ["IRON_BARS", "STEEL", "MACHINES"] else 0.0))
+			if not b.is_rebuild: break                                     # fertig: ab jetzt gilt der Grundstock der neuen Epoche
+			for r in kosten: unter = minf(unter, float(ResourceSys.resources.get(r, 0.0)) - FerretEntity.baum_grundstock(r))      # Abstand zum Grundstock
 		if b.level != ziel:
 			print("  steht: ", b.is_rebuild, " da ", b.delivered_resources, " Bau ", b.construction_progress, " Lager ", kosten.keys().map(func(r): return ResourceSys.resources[r]), " Tag ", DayNight.day_count)
 			for f in PopMgr.ferrets: print("  ", f.work_state, " ", f.carry_inventory, " bei ", f.pos, " Haus ", f.assigned_building.id if f.assigned_building != null else "-", " Baustelle ", f.construction_site != null)
 			break
-		ok(los and b.level == ziel and TechTreeSys.get_epoch() == mini(5, ziel) and unter >= 30.0 * e - 0.01, "%s: %s (Arbeit %d) nach %d s, der Grundstock (%d) bleibt im Lager" % [BuildingData.zeitalter(ziel), kosten, int(arbeit), schritte / 10, int(unter)])
+		ok(los and b.level == ziel and TechTreeSys.get_epoch() == mini(5, ziel) and unter >= -0.01, "%s: %s (Arbeit %d) nach %d s, der Grundstock bleibt im Lager" % [BuildingData.zeitalter(ziel), kosten, int(arbeit), schritte / 10])
 		if s == 0:
 			for i in 150: gc.call("_process", 0.1)
 			var dabei: int = PopMgr.ferrets.filter(func(f): return f.pos.distance_to(Vector2(b.tile_x + 0.5, b.tile_y + 0.5)) < 2.0).size()

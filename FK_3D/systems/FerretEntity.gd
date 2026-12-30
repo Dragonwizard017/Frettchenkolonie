@@ -650,7 +650,14 @@ static func _verfuegbar(site: BuildingEntity, res: String) -> float:
 	var da: float = float(ResourceSys.resources.get(res, 0.0))
 	if site.btype != "TOWN_HALL": return da
 	# v16.52: von Barren, Stahl und Maschinen bleibt nur wenig zurück. Vorher blieben immer 90 Barren liegen, und der Baum bekam nie welche.
-	return maxf(0.0, da - (6.0 if res in ["IRON_BARS", "STEEL", "MACHINES"] else 30.0 * TechTreeSys.get_epoch()))
+	return maxf(0.0, da - baum_grundstock(res))
+
+## So viel lässt der Baum im Lager: genug für einen Ausbau in dieser Epoche. Sonst reichte es neben der goldenen Krone nie für die
+## Maschinenfabrik, und ohne Maschinen wird die Krone nicht fertig.
+static func baum_grundstock(res: String) -> float:
+	if res in ["IRON_BARS", "STEEL", "MACHINES"]: return 6.0
+	var ep: int = TechTreeSys.get_epoch(); var k: Dictionary = (BuildingData.AUSBAU.get(ep, {}) as Dictionary).get("costs", {})
+	return maxf(30.0 * ep, float(k.get(res, 0.0)))
 
 ## Feature (v11.0): entscheidet, ob ein Bau-Frettchen jetzt los soll, um
 ## fehlendes Material vom nächsten Lagerhaus zu holen, oder ob es lieber an
