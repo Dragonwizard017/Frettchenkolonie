@@ -1433,8 +1433,12 @@ func baum_fest(b: BuildingEntity, dauer: float) -> void:
 	var ton := AudioStreamPlayer3D.new(); ton.stream = load("res://assets/sfx/tanz_polka.wav") as AudioStream; ton.unit_size = 14.0; ton.volume_db = -9.0; ton.bus = "SFX" if AudioServer.get_bus_index("SFX") >= 0 else "Master"
 	fest.add_child(ton); ton.play(); ton.finished.connect(ton.play)
 	var t := fest.create_tween(); t.tween_interval(maxf(1.0, dauer - 6.0))
-	t.tween_callback(func(): for p in fest.get_children(): if p is CPUParticles3D: (p as CPUParticles3D).emitting = false)
+	t.tween_callback(_fest_aus.bind(fest))
 	t.tween_property(ton, "volume_db", -60.0, 4.0); t.tween_callback(fest.queue_free)
+
+func _fest_aus(fest: Node) -> void:
+	for p in fest.get_children():
+		if p is CPUParticles3D: (p as CPUParticles3D).emitting = false
 
 func _spawn_building(b: BuildingEntity) -> void:
 	var key: String = "%d,%d" % [b.tile_x, b.tile_y]
