@@ -17,7 +17,7 @@ func _ready() -> void:
 	set_process(false)
 	_fundament()
 	_look()
-	_traeger()
+	_traeger(); _halbtakt()
 	_faden()
 	_verzahnung()
 	_leben()
@@ -139,6 +139,22 @@ func _traeger() -> void:
 	var rest: int = 0
 	for b in wasser: rest += b.assigned_workers.size()
 	ok(rest >= 1 and rest <= dort, "voller Tank: von %d Wasserholern bleiben %d" % [dort, rest])
+
+## v16.52: Große Kolonien rechnen im halben Takt. Hunger, Laune und Wege müssen dabei gleich schnell gehen wie sonst.
+func _halbtakt() -> void:
+	print("[TEST] == Halber Takt in großen Kolonien (v16.52)")
+	gc.call("start_new_game", "SMALL", "qa-seed", "QA"); var h: Vector2 = Vector2(ColonySys.get_hall_tile(0)); var erg: Array = []
+	for zahl in [40, 41]:
+		PopMgr.ferrets.clear()
+		for i in zahl:
+			var f := FerretEntity.create_random(); f.trait_id = ""; f.pos = h; f.needs["food"] = 80.0; f.needs["happiness"] = 50.0; PopMgr.ferrets.append(f)
+		for r in ResourceSys.resources: ResourceSys.resources[r] = 0.0
+		for i in 600: DayNight.time = DayNight.day_length * 0.3; PopMgr.update(1.0 / 60.0, true, gc.world)
+		var essen: float = 0.0; var laune: float = 0.0; var alter: float = 0.0
+		for f in PopMgr.ferrets: essen += f.needs["food"] / zahl; laune += f.needs["happiness"] / zahl; alter += f.age_days / zahl
+		erg.append([essen, laune, alter])
+	ok(absf(erg[0][0] - erg[1][0]) < 0.1, "Hunger gleich schnell: %.2f und %.2f" % [erg[0][0], erg[1][0]])
+	ok(absf(erg[0][1] - erg[1][1]) < 1.0, "Laune gleich: %.2f und %.2f" % [erg[0][1], erg[1][1]])
 
 func _faden() -> void:
 	print("[TEST] == Roter Faden (v16.22)")

@@ -552,11 +552,11 @@ func _process(delta: float) -> void:
 	# Terrain-Rebuild, aber trotzdem zu teuer für jeden einzelnen Frame) -
 	# ca. 3x/Sekunde reicht aus, um Fluss/Verdunstung sichtbar zu machen.
 	if Engine.get_process_frames() % maxi(20, int(20.0 * area_factor)) == 0: renderer.refresh_water(world)
-	if Engine.get_process_frames() % 30 == 0:
-		renderer.refresh_vegetation(false)
-		renderer.refresh_storage_labels(BuildingSys.buildings)
-		renderer.refresh_building_anims(BuildingSys.buildings)
-		renderer.refresh_haul_lines(PopMgr.ferrets)
+	match Engine.get_process_frames() % 30:                    # auf vier Bilder verteilt, sonst ruckelt es bei großen Kolonien im Halbsekundentakt
+		0: renderer.refresh_vegetation(false)
+		7: renderer.refresh_storage_labels(BuildingSys.buildings)
+		14: renderer.refresh_building_anims(BuildingSys.buildings)
+		21: renderer.refresh_haul_lines(PopMgr.ferrets)
 	NeighborSys.check_discovery(get_process_delta_time())   # v16.7: Nachbar entdeckt, sobald sein Dorf aufgedeckt ist
 	# Feature (v16.6, Erkundung): Aufdeck-Maske gedrosselt an Shader/Vegetation/Wasser übertragen
 	if ExploreSys.dirty:
@@ -598,9 +598,11 @@ func _gast_process(delta: float) -> void:
 	renderer.update_ferrets(PopMgr.ferrets, delta * GameState.game_speed)
 	var bild: int = Engine.get_process_frames()
 	if bild % 20 == 0: renderer.refresh_water(world)
-	if bild % 30 == 0:
-		renderer.refresh_vegetation(false); renderer.refresh_storage_labels(BuildingSys.buildings)
-		renderer.refresh_building_anims(BuildingSys.buildings); renderer.refresh_haul_lines(PopMgr.ferrets)
+	match bild % 30:
+		0: renderer.refresh_vegetation(false)
+		7: renderer.refresh_storage_labels(BuildingSys.buildings)
+		14: renderer.refresh_building_anims(BuildingSys.buildings)
+		21: renderer.refresh_haul_lines(PopMgr.ferrets)
 	if ExploreSys.dirty and bild % 30 == 0 and ExploreSys.flush(): renderer.apply_fog()
 	if bild % 120 == 0: renderer.refresh_fields()
 	if bild % 60 == 0:
