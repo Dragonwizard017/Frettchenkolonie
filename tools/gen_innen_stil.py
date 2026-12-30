@@ -354,6 +354,244 @@ def samen():
     t("Goldbaum", lambda: (lathe([(0.075, 0), (0.10, 0.10), (0.085, 0.10), (0, 0.09)], (0, 0, 0), "M_Ton", 14), gi.gross((0, 0.08, 0), 0, baum, 0.85)))
 
 
+def requisiten_ernte():
+    """Wasser, Beeren, Kueche, Hof und Jagd (Phase 4b)"""
+    ernte_tiere()
+    ernte_kueche()
+    ernte_hof()
+    ernte_wasser()
+
+
+def ernte_tiere():
+    def elster():
+        ball(0.085, (0, 0, 0), "M_Kohle", 0.85, 12)
+        ball(0.060, (0, -0.022, 0.028), "M_Creme", 0.85, 11)
+        ball(0.055, (0, 0.070, 0.055), "M_Kohle", 0.95, 11)
+        lathe([(0.016, 0), (0, 0.055)], (0, 0.064, 0.100), "M_Gelb", 7, rot=(90, 0, 0))
+        box((0.045, 0.012, 0.15), (0, 0.015, -0.13), "M_Blau", 0.005, 1, rot=(14, 0, 0))
+        for q in (-1, 1):
+            ball(0.012, (q * 0.030, 0.085, 0.092), "M_Creme", n=7)
+            ball(0.007, (q * 0.031, 0.086, 0.102), "M_Dunkel", n=6)
+    t("Elster", elster)
+    t("Fluegel", lambda: (box((0.15, 0.010, 0.085), (0.075, 0, 0), "M_Kohle", 0.004, 1), box((0.075, 0.011, 0.050), (0.075, 0.002, 0.0), "M_Creme", 0.003, 1)))
+    def biene():
+        ball(0.040, (0, 0, 0), "M_Gelb", 0.9, 11)
+        for x in (-0.012, 0.016):
+            rod(0.040, 0.011, (x, 0, 0), "M_Dunkel", "x", 12, 0)
+        ball(0.024, (0.042, 0.004, 0), "M_Dunkel", 1.0, 9)
+        for q in (-1, 1):
+            ball(0.028, (-0.004, 0.044, q * 0.024), "M_Glas", 0.35, 9)
+            ball(0.006, (0.058, 0.010, q * 0.011), "M_Creme", n=6)
+    t("Biene", biene)
+    def bluete():
+        rod(0.008, 0.20, (0, 0.10, 0), "M_Busch", "y", 7, 0)
+        box((0.09, 0.008, 0.035), (0.045, 0.07, 0), "M_Busch", 0.003, 1, rot=(0, 0, 25))
+        ball(0.030, (0, 0.215, 0), "M_Gelb", 0.7, 10)
+    t("Bluetenstiel", bluete)
+    t("Bluetenkranz", lambda: [ball(0.032, (0.050 * math.cos(P * i / 3), 0, 0.050 * math.sin(P * i / 3)), "M_Creme", 0.45, 9) for i in range(6)])
+    def frosch():
+        ball(0.070, (0, 0.035, 0), "M_Busch", 0.75, 12)
+        for q in (-1, 1):
+            ball(0.024, (q * 0.034, 0.090, 0.030), "M_Busch", 1.0, 9)
+            ball(0.015, (q * 0.034, 0.096, 0.045), "M_Creme", 1.0, 8)
+            ball(0.008, (q * 0.034, 0.097, 0.058), "M_Dunkel", n=6)
+            ball(0.030, (q * 0.062, 0.018, 0.012), "M_Busch", 0.7, 8)
+    t("Frosch", frosch)
+    def ente():
+        ball(0.105, (0, 0.10, 0), "M_Gelb", 0.72, 13)
+        ball(0.062, (0.075, 0.205, 0), "M_Gelb", 1.0, 11)
+        lathe([(0.024, 0), (0.0, 0.055)], (0.125, 0.198, 0), "M_Erz", 7, rot=(0, 0, -90))
+        ball(0.040, (-0.105, 0.135, 0), "M_Gelb", 0.8, 9)
+        for z in (-1, 1):
+            ball(0.010, (0.100, 0.222, z * 0.044), "M_Dunkel", n=7)
+            ball(0.055, (-0.015, 0.115, z * 0.075), "M_Heu", 0.6, 9)
+    t("Blechente", ente)
+
+
+def beere(r, m):
+    ball(r, (0, 0, 0), m, 1.0, 13)
+    for i in range(5):
+        box((r * 0.55, r * 0.10, r * 0.26), (r * 0.26 * math.cos(P * 0.4 * i), r * 0.98, r * 0.26 * math.sin(P * 0.4 * i)), "M_Busch", 0.002, 1, rot=(0, -72 * i, -14))
+
+
+def ernte_kueche():
+    def tuch():
+        lathe([(0.17, 0.0), (0.175, 0.012), (0.10, -0.006), (0, -0.012)], (0, 0, 0), "M_Rot", 22)
+        lathe([(0.178, -0.012), (0.196, 0.004), (0.178, 0.020), (0.165, 0.004), (0.178, -0.012)], (0, 0, 0), "M_Hellholz", 22)
+    t("Sprungtuch", tuch)
+    t("Goldbeere", lambda: beere(0.13, "M_Gold"))
+    def torte(r, h, m, sahne):
+        lathe([(r, 0), (r, h - 0.012), (r - 0.012, h), (0, h)], (0, 0, 0), m, 28)
+        n = int(r * 90)
+        for i in range(n):
+            ball(0.017, (r * math.cos(2 * P * i / n), 0.010, r * math.sin(2 * P * i / n)), sahne, 0.9, 7)
+        lathe([(r + 0.004, h * 0.45), (r + 0.006, h * 0.55), (r + 0.004, h * 0.65)], (0, 0, 0), "M_Rot", 28)
+    for i, (r, h) in enumerate(((0.27, 0.12), (0.19, 0.11), (0.115, 0.10))):
+        t("Torte_%d" % i, lambda: torte(r, h, "M_WandRosa" if i == 1 else "M_Creme", "M_Creme" if i == 1 else "M_WandRosa"))
+    t("Tortenerdbeere", lambda: (lathe([(0, -0.035), (0.026, -0.008), (0.028, 0.012), (0, 0.022)], (0, 0.03, 0), "M_Rot", 10), [box((0.026, 0.004, 0.012), (0.012 * math.cos(P * 0.5 * i), 0.054, 0.012 * math.sin(P * 0.5 * i)), "M_Busch", 0, 1, rot=(0, -90 * i, -10)) for i in range(4)]))
+    def fest():
+        y = 0
+        for i, (r, h) in enumerate(((0.17, 0.09), (0.12, 0.08), (0.07, 0.07))):
+            gi.gross((0, y, 0), 0, lambda: torte(r, h, "M_WandRosa" if i == 1 else "M_Creme", "M_Creme" if i == 1 else "M_WandRosa"), 1.0)
+            y += h
+        gi.gross((0, y + 0.035, 0), 0, lambda: beere(0.034, "M_Gold"), 1.0)
+    t("Festtorte", fest)
+    def lok():
+        box((0.34, 0.05, 0.17), (0, 0.065, 0), "M_Eisen", 0.012, 1)
+        rod(0.070, 0.20, (0.05, 0.155, 0), "M_Rot", "x", 16, 0.008)
+        rod(0.074, 0.016, (0.09, 0.155, 0), "M_Messing", "x", 16, 0)
+        lathe([(0.020, 0), (0.026, 0.09), (0.042, 0.13), (0.028, 0.13)], (0.11, 0.20, 0), "M_Dunkel", 12)
+        ball(0.026, (0.02, 0.232, 0), "M_Messing", n=9)
+        box((0.12, 0.18, 0.16), (-0.11, 0.17, 0), "M_Rot", 0.012, 1)
+        box((0.16, 0.022, 0.20), (-0.11, 0.27, 0), "M_Dunkel", 0.008, 1)
+        for z in (-1, 1):
+            box((0.06, 0.06, 0.006), (-0.11, 0.20, z * 0.081), "M_Fenster", 0, 1)
+            for x in (-0.10, 0.02, 0.12):
+                rod(0.040, 0.020, (x, 0.040, z * 0.085), "M_Messing", "z", 14, 0.003)
+    t("Kuechenlok", lok)
+    def wagen():
+        box((0.26, 0.035, 0.18), (0, 0.075, 0), "M_Holz", 0.008, 1)
+        lathe([(0.075, 0), (0.105, 0.045), (0.095, 0.045), (0, 0.012)], (0, 0.092, 0), "M_Creme", 18)
+        for z in (-1, 1):
+            for x in (-0.08, 0.08):
+                rod(0.034, 0.020, (x, 0.036, z * 0.080), "M_Messing", "z", 12, 0.003)
+        rod(0.008, 0.09, (0.17, 0.060, 0), "M_Eisen", "x", 6, 0)
+    t("Kuechenwagen", wagen)
+    def pinsel():
+        rod(0.014, 0.28, (0, 0.24, 0), "M_Hellholz", "y", 9, 0.004)
+        box((0.085, 0.045, 0.030), (0, 0.095, 0), "M_Messing", 0.004, 1)
+        box((0.080, 0.075, 0.026), (0, 0.040, 0), "M_Sack", 0.006, 1)
+    t("Bratenpinsel", pinsel)
+    def haube():
+        lathe([(0.125, 0), (0.120, 0.05), (0.075, 0.10), (0, 0.115)], (0, 0, 0), "M_Metall", 20)
+        ball(0.018, (0, 0.125, 0), "M_Gold", n=9)
+    t("Servierhaube", haube)
+
+
+def ernte_hof():
+    def garbe():
+        for q in (0, 180):
+            lathe([(0.085, 0), (0.035, 0.12), (0.095, 0.27), (0.060, 0.30), (0, 0.29)], (0, 0, 0), "M_Heu", 11, wobble=0.012, rot=(0, q, 0))
+        lathe([(0.044, 0.105), (0.050, 0.12), (0.044, 0.135)], (0, 0, 0), "M_Rot", 12)
+        for i in range(9):
+            a = 2 * P * i / 9
+            ball(0.018, (0.080 * math.cos(a), 0.300, 0.080 * math.sin(a)), "M_Gelb", 1.7, 7)
+    t("Garbe", garbe)
+    def muehle():
+        lathe([(0.34, 0), (0.30, 0.10), (0.21, 0.86), (0, 0.88)], (0, 0, 0), "M_Wand", 14, 0.008)
+        for i in range(7):
+            a = 2 * P * i / 7
+            box((0.035, 0.80, 0.03), (0.262 * math.cos(a), 0.46, 0.262 * math.sin(a)), "M_Balken", 0.006, 1, rot=(0, -math.degrees(a) + 90, 0))
+        box((0.15, 0.24, 0.05), (0, 0.13, 0.31), "M_Tuer", 0.015, 1)
+        box((0.10, 0.10, 0.04), (0, 0.56, 0.235), "M_Fenster", 0.01, 1)
+    t("Muehlenturm", muehle)
+    t("Muehlenkopf", lambda: (lathe([(0.25, 0), (0.22, 0.10), (0, 0.30)], (0, 0, 0), "M_DachEssen", 14), rod(0.030, 0.40, (0, 0.10, 0.16), "M_Balken", "z", 9, 0), box((0.02, 0.16, 0.30), (0, 0.10, -0.30), "M_Rot", 0.004, 1)))
+    def kreuz():
+        ball(0.045, (0, 0, 0.02), "M_Messing", n=10)
+        for i in range(4):
+            a = P * i / 2
+            c, d = math.cos(a), math.sin(a)
+            box((0.52, 0.026, 0.018), (0.27 * c, 0.27 * d, 0), "M_Balken", 0, 1, rot=(0, 0, math.degrees(a)))
+            box((0.36, 0.12, 0.008), (0.33 * c - 0.055 * d, 0.33 * d + 0.055 * c, 0.004), "M_Creme", 0, 1, rot=(0, 0, math.degrees(a)))
+    t("Muehlenkreuz", kreuz)
+    def dresch():
+        for q in (-1, 1):
+            box((0.10, 0.90, 0.46), (q * 0.42, 0.45, 0), "M_DachWerk", 0.02, 1)
+            rod(0.10, 0.05, (q * 0.49, 0.55, 0), "M_Messing", "x", 16, 0.006)
+        box((0.98, 0.30, 0.50), (0, 1.02, 0), "M_DachWerk", 0.03, 2)
+        box((0.80, 0.06, 0.03), (0, 1.02, 0.26), "M_Messing", 0.008, 1)
+        lathe([(0.05, 0), (0.05, 0.22), (0.075, 0.26), (0.05, 0.26)], (0.28, 1.16, -0.05), "M_Dunkel", 12)
+    t("Dreschmaschine", dresch)
+    t("Dreschwalze", lambda: (rod(0.10, 0.66, (0, 0, 0), "M_Eisen", "x", 14, 0.008), [box((0.60, 0.035, 0.026), (0, 0.105 * math.sin(P * i / 4), 0.105 * math.cos(P * i / 4)), "M_Messing", 0.004, 1, rot=(-45 * i, 0, 0)) for i in range(8)]))
+    # Strohfrettchen: flach von vorn, jedes Teil um seinen Mittelpunkt
+    def bauch():
+        lathe([(0.10, -0.16), (0.155, -0.06), (0.125, 0.10), (0.06, 0.17), (0, 0.18)], (0, 0, 0), "M_Heu", 14, wobble=0.006)
+        for y in (-0.08, 0.07):
+            lathe([(0.142, y - 0.012), (0.150, y), (0.142, y + 0.012)], (0, 0, 0), "M_Rot", 14)
+    def kopf():
+        ball(0.115, (0, 0, 0), "M_Heu", 0.88, 13)
+        ball(0.055, (0, -0.030, 0.085), "M_Creme", 0.8, 10)
+        ball(0.018, (0, -0.015, 0.135), "M_Dunkel", n=7)
+        for q in (-1, 1):
+            ball(0.040, (q * 0.080, 0.090, 0), "M_Heu", 1.0, 9)
+            ball(0.015, (q * 0.045, 0.025, 0.098), "M_Dunkel", n=7)
+    def arm():
+        rohr([(0.0, 0.10, 0), (0.030, 0.02, 0.01), (0.10, -0.06, 0.02)], [0.036, 0.034, 0.026], "M_Heu", 8)
+        ball(0.034, (0.105, -0.065, 0.02), "M_Creme", 0.9, 9)
+    def bein():
+        rohr([(0.0, 0.10, 0), (0, -0.04, 0), (0.07, -0.08, 0.02)], [0.045, 0.040, 0.034], "M_Heu", 8)
+        ball(0.036, (0.085, -0.080, 0.02), "M_Creme", 0.8, 9)
+    def schwanz():
+        rohr([(-0.13, -0.10, 0), (-0.02, -0.12, 0), (0.08, -0.03, 0), (0.07, 0.10, 0), (0.0, 0.15, 0)], [0.030, 0.042, 0.052, 0.045, 0.012], "M_Heu", 9)
+        ball(0.020, (0.0, 0.15, 0), "M_Creme", n=8)
+    teile = {"Bauch": bauch, "Kopf": kopf, "Arm": arm, "Bein": bein, "Schwanz": schwanz}
+    for n, f in teile.items():
+        t("Stroh" + n, f)
+    def ganz():
+        for f, x, y, z, w in ((bauch, 0, 0.26, 0, 0), (kopf, 0, 0.52, 0.01, 0), (arm, 0.12, 0.33, 0.03, 0), (arm, -0.12, 0.33, 0.03, 180), (bein, 0.07, 0.10, 0.02, 0), (bein, -0.07, 0.10, 0.02, 180), (schwanz, 0.22, 0.22, -0.05, 0)):
+            gi.gross((x, y, z), w, f, 1.0)
+    t("Strohfrettchen", lambda: gi.gross((0, 0, 0), 0, ganz, 0.72))
+    def gold():
+        lathe([(0.17, 0), (0.17, 0.03), (0, 0.03)], (0, 0.20, 0), "M_Gold", 24, rot=(90, 0, 0))
+        lathe([(0.12, 0.03), (0.12, 0.038), (0, 0.038)], (0, 0.20, 0), "M_Rot", 22, rot=(90, 0, 0))
+        lathe([(0.055, 0.038), (0.055, 0.046), (0, 0.046)], (0, 0.20, 0), "M_Gold", 18, rot=(90, 0, 0))
+        rod(0.008, 0.26, (0, 0.20, 0.16), "M_Messing", "z", 7, 0)
+        for q in (0, 90):
+            box((0.05, 0.004, 0.06), (0, 0.20, 0.27), "M_Creme", 0, 1, rot=(0, 0, q))
+        for q in (-1, 1):
+            rod(0.012, 0.24, (q * 0.09, 0.09, -0.03), "M_Hellholz", "y", 7, 0)
+    t("Goldscheibe", gold)
+    def hecke():
+        frettchen(0, 0.05, 0, 0.40, "M_Busch")
+        lathe([(0.15, 0), (0.17, 0.05), (0.14, 0.05), (0, 0.045)], (0, 0, 0), "M_Ton", 16)
+    t("Heckenfrettchen", hecke)
+    t("Heckenschere", lambda: (box((0.022, 0.20, 0.008), (-0.018, 0.10, 0), "M_Metall", 0.002, 1, rot=(0, 0, 9)), box((0.022, 0.20, 0.008), (0.018, 0.10, 0.006), "M_Metall", 0.002, 1, rot=(0, 0, -9)),
+                               rod(0.014, 0.12, (-0.035, -0.06, 0), "M_Rot", "y", 8, 0.004), rod(0.014, 0.12, (0.035, -0.06, 0), "M_Rot", "y", 8, 0.004), ball(0.014, (0, 0.0, 0.008), "M_Messing", n=8)))
+
+
+def ernte_wasser():
+    def rad8(r, n, dick):
+        rohr([(r * math.cos(2 * P * i / 36), r * math.sin(2 * P * i / 36), 0) for i in range(37)], 0.014, "M_Kupfer", 7)
+        for i in range(n):
+            a = 2 * P * i / n
+            box((r, dick, dick), (r * 0.5 * math.cos(a), r * 0.5 * math.sin(a), 0), "M_Holz", 0, 1, rot=(0, 0, math.degrees(a)))
+        rod(r * 0.10, 0.10, (0, 0, 0), "M_Messing", "z", 14, 0.006)
+    t("Riesenrad", lambda: rad8(0.52, 6, 0.024))
+    def gondel(m="M_Rot"):
+        lathe([(0.070, 0), (0.092, 0.03), (0.095, 0.085), (0.085, 0.085), (0.080, 0.03), (0, 0.02)], (0, -0.20, 0), m, 16)
+        for q in (-1, 1):
+            rod(0.006, 0.13, (q * 0.085, -0.055, 0), "M_Messing", "y", 6, 0)
+        lathe([(0.115, 0), (0, 0.055)], (0, 0.0, 0), "M_Creme", 14)
+    for i, m in enumerate(("M_Rot", "M_Blau", "M_Gelb")):
+        t("Gondel_%d" % i, lambda: gondel(m))
+    def modell():
+        gi.gross((0, 0.27, 0), 0, lambda: rad8(0.20, 6, 0.014), 1.0)
+        for i in range(6):
+            a = 2 * P * i / 6
+            lathe([(0.030, 0), (0.036, 0.035), (0, 0.030)], (0.20 * math.cos(a), 0.235 + 0.20 * math.sin(a), 0), ("M_Rot", "M_Blau", "M_Gelb")[i % 3], 10)
+        for q in (-1, 1):
+            box((0.018, 0.30, 0.018), (q * 0.07, 0.14, -0.05), "M_Gold", 0, 1, rot=(0, 0, q * 26))
+        box((0.34, 0.02, 0.16), (0, 0.01, 0), "M_Marmor", 0.006, 1)
+    t("Riesenradmodell", modell)
+    def boot(m):
+        import gen_modelle as M
+        v = [(-0.15, 0.05, 0), (0.15, 0.05, 0), (0, 0.0, 0.0), (-0.085, 0.0, 0), (0.085, 0.0, 0), (0, 0.045, 0.065), (0, 0.045, -0.065), (0, 0.16, 0), (-0.075, 0.045, 0), (0.075, 0.045, 0)]
+        f = [(0, 3, 5), (3, 4, 5), (4, 1, 5), (3, 0, 6), (4, 3, 6), (1, 4, 6), (8, 5, 7), (5, 9, 7), (6, 8, 7), (9, 6, 7), (0, 5, 6), (1, 6, 5)]
+        M.finish(M.mesh("Boot", v, f), 0.002, 1, m)
+    t("Papierboot", lambda: boot("M_Creme"))
+    t("Goldboot", lambda: (gi.gross((0, 0.10, 0), 0, lambda: boot("M_Gold"), 1.25), [lathe([(0.17 - 0.05 * i, 0), (0.17 - 0.05 * i, 0.035), (0, 0.035)], (0, 0.035 * i, 0), "M_Wasser", 18) for i in range(2)]))
+    def boje():
+        lathe([(0.0, -0.03), (0.045, 0.0), (0.040, 0.03), (0.012, 0.09), (0, 0.10)], (0, 0, 0), "M_Rot", 12)
+        lathe([(0.042, 0.022), (0.030, 0.050), (0.020, 0.050)], (0, 0.002, 0), "M_Creme", 12)
+    t("Boje", boje)
+    def leck():
+        rod(0.055, 0.80, (0, 0, 0), "M_Rohr", "x", 16, 0)
+        for q in (-1, 1):
+            rod(0.072, 0.04, (q * 0.38, 0, 0), "M_Messing", "x", 16, 0.005)
+    t("Rohrstueck", leck)
+    t("Flicken", lambda: (box((0.10, 0.085, 0.022), (0, 0, 0), "M_Messing", 0.010, 1), [ball(0.008, (x, y, 0.013), "M_Eisen", n=6) for x in (-0.036, 0.036) for y in (-0.028, 0.028)]))
+
+
 def gi_kegel(d, r0, r1, dick, m):
     """Spitze entlang der Richtung d"""
     from mathutils import Vector
@@ -415,6 +653,6 @@ def holz():
 
 
 if __name__ == "__main__":
-    fertig = (sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []) or ["stil", "requisiten_stufen"]
-    gi.KLEIN = tuple(gi.KLEIN) + ("stil", "requisiten_stufen")
+    fertig = (sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []) or ["stil", "requisiten_stufen", "requisiten_ernte"]
+    gi.KLEIN = tuple(gi.KLEIN) + ("stil", "requisiten_stufen", "requisiten_ernte")
     gi.bauen(fertig, globals())

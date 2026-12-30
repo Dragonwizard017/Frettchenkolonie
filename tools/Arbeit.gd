@@ -54,12 +54,12 @@ func _ready() -> void:
 		for w in InteriorData.WAREN[id]:
 			nr += 1
 			if a.size() < 2 or str(w) in a[1].split(",") or ("/" in a[1] and not a[1].begins_with("h/") and nr % int(a[1].get_slice("/", 1)) == int(a[1].get_slice("/", 0)) - 1): await _im_raum(str(id), str(w))
-	if a.size() < 2 or ("WATER_brunnen") in a[1].split(","): await _am_brunnen()
+	if a.size() < 2 or a[1].begins_with("WATER_brunnen"): await _am_brunnen(int(a[1].get_slice("@", 1)) if a.size() > 1 and "@" in a[1] else 0)
 	var hr: int = -1
 	for id in InteriorData.AM_HAUS:
 		if id == "WELL": continue
 		hr += 1
-		if a.size() < 2 or ("haus_" + id) in a[1].split(",") or ("h/" in a[1] and hr % int(a[1].get_slice("/", 2)) == int(a[1].get_slice("/", 1)) - 1): await _am_haus(id)
+		if a.size() < 2 or ("haus_" + id) in a[1].get_slice("@", 0).split(",") or ("h/" in a[1] and hr % int(a[1].get_slice("/", 2)) == int(a[1].get_slice("/", 1)) - 1): await _am_haus(id, int(a[1].get_slice("@", 1)) if a.size() > 1 and "@" in a[1] else 0)
 	for w in ["WOOD", "STONE", "BERRIES", "WATER", "IRON", "BUILD"]:
 		if a.size() < 2 or (w + "_draussen") in a[1].split(","): await _draussen(w)
 	print("[TEST] FERTIG - %d Fehler" % fehler); get_tree().quit(1 if fehler > 0 else 0)
@@ -177,6 +177,7 @@ func _fassungen_im_raum() -> void:
 		var id: String = ""
 		for k in InteriorData.WAREN:
 			if w in InteriorData.WAREN[k]: id = str(k); break
+		if id == "": await _fassungen_am_haus(w); continue
 		var b: BuildingEntity = haus(id)
 		if b == null: ok(false, "%s: kein Gebäude" % w); continue
 		var st: int = 5
@@ -207,6 +208,26 @@ func _fassungen_im_raum() -> void:
 		ok(im.raum.has_meta("andenken_" + w) or not InteriorStil.ANDENKEN.has(w), "%s: Meisterstück steht im Raum" % w)
 		im._wechseln(false)
 		for i in 5: await get_tree().process_frame
+
+## Brunnen und Schleuse haben keinen Raum: dort dasselbe draußen am Gebäude
+func _fassungen_am_haus(w: String) -> void:
+	var im: InteriorManager = gc.innen; var b: BuildingEntity = haus(str(InteriorData.AM_HAUS.find_key(w))); _auf_stufe(b, 5)
+	if im.drinnen: im._wechseln(false)
+	ResourceSys.water = 0.0; im.hinlaufen(b)
+	for i in 10: await get_tree().process_frame
+	gc.call("_update_fp_interaction"); taste(KEY_E); ok(im.arbeitet() and im.spiel.fassung == 5, "%s am Haus: Fassung der Stufe 5 startet" % w)
+	if not im.arbeitet(): return
+	var alle: Array = WorkGame.auswahl(w, 5); var weg: Array = [im.spiel.fassung]
+	for i in 300:
+		if im._gleiten >= 1.0: break
+		await get_tree().process_frame
+	for i in alle.size(): taste(KEY_G); await get_tree().process_frame; await get_tree().process_frame; weg.append(im.spiel.fassung)
+	ok(weg == alle + [alle[0]], "%s am Haus: G geht reihum %s" % [w, str(weg)])
+	im.spiel.fertig = true
+	for i in 600:
+		await get_tree().process_frame
+		if not im.arbeitet(): break
+	ok(not im.arbeitet() and im._feld == null, "%s am Haus: Spiel endet und ist abgeräumt" % w)
 
 func _hin_und_los(id: String, w: String) -> void:
 	nur_los = true; await _im_raum(id, w); nur_los = false
@@ -482,8 +503,13 @@ func _draussen(w: String) -> void:
 	ok(im._feld == null, "%s draußen: Arbeitsplatz abgeräumt" % w)
 
 # ── Am Brunnen: direkt am Gebäude, ohne Raum ────────────────────────────────
-func _am_brunnen() -> void:
-	var im: InteriorManager = gc.innen; var p: PlayerController = gc.player; var b: BuildingEntity = haus("WELL")
+## "haus_DAM@5" oder "WATER_brunnen@3": Gebäude vorher auf diese Stufe bringen
+func _auf_stufe(b: BuildingEntity, s: int) -> void:
+	if s < 1 or b == null: return
+	b.level = s; b.werte_anwenden(); gc.renderer.add_building(b)
+
+func _am_brunnen(stufe: int = 0) -> void:
+	var im: InteriorManager = gc.innen; var p: PlayerController = gc.player; var b: BuildingEntity = haus("WELL"); _auf_stufe(b, stufe)
 	if im.drinnen: im._wechseln(false)
 	im.tueren_pruefen()
 	ok(not InteriorData.betretbar(b) and not im._tueren.has(b), "Brunnen: hat keine Tür und keinen Raum")
@@ -512,9 +538,10 @@ func _am_brunnen() -> void:
 	ok(im._feld == null and (not is_instance_valid(winde) or winde.visible) and im._haus == null, "Brunnen: Winde ist wieder da")
 
 ## Garten, Pumpe, Reservoir, Wasserrad, Schleuse: Arbeitsplatz vor dem Gebäude
-func _am_haus(id: String) -> void:
+func _am_haus(id: String, stufe: int = 0) -> void:
 	var im: InteriorManager = gc.innen; var p: PlayerController = gc.player; var b: BuildingEntity = haus(id); var w: String = InteriorData.AM_HAUS[id]
 	if b == null: ok(false, "%s: kein Bauplatz" % id); return
+	_auf_stufe(b, stufe)
 	if im.drinnen: im._wechseln(false)
 	ResourceSys.water = 0.0; ResourceSys.storage_capacity = 30000.0; ResourceSys.resources["BERRIES"] = 0.0
 	im.tueren_pruefen(); ok(not im._tueren.has(b), "%s: keine Tür" % id)
