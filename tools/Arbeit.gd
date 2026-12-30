@@ -153,7 +153,7 @@ func _anleitung_im_raum() -> void:
 	var vor: int = im._vormacher.druecke; taste(KEY_E); await get_tree().process_frame; await get_tree().process_frame
 	ok(im._vormacher != null and im._vormacher.druecke == vor + 1, "Anleitung: E bei „Jetzt!“ macht mit und bricht nicht ab")
 	var alt: WorkGame = im.spiel; taste(KEY_H); await get_tree().process_frame; await get_tree().process_frame
-	ok(im._vormacher == null and im.spiel != alt and not im.spiel.vorfuehrung and im._lehrer.visible and TutorialManager.is_done("spiel_WOOD"), "Anleitung: H überspringt, frisches Spiel, Tafel bleibt")
+	ok(im._vormacher == null and im.spiel != alt and not im.spiel.vorfuehrung and im._lehrer.visible and TutorialManager.is_done("spiel_" + im.spiel.merkname()), "Anleitung: H überspringt, frisches Spiel, Tafel bleibt")
 	ok(im.raum.find_children("*", "WorkGame", true, false).size() <= 1 and im.spiel.zeit < 0.2, "Anleitung: altes Spiel ist weg")
 	taste(KEY_H); await get_tree().process_frame; ok(im._vormacher != null, "Anleitung: H zeigt sie noch einmal")
 	for i in 4000:
