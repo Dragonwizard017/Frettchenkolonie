@@ -39,6 +39,9 @@ func linie(s: float) -> float:
 	for w in _k: y += float(w[0]) * sin(s * float(w[1]) + float(w[2]))
 	return clampf(y, -0.15, 0.15) * smoothstep(0.0, 0.35, s + 0.12)
 
+## Hierauf soll das Blatt treffen. Die Fassung mit den Nägeln weicht hier von der Linie ab.
+func soll(s: float) -> float: return linie(s)
+
 func _band(b: float, c: Color, f: Callable, eltern: Node3D, hoch: float) -> MeshInstance3D:
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
 	for i in 61:
@@ -68,7 +71,7 @@ func schritt(dt: float) -> void:
 	var schneidet: bool = _s > 0.0 and _s < LANG
 	_spaene.emitting = schneidet
 	if schneidet:
-		_abstand = absf(_z + linie(_s))
+		_abstand = absf(_z + soll(_s))
 		_summe += dt * clampf(1.0 - (_abstand - 0.015 * leicht) / (0.055 * leicht), 0.0, 1.0); _mess += dt
 		_punkte.append(Vector3(LANG * 0.5 - _s, 0.058, -_z))
 		_spur_zeichnen()

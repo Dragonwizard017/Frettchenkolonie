@@ -69,6 +69,11 @@ const STUFEN_KIT: String = "res://assets/innen/requisiten_stufen.glb"
 ## Gebäude -> [Datei, Teil, Größe, Drehung, Höhe]
 const ERINNERUNG: Dictionary = {
 	"LUMBERJACK": [STUFEN_KIT, "Holzaxt", 0.9, 0.7, -0.02],
+	"QUARRY": ["res://assets/innen/requisiten.glb", "Keil", 1.6, 0.4, -0.10],
+	"SAWMILL": [STUFEN_KIT, "Handsaege", 0.8, 0.5, 0.0],
+	"WORKSHOP": [STUFEN_KIT, "Steinhammer", 0.9, 0.7, -0.02],
+	"FORESTER": ["res://assets/innen/requisiten_abschluss.glb", "Ahornsamen", 1.6, 0.4, 0.0],
+	"CONSTRUCTION_YARD_1": [STUFEN_KIT, "Altplan", 0.85, 0.06, 0.0],
 }
 
 ## Schaustück der Stufe an einem freien Platz an der Wand, ohne etwas zu verstellen
@@ -102,6 +107,11 @@ static func nachstellen(r: InteriorRoom, b: BuildingEntity) -> void:
 ## Ware -> [Datei, Teil, Größe, Höhe über dem Sockel, Name]
 const ANDENKEN: Dictionary = {
 	"WOOD": [STUFEN_KIT, "Holzfigur", 1.0, 0.0, "Holzfrettchen"],
+	"STONE": [STUFEN_KIT, "Statuette", 1.0, 0.0, "Marmorfrettchen"],
+	"PLANKS": [STUFEN_KIT, "Laubsaegebild", 1.0, 0.0, "Laubsägebild"],
+	"TOOLS": [STUFEN_KIT, "Goldhammer", 0.85, 0.22, "Goldener Hammer"],
+	"PLAN": [STUFEN_KIT, "Turmmodell", 0.72, 0.0, "Turmmodell mit Wetterfrettchen"],
+	"SEED": [STUFEN_KIT, "Goldbaum", 0.95, 0.0, "Kleiner Sonnenbaum"],
 }
 
 static func _hinstellen(r: InteriorRoom, n: Node3D, p: Transform3D, groesse: Vector3) -> void:
