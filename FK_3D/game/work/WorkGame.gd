@@ -5,7 +5,7 @@ extends Node3D
 
 signal klang(name: String, hoehe: float)
 
-const REQUISITEN: Array = ["res://assets/innen/requisiten.glb", "res://assets/innen/requisiten_dorf.glb", "res://assets/innen/requisiten_eisen.glb", "res://assets/innen/requisiten_abschluss.glb", "res://assets/innen/requisiten_stufen.glb"]
+const REQUISITEN: Array = ["res://assets/innen/requisiten.glb", "res://assets/innen/requisiten_dorf.glb", "res://assets/innen/requisiten_eisen.glb", "res://assets/innen/requisiten_abschluss.glb", "res://assets/innen/requisiten_stufen.glb", "res://assets/innen/requisiten_ernte.glb"]
 const SPIELE: Dictionary = {
 	"PLANKS": "res://game/work/SawGame.gd",
 	"STEW": "res://game/work/StewGame.gd",
@@ -55,6 +55,17 @@ const FASSUNGEN: Dictionary = {
 	"BUILD": {2: "res://game/work/stufen/BauHeben.gd", 4: "res://game/work/stufen/BauWind.gd"},
 	"PLAN": {3: "res://game/work/stufen/PlanBogen.gd", 5: "res://game/work/stufen/PlanTurm.gd"},
 	"SEED": {3: "res://game/work/stufen/SamenMaus.gd", 5: "res://game/work/stufen/SamenRanke.gd"},
+	"WATER": {2: "res://game/work/stufen/WasserDoppel.gd", 3: "res://game/work/stufen/WasserFund.gd", 4: "res://game/work/stufen/WasserKette.gd", 5: "res://game/work/stufen/WasserKugel.gd"},
+	"PUMP": {4: "res://game/work/stufen/PumpeLeck.gd", 5: "res://game/work/stufen/PumpeRad.gd"},
+	"SLUICE": {3: "res://game/work/stufen/SchleuseBoot.gd", 5: "res://game/work/stufen/SchleuseRegatta.gd"},
+	"BERRIES": {2: "res://game/work/stufen/BeerenWeiche.gd", 3: "res://game/work/stufen/BeerenSpritze.gd", 4: "res://game/work/stufen/BeerenSauger.gd", 5: "res://game/work/stufen/BeerenTrampolin.gd"},
+	"STEW": {3: "res://game/work/stufen/EintopfWuerze.gd"},
+	"FOOD": {3: "res://game/work/stufen/SchalenMerken.gd", 4: "res://game/work/stufen/SchalenBahn.gd"},
+	"BREAD": {5: "res://game/work/stufen/BrotTorte.gd"},
+	"COOKED_MEAT": {4: "res://game/work/stufen/BratenLasur.gd"},
+	"WHEAT": {3: "res://game/work/stufen/WeizenMuehle.gd", 4: "res://game/work/stufen/WeizenDresch.gd", 5: "res://game/work/stufen/WeizenStroh.gd"},
+	"MEAT": {4: "res://game/work/stufen/JagdEnten.gd", 5: "res://game/work/stufen/JagdRinge.gd"},
+	"BEETE": {3: "res://game/work/stufen/BeetBienen.gd", 5: "res://game/work/stufen/BeetHecke.gd"},
 }
 const TAETIGKEIT: Dictionary = {"PLANKS": "Bretter sägen", "STEW": "Eintopf rühren", "BREAD": "Brot backen",
 	"COOKED_MEAT": "Braten drehen", "FOOD": "Bunte Schalen füllen", "IRON": "Erzader erlauschen",

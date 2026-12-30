@@ -66,6 +66,7 @@ static func _wandbild(r: InteriorRoom, kit: Node, b: BuildingEntity, s: int) -> 
 	n.transform = Transform3D(Basis.from_euler(Vector3(0.0, 0.0, float(stueck[3]))).scaled(Vector3.ONE * float(stueck[2])), Vector3(0.0, float(stueck[4]), 0.075))
 
 const STUFEN_KIT: String = "res://assets/innen/requisiten_stufen.glb"
+const ERNTE_KIT: String = "res://assets/innen/requisiten_ernte.glb"
 ## Gebäude -> [Datei, Teil, Größe, Drehung, Höhe]
 const ERINNERUNG: Dictionary = {
 	"LUMBERJACK": [STUFEN_KIT, "Holzaxt", 0.9, 0.7, -0.02],
@@ -74,6 +75,13 @@ const ERINNERUNG: Dictionary = {
 	"WORKSHOP": [STUFEN_KIT, "Steinhammer", 0.9, 0.7, -0.02],
 	"FORESTER": ["res://assets/innen/requisiten_abschluss.glb", "Ahornsamen", 1.6, 0.4, 0.0],
 	"CONSTRUCTION_YARD_1": [STUFEN_KIT, "Altplan", 0.85, 0.06, 0.0],
+	"BERRY_GATHERER": ["res://assets/innen/requisiten.glb", "Zweig", 0.30, 0.2, 0.0],
+	"COOKHOUSE": ["res://assets/innen/requisiten.glb", "Loeffel", 0.75, 0.6, -0.12],
+	"FARMHOUSE": [ERNTE_KIT, "Garbe", 0.95, 0.25, -0.14],
+	"HUNTER_HUT": ["res://assets/innen/requisiten_dorf.glb", "Pfeil", 0.8, 0.5, 0.0],
+	"WATER_TOWER": ["res://assets/innen/requisiten.glb", "Eimer", 0.8, 0.1, 0.0],
+	"FOOD_STORE": ["res://assets/innen/requisiten.glb", "Laib", 0.75, 0.1, -0.03],
+	"GARDEN": ["res://assets/innen/requisiten_dorf.glb", "Giesskanne", 0.7, 0.1, -0.06],
 }
 
 ## Schaustück der Stufe an einem freien Platz an der Wand, ohne etwas zu verstellen
@@ -112,6 +120,12 @@ const ANDENKEN: Dictionary = {
 	"TOOLS": [STUFEN_KIT, "Goldhammer", 0.85, 0.22, "Goldener Hammer"],
 	"PLAN": [STUFEN_KIT, "Turmmodell", 0.72, 0.0, "Turmmodell mit Wetterfrettchen"],
 	"SEED": [STUFEN_KIT, "Goldbaum", 0.95, 0.0, "Kleiner Sonnenbaum"],
+	"BERRIES": [ERNTE_KIT, "Goldbeere", 1.0, 0.13, "Goldene Beere"],
+	"BREAD": [ERNTE_KIT, "Festtorte", 0.95, 0.0, "Festtagstorte"],
+	"WHEAT": [ERNTE_KIT, "Strohfrettchen", 0.85, 0.0, "Strohfrettchen"],
+	"MEAT": [ERNTE_KIT, "Goldscheibe", 0.95, 0.0, "Goldene Scheibe"],
+	"PUMP": [ERNTE_KIT, "Riesenradmodell", 0.85, 0.0, "Kleines Wasserriesenrad"],
+	"BEETE": [ERNTE_KIT, "Heckenfrettchen", 0.95, 0.0, "Heckenfrettchen"],
 }
 
 static func _hinstellen(r: InteriorRoom, n: Node3D, p: Transform3D, groesse: Vector3) -> void:
