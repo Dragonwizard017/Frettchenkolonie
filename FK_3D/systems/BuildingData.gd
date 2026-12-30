@@ -147,16 +147,16 @@ const BUILDINGS: Dictionary = {
 	# Frettchen NUR innerhalb ihres eigenen Bezirks Material - genau wie in
 	# Timberborn, wo getrennte Landmassen eigene Bezirke bilden und erst eine
 	# "District Crossing" sie verbindet.
-	# Feature (v16.0, Kolonie-Fundament): das Rathaus MACHT eine Kolonie aus. Die
-	# Startkolonie bekommt es gratis; ab Epoche 2 gründet jedes weitere Rathaus
+	# Der Frettchenbaum (bis v16.44 "Rathaus", daher die Kennung) MACHT eine Kolonie aus. Die
+	# Startkolonie bekommt ihn gratis; ab Epoche 2 gründet jeder weitere Baum
 	# (in mind. 20 Kacheln Abstand zu jedem anderen) eine NEUE Kolonie. Die
 	# "Kosten" sind das Gründungspaket: sie werden der Gründerkolonie abgezogen
 	# und wandern als Startbestand in den Pool der neuen Kolonie. Dazu gibt es
 	# gratis Bauhof + Lager und 3 Siedler-Frettchen (siehe GameController._found_colony()).
 	"TOWN_HALL": {
-		"name": "Rathaus", "type": "TOWN_HALL", "epoch": 2,
+		"name": "Frettchenbaum", "type": "TOWN_HALL", "epoch": 2,
 		"costs": {"WOOD": 80, "STONE": 50, "PLANKS": 20, "TOOLS": 5, "BERRIES": 20},
-		"max_workers": 0, "territory_radius": 16, "icon": "🏛️", "construction_work": 10,
+		"max_workers": 0, "territory_radius": 16, "icon": "🌳", "construction_work": 10,
 		"desc": "Gründet eine neue Kolonie: Gebiet, eigene Lager und Bevölkerung"
 	},
 	# Feature (v16.2, Logistik-Update Phase 2): Schiene. Beide Gebäude sind Knoten des
@@ -374,6 +374,16 @@ const AUSBAU: Dictionary = {
 	4: {"costs": {"PLANKS": 350, "STONE": 250, "STEEL": 12}, "work": 350.0},
 	5: {"costs": {"PLANKS": 800, "STONE": 600, "MACHINES": 10}, "work": 800.0},
 }
+## Der Frettchenbaum (v16.45): Seine Stufe IST die Epoche. Hier steht, was er braucht, um auf diese Stufe zu wachsen; 6 ist das Finale,
+## die goldene Krone. Die Frettchen bringen das Material nach und nach, es muss nicht alles auf einmal im Lager liegen.
+const BAUM_KRONE: int = 6
+const BAUM: Dictionary = {
+	2: {"costs": {"WOOD": 250, "STONE": 200}, "work": 120.0},
+	3: {"costs": {"PLANKS": 500, "STONE": 500, "TOOLS": 60}, "work": 300.0},
+	4: {"costs": {"PLANKS": 1200, "STONE": 1000, "IRON_BARS": 150}, "work": 700.0},
+	5: {"costs": {"PLANKS": 3000, "STONE": 2500, "STEEL": 150}, "work": 1500.0},
+	6: {"costs": {"PLANKS": 6000, "STONE": 5000, "MACHINES": 120}, "work": 3000.0},
+}
 ## Eigene Namen je Stufe (Stufe 1 zuerst). Alle anderen behalten ihren Namen.
 const STUFEN_NAMEN: Dictionary = {
 	"CONSTRUCTION_YARD_1": ["Bauhof", "Großer Bauhof", "Ingenieursgilde", "Großbauhof", "Konstruktionsamt"],
@@ -408,7 +418,10 @@ const FRUEHER: Dictionary = {
 }
 
 static func start_stufe(id: String) -> int: return int((BUILDINGS.get(id, {}) as Dictionary).get("epoch", 1))
-static func hat_stufen(id: String) -> bool: return GROESSE.has(id) and start_stufe(id) < STUFE_MAX
+static func hat_stufen(id: String) -> bool: return id == "TOWN_HALL" or (GROESSE.has(id) and start_stufe(id) < STUFE_MAX)
+static func hoechste_stufe(id: String) -> int: return BAUM_KRONE if id == "TOWN_HALL" else STUFE_MAX
+## "Eisenzeit", nach der Goldenen Zeit "Goldene Krone"
+static func zeitalter(stufe: int) -> String: return "Goldene Krone" if stufe > STUFE_MAX else str(ZEITALTER[maxi(1, stufe) - 1])
 
 ## "HOUSE", "HOUSE@3" (gleich auf Stufe 3) oder eine alte Kennung -> [Gebäude, Stufe], unbekannt: ["", 1]
 static func aufloesen(kennung: String) -> Array:
@@ -420,7 +433,7 @@ static func aufloesen(kennung: String) -> Array:
 
 ## Kennung zum Bauen: hängt die gewünschte Stufe an, soweit das Gebäude Stufen hat ("HOUSE", 3 -> "HOUSE@3")
 static func kennung(id: String, stufe: int) -> String:
-	return "%s@%d" % [id, stufe] if hat_stufen(id) and stufe > start_stufe(id) else id
+	return "%s@%d" % [id, stufe] if hat_stufen(id) and id != "TOWN_HALL" and stufe > start_stufe(id) else id      # ein neuer Baum ist immer so weit wie die Epoche
 
 static func aussehen(id: String, stufe: int) -> String:
 	return str((STUFEN_AUSSEHEN[id] as Array)[clampi(stufe, 1, STUFE_MAX) - 1]) if STUFEN_AUSSEHEN.has(id) else id
@@ -428,11 +441,14 @@ static func aussehen(id: String, stufe: int) -> String:
 ## Preis nur für den Schritt AUF diese Stufe, {} = geht nicht
 static func ausbau_kosten(id: String, auf: int) -> Dictionary:
 	var aus: Dictionary = {}
+	if id == "TOWN_HALL": return ((BAUM.get(auf, {}) as Dictionary).get("costs", {}) as Dictionary).duplicate()
 	if not hat_stufen(id) or auf <= start_stufe(id) or auf > STUFE_MAX: return aus
 	for r in AUSBAU[auf]["costs"]: aus[r] = ceili(float(AUSBAU[auf]["costs"][r]) * float(GROESSE[id]))
 	return aus
 
-static func ausbau_arbeit(id: String, auf: int) -> float: return float(AUSBAU[auf]["work"]) * float(GROESSE.get(id, 1.0))
+static func ausbau_arbeit(id: String, auf: int) -> float:
+	if id == "TOWN_HALL": return float((BAUM.get(auf, {}) as Dictionary).get("work", 100.0))
+	return float(AUSBAU[auf]["work"]) * float(GROESSE.get(id, 1.0))
 
 ## Alle Werte eines Gebäudes auf einer Stufe: dieselben Felder wie in BUILDINGS, dazu "ertrag" und "bautempo".
 ## "costs" und "construction_work" gelten für den Bau samt allen Ausbauten bis hierher.
@@ -440,7 +456,7 @@ static func werte(id: String, stufe: int) -> Dictionary:
 	var d: Dictionary = (BUILDINGS.get(id, {}) as Dictionary).duplicate(true)
 	if d.is_empty(): return d
 	stufe = clampi(stufe, 1, STUFE_MAX)
-	var n: int = maxi(0, stufe - start_stufe(id)) if hat_stufen(id) else 0
+	var n: int = maxi(0, stufe - start_stufe(id)) if hat_stufen(id) and id != "TOWN_HALL" else 0
 	var f: float = pow(2.0, n); var art: String = str(d.get("type", ""))
 	d["ertrag"] = f; d["bautempo"] = 1.0
 	if STUFEN_NAMEN.has(id): d["name"] = STUFEN_NAMEN[id][stufe - 1]
@@ -467,6 +483,7 @@ static func werte(id: String, stufe: int) -> Dictionary:
 
 ## Was bringt der Schritt auf diese Stufe? Kurzer Text für Knopf und Tooltip.
 static func ausbau_text(id: String, auf: int) -> String:
+	if id == "TOWN_HALL": return "neue Epoche, neue Gebäude, alles lässt sich eine Stufe weiter ausbauen" if auf <= STUFE_MAX else "der Baum bekommt seine Krone, und alle feiern das größte Fest aller Zeiten"
 	var a: Dictionary = werte(id, auf - 1); var b: Dictionary = werte(id, auf); var t: PackedStringArray = []
 	match str(b.get("type", "")):
 		"HOUSING": t.append("%d statt %d Betten" % [int(b["max_residents"]), int(a["max_residents"])])

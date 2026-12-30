@@ -26,7 +26,7 @@ const CHAPTERS: Array = [
 	 "text": "Es läuft! Aber der Winter kommt bestimmt: Dann ruhen die Felder und Beeren werden knapp. Lass uns jetzt schon vorsorgen.",
 	 "reward": {"PLANKS": 40, "TOOLS": 10}, "science": 80,
 	 "goals": [
-		{"id": "EPOCH_2", "icon": "🔬", "title": "Dorfzeit erreichen", "hint": "Forschen, dann unten links in der Bauleiste aufsteigen", "type": "epoch", "count": 2},
+		{"id": "EPOCH_2", "icon": "🌳", "title": "Dorfzeit erreichen", "hint": "Forschen, dann den Frettchenbaum wachsen lassen (Knopf in der Bauleiste)", "type": "epoch", "count": 2},
 		{"id": "SAWMILL", "icon": "🪚", "title": "Sägewerk bauen", "hint": "Macht aus Holz Bretter", "type": "building", "target": "SAWMILL"},
 		{"id": "AUSBAU", "icon": "⬆️", "title": "Ein Gebäude ausbauen", "hint": "Anklicken, dann Ausbauen: Stufe 2 schafft doppelt so viel", "type": "ausbau", "count": 1},
 		{"id": "FIELDS", "icon": "🌾", "title": "6 Felder anlegen", "hint": "Braucht einen Bauernhof", "type": "fields", "count": 6},
@@ -36,7 +36,7 @@ const CHAPTERS: Array = [
 	 "text": "Unser Dorf wächst und alle sind wohlauf! In den Bergen glitzert Erz. Damit bauen wir bald Großes.",
 	 "reward": {"IRON_BARS": 15, "COAL": 20}, "science": 150,
 	 "goals": [
-		{"id": "EPOCH_3", "icon": "🔬", "title": "Eisenzeit erreichen", "hint": "Weiter forschen und aufsteigen", "type": "epoch", "count": 3},
+		{"id": "EPOCH_3", "icon": "🌳", "title": "Eisenzeit erreichen", "hint": "Forschen und den Baum wachsen lassen", "type": "epoch", "count": 3},
 		{"id": "SMELTER", "icon": "🔥", "title": "Schmelze bauen", "hint": "Macht aus Eisen und Holz Eisenbarren", "type": "building", "target": "SMELTER"},
 		{"id": "BARS_20", "icon": "⚙️", "title": "20 Eisenbarren im Lager", "hint": "Eisenmine und Schmelze besetzen", "type": "resource", "target": "IRON_BARS", "count": 20},
 		{"id": "POP_20", "icon": "👥", "title": "20 Frettchen", "hint": "Mehr Betten, gute Laune", "type": "population", "count": 20},
@@ -45,23 +45,24 @@ const CHAPTERS: Array = [
 	 "text": "Hörst du das Pfeifen schon? Mit der Bahn verbinden wir, was weit auseinander liegt.",
 	 "reward": {"STEEL": 15, "MACHINES": 5}, "science": 250,
 	 "goals": [
-		{"id": "EPOCH_4", "icon": "🔬", "title": "Eisenbahnzeit erreichen", "hint": "Weiter forschen und aufsteigen", "type": "epoch", "count": 4},
+		{"id": "EPOCH_4", "icon": "🌳", "title": "Eisenbahnzeit erreichen", "hint": "Forschen und den Baum wachsen lassen", "type": "epoch", "count": 4},
 		{"id": "WINTER", "icon": "❄️", "title": "Einen Winter überstehen", "hint": "Durchhalten bis zum Frühling", "type": "winters", "count": 1},
 		{"id": "OBSERVATORY", "icon": "🔭", "title": "Erkundungsstation bauen", "hint": "Lichtet den Nebel", "type": "building", "target": "OBSERVATORY", "only": "fog"},
 		{"id": "FOUND_1", "icon": "🏘️", "title": "Ein Nachbardorf finden", "hint": "Irgendwo im Nebel wohnt jemand", "type": "neighbors", "count": 1, "only": "fog"},
-		{"id": "COLONY_2", "icon": "🏛️", "title": "Zweite Kolonie gründen", "hint": "Rathaus, mind. 20 Kacheln entfernt", "type": "colonies", "count": 2, "only": "classic"},
+		{"id": "COLONY_2", "icon": "🌳", "title": "Zweite Kolonie gründen", "hint": "Neuer Frettchenbaum, mind. 20 Kacheln entfernt", "type": "colonies", "count": 2, "only": "classic"},
 		{"id": "DEPOT", "icon": "🚂", "title": "Depot bauen", "hint": "Hier kaufst du Züge", "type": "building", "target": "DEPOT"},
 		{"id": "FREIGHT", "icon": "🚉", "title": "50 Waren per Zug liefern", "hint": "Zwei Bahnhöfe, Gleise, eine Linie", "type": "freight", "count": 50}]},
 	{"title": "Das große Frettchenfest",
 	 "text": "Weißt du noch, wie wir mit fünf Frettchen angefangen haben? Jetzt feiern wir das größte Fest aller Zeiten!",
 	 "reward": {}, "science": 0,
 	 "goals": [
-		{"id": "EPOCH_5", "icon": "🔬", "title": "Goldene Zeit erreichen", "hint": "Der letzte Aufstieg", "type": "epoch", "count": 5},
+		{"id": "EPOCH_5", "icon": "🌳", "title": "Goldene Zeit erreichen", "hint": "Der Baum wächst ein letztes Mal", "type": "epoch", "count": 5},
 		{"id": "FRIENDS_2", "icon": "🤝", "title": "Zwei befreundete Dörfer", "hint": "Ruf 50 durch Lieferungen und Aufträge", "type": "friends", "count": 2, "only": "fog"},
 		{"id": "FREIGHT_300", "icon": "🚂", "title": "300 Waren per Zug liefern", "hint": "Mehr Züge, mehr Linien", "type": "freight", "count": 300, "only": "classic"},
 		{"id": "POP_35", "icon": "👥", "title": "35 Frettchen", "hint": "Alle Kolonien zählen zusammen", "type": "population_all", "count": 35},
 		{"id": "HAPPY_70", "icon": "🎉", "title": "Laune über 70 %", "hint": "Taverne, Badehaus, Theater", "type": "happiness", "count": 70},
-		{"id": "STATUE", "icon": "🗿", "title": "Statue errichten", "hint": "Ein Denkmal für alle Frettchen", "type": "building", "target": "STATUE"}]},
+		{"id": "STATUE", "icon": "🗿", "title": "Statue errichten", "hint": "Ein Denkmal für alle Frettchen", "type": "building", "target": "STATUE"},
+		{"id": "KRONE", "icon": "👑", "title": "Goldene Krone für den Baum", "hint": "Den Frettchenbaum ganz ausbauen", "type": "baum", "count": 6}]},
 ]
 const FOODS: Array = ["BERRIES", "FOOD", "BREAD", "COOKED_MEAT", "STEW"]
 
@@ -174,7 +175,12 @@ func progress_text(g: Dictionary) -> String:
 	if str(g.get("type", "")) == "epoch":
 		var cur: int = TechTreeSys.get_epoch()
 		if cur >= need: return ""
+		var baum: BuildingEntity = BuildingSys.hauptbaum()
+		if baum != null and baum.is_rebuild: return baum.stand_text()
 		return "Forschung %d/%d" % [mini(TechTreeSys.get_epoch_unlocked_count(cur), TechTreeSys.get_epoch_unlock_requirement(cur)), TechTreeSys.get_epoch_unlock_requirement(cur)]
+	if str(g.get("type", "")) == "baum":
+		var b2: BuildingEntity = BuildingSys.hauptbaum()
+		return b2.stand_text() if b2 != null and b2.is_rebuild else ""
 	if need <= 1: return ""
 	return "%d/%d" % [mini(int(_progress(g)), need), need]
 
@@ -227,7 +233,10 @@ func _progress(g: Dictionary) -> float:
 				var be: BuildingEntity = b
 				if ColonySys.is_npc(be.colony_id) or ColonySys.fremd(be.colony_id) or be.is_under_construction: continue
 				if be.id == want: return 1.0
-		"ausbau": return float(BuildingSys.buildings.filter(func(b): return b.level > BuildingData.start_stufe(b.id) and not ColonySys.is_npc(b.colony_id) and not ColonySys.fremd(b.colony_id)).size())
+		"ausbau": return float(BuildingSys.buildings.filter(func(b): return b.btype != "TOWN_HALL" and b.level > BuildingData.start_stufe(b.id) and not ColonySys.is_npc(b.colony_id) and not ColonySys.fremd(b.colony_id)).size())
+		"baum":
+			var baum: BuildingEntity = BuildingSys.hauptbaum(team)
+			return float(baum.level) if baum != null else 0.0
 		"population": return float(PopMgr.get_count(ColonySys.active_id))
 		"population_all": return float(PopMgr.ferrets.filter(func(f): return not ColonySys.fremd((f as FerretEntity).colony_id)).size())
 		"epoch": return float(TechTreeSys.get_epoch())

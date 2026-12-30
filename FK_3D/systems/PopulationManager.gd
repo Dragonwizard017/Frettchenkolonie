@@ -15,8 +15,12 @@ var colony_happiness: Dictionary = {}
 ## Feststimmung nach Tanz, Bad oder Bürgerstunde (WorkRewards): colony_id -> {"rest": Sekunden, "tempo": 0.15 = 15 % schneller}
 var feste: Dictionary = {}
 
-func fest_feiern(cid: int, tempo: float, dauer: float) -> void:
-	feste[cid] = {"rest": dauer, "tempo": maxf(tempo, fest_tempo(cid))}
+func fest_feiern(cid: int, tempo: float, dauer: float, tanz: float = 0.0) -> void:
+	feste[cid] = {"rest": dauer, "tempo": maxf(tempo, fest_tempo(cid)), "tanz": maxf(tanz, fest_tanz(cid))}
+
+## So viele Sekunden tanzt die Kolonie noch auf dem Platz vor dem Frettchenbaum (0 = gerade nicht)
+func fest_tanz(cid: int) -> float:
+	return float((feste[cid] as Dictionary).get("tanz", 0.0)) if feste.has(cid) else 0.0
 
 func fest_tempo(cid: int) -> float:
 	return float((feste[cid] as Dictionary)["tempo"]) if feste.has(cid) else 0.0
@@ -24,6 +28,7 @@ func fest_tempo(cid: int) -> float:
 func _feste_altern(dt: float) -> void:
 	for cid in feste.keys():
 		feste[cid]["rest"] = float(feste[cid]["rest"]) - dt
+		feste[cid]["tanz"] = maxf(0.0, fest_tanz(cid) - dt)
 		if float(feste[cid]["rest"]) <= 0.0: feste.erase(cid)
 
 func init(start_pop: int = 5, center: Vector2i = Vector2i(30, 30)) -> void:

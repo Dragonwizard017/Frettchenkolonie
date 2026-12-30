@@ -125,7 +125,7 @@ func werte_anwenden() -> void:
 ## Ist das Gebäude in Betrieb? Lager, Wohnhäuser und Bauhöfe bleiben es auch während ihres Ausbaus,
 ## sonst stünde die Kolonie ohne Lager, Betten oder Bauleute da.
 func laeuft() -> bool:
-	return not is_under_construction or (is_rebuild and btype in ["STORAGE", "HOUSING", "BUILDER"])
+	return not is_under_construction or (is_rebuild and btype in ["STORAGE", "HOUSING", "BUILDER", "TOWN_HALL"])
 
 func get_effective_worker_cap() -> int:
 	return max_workers if worker_cap < 0 else mini(worker_cap, max_workers)
@@ -226,9 +226,19 @@ func deliver_resource(res: String, amount: float) -> void:
 	if leftover > 0.0:
 		ResourceSys.add(res, leftover)
 
+## Wie weit ist die Baustelle? "Material 45 %" oder "Wird gebaut 80 %"
+func stand_text() -> String:
+	if is_fully_supplied(): return "Wird gebaut %d %%" % int(100.0 * construction_progress / maxf(1.0, construction_work_needed))
+	return "Material %d %%" % int(100.0 * material_anteil())
+
+func material_anteil() -> float:
+	var da: float = 0.0; var soll: float = 0.0
+	for r in costs: soll += float(costs[r]); da += minf(float(costs[r]), float(delivered_resources.get(r, 0.0)))
+	return da / maxf(1.0, soll)
+
 ## Nächste Stufe, 0 = schon ganz ausgebaut oder ohne Stufen
 func naechste_stufe() -> int:
-	return level + 1 if BuildingData.hat_stufen(id) and level < BuildingData.STUFE_MAX else 0
+	return level + 1 if BuildingData.hat_stufen(id) and level < BuildingData.hoechste_stufe(id) else 0
 
 ## Beginnt den Ausbau als Baustelle: dieselben Felder wie beim Neubau, deshalb bringen Bau- und Lagerfrettchen das Material
 ## und bauen wie gewohnt (GameController._process_construction). Der Betrieb steht solange still, siehe laeuft().
@@ -303,7 +313,7 @@ func waldplaetze(world: Array, bis: float = 0.0) -> Array:
 	for tx in range(maxi(0, tile_x - planting_radius), mini(world.size(), tile_x + planting_radius + 1)):
 		var col: Array = world[tx]
 		for ty in range(maxi(0, tile_y - planting_radius), mini(col.size(), tile_y + planting_radius + 1)):
-			if waldboden_frei(col[ty], bis): aus.append(Vector2i(tx, ty))
+			if waldboden_frei(col[ty], bis) and not ColonySys.ist_platz(tx, ty): aus.append(Vector2i(tx, ty))
 	return aus
 
 static func waldboden_frei(tile: Dictionary, bis: float = 0.0) -> bool:
@@ -607,10 +617,10 @@ static func deserialize(data: Dictionary) -> BuildingEntity:
 static func _stufe_laden(b: BuildingEntity, data: Dictionary) -> void:
 	b.is_rebuild = bool(data.get("is_rebuild", false)) and b.is_under_construction
 	if data.has("ziel_stufe"):
-		b.level = clampi(int(data.get("level", 1)), 1, BuildingData.STUFE_MAX); b.ziel_stufe = int(data["ziel_stufe"])
+		b.level = clampi(int(data.get("level", 1)), 1, BuildingData.hoechste_stufe(b.id)); b.ziel_stufe = int(data["ziel_stufe"])
 	else:
-		if BuildingData.hat_stufen(b.id): b.level = clampi(b.level + int(data.get("level", 1)) - 1, 1, BuildingData.STUFE_MAX)
+		if BuildingData.hat_stufen(b.id) and b.id != "TOWN_HALL": b.level = clampi(b.level + int(data.get("level", 1)) - 1, 1, BuildingData.STUFE_MAX)
 		if b.is_rebuild: b.ziel_stufe = maxi(int((BuildingData.FRUEHER.get(str(data.get("rebuild_target_id", "")), ["", 0]) as Array)[1]), b.level + 1)
-	if b.is_rebuild and (b.ziel_stufe <= b.level or b.ziel_stufe > BuildingData.STUFE_MAX or not BuildingData.hat_stufen(b.id)): b.is_rebuild = false; b.ziel_stufe = 0; b.is_under_construction = false
+	if b.is_rebuild and (b.ziel_stufe <= b.level or b.ziel_stufe > BuildingData.hoechste_stufe(b.id) or not BuildingData.hat_stufen(b.id)): b.is_rebuild = false; b.ziel_stufe = 0; b.is_under_construction = false
 	b.werte_anwenden()
 	if b.is_rebuild: b.construction_work_needed = BuildingData.ausbau_arbeit(b.id, b.ziel_stufe)

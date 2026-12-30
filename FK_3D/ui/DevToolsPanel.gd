@@ -177,8 +177,8 @@ func _build_welt(vb: VBoxContainer) -> void:
 	_btn(vb, "Dürre starten", func(): _call("dev_start_drought"))
 	_btn(vb, "Dürre beenden", func(): _call("dev_end_drought"))
 	_note(vb, "Erkundung (nur Entdeckerkarten mit Nebel)")
-	_btn(vb, "Radius 20 um das Rathaus aufdecken", func(): _call("dev_reveal_ring", [20.0]))
-	_btn(vb, "Radius 40 um das Rathaus aufdecken", func(): _call("dev_reveal_ring", [40.0]))
+	_btn(vb, "Radius 20 um den Frettchenbaum aufdecken", func(): _call("dev_reveal_ring", [20.0]))
+	_btn(vb, "Radius 40 um den Frettchenbaum aufdecken", func(): _call("dev_reveal_ring", [40.0]))
 	_btn(vb, "Ganze Karte aufdecken", func(): _call("dev_reveal_all"))
 	_btn(vb, "Weltkarte öffnen", func():
 		var p := get_node_or_null("../WorldMapPanel")
@@ -211,7 +211,7 @@ func _build_kolonien(vb: VBoxContainer) -> void:
 	_btn(vb, "Nachbarn-Fenster öffnen", func():
 		var p := get_node_or_null("../NeighborPanel")
 		if p and p.has_method("open"): p.call("open"))
-	_note(vb, "Das Rathaus-Gebiet begrenzt das Bauen; 'Alles gratis bauen' hebt nur die Kosten, nicht den Abstand zu anderen Rathäusern (20 Kacheln) auf.")
+	_note(vb, "Das Gebiet des Frettchenbaums begrenzt das Bauen; 'Alles gratis bauen' hebt nur die Kosten, nicht den Abstand zu anderen Frettchenbäumen (20 Kacheln) auf.")
 
 func _build_schiene(vb: VBoxContainer) -> void:
 	_btn(vb, "TEST-LINIE bauen (komplett, 1 Klick)", func(): _call("dev_rail_test_line"))

@@ -192,7 +192,25 @@ func colony_of_tile(tx: int, ty: int) -> int:
 			best_d = d; best = int(id)
 	return best
 
-## Leerer String = hier darf ein neues Rathaus (= neue Kolonie) stehen,
+## Der Platz rund um den Frettchenbaum: die acht Kacheln neben ihm bleiben frei (v16.45).
+func ist_platz(x: int, y: int) -> bool:
+	for id in colonies:
+		var c: Dictionary = colonies[id]
+		if int(c.get("hall_x", -1)) >= 0 and maxi(absi(int(c["hall_x"]) - x), absi(int(c["hall_y"]) - y)) == 1: return true
+	return false
+
+## Macht den Boden rund um einen neuen Baum eben und frei. Was dort schon gebaut ist, bleibt.
+func platz_anlegen(world: Array, x: int, y: int) -> void:
+	if x <= 0 or y <= 0 or x >= world.size() - 1 or y >= (world[x] as Array).size() - 1: return
+	var h: float = float(world[x][y].get("height", 0.0)); world[x][y]["resource_node"] = null
+	for dx in range(-1, 2):
+		for dy in range(-1, 2):
+			var k: Dictionary = world[x + dx][y + dy]
+			if (dx == 0 and dy == 0) or k.get("building") != null or str(k.get("biome", "")) == "WATER" or k.get("path") != null: continue
+			if FarmSys.has_field(x + dx, y + dy) or RailSys.has_rail(x + dx, y + dy): continue
+			k["height"] = h; k["resource_node"] = null
+
+## Leerer String = hier darf ein neuer Frettchenbaum (= neue Kolonie) stehen,
 ## sonst der Grund als Spielertext.
 func can_found_at(tx: int, ty: int) -> String:
 	for id in colonies:
@@ -201,7 +219,7 @@ func can_found_at(tx: int, ty: int) -> String:
 		if hx < 0: continue
 		var d: float = Vector2(float(hx), float(int(c.get("hall_y", -1)))).distance_to(Vector2(float(tx), float(ty)))
 		if d < MIN_HALL_DISTANCE:
-			return "Zu nah an '%s'! Neue Kolonien brauchen mindestens %d Kacheln Abstand zu jedem Rathaus." % [get_name_of(int(id)), int(MIN_HALL_DISTANCE)]
+			return "Zu nah an '%s'! Neue Kolonien brauchen mindestens %d Kacheln Abstand zu jedem Frettchenbaum." % [get_name_of(int(id)), int(MIN_HALL_DISTANCE)]
 	return ""
 
 func serialize() -> Dictionary:

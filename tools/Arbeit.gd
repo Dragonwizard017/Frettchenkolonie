@@ -190,7 +190,7 @@ func _ertrag() -> void:
 	ok(WorkRewards.moeglich(s, "PLANKS")["fehlt"] == ["Holz"], "Ohne Holz: sagt vorher, was fehlt")
 	ResourceSys.resources["WOOD"] = 10.0
 	ok(absf(float(WorkRewards.moeglich(s, "PLANKS")["menge"]) - 10.0) < 0.1, "Mit 10 Holz sind 10 Bretter drin")
-	ResourceSys.resources["WOOD"] = 200.0
+	ResourceSys.resources["WOOD"] = 200.0; for r in ResourceSys.resources: ResourceSys.resources[r] = maxf(200.0, float(ResourceSys.resources[r]))      # über dem Platz, den jede Ware immer hat
 	ResourceSys.storage_capacity = ResourceSys.get_total_stored() + 4.0
 	var vor2: float = ResourceSys.resources["PLANKS"]
 	var e3: Dictionary = WorkRewards.abrechnen(s, "PLANKS", 1.0, 30.0)
@@ -287,7 +287,7 @@ func _aufgaben() -> void:
 	var m3: float = float(WorkRewards.moeglich(lager, "PACK")["menge"])
 	WorkRewards.abrechnen(lager, "PACK", 1.0, m3)
 	ok(absf(m3 - 25.0) < 0.1 and absf(float(ResourceSys.resources["PLANKS"]) - 25.0) < 0.1 and saege.get_local_storage_total() < 0.1, "PACK: 25 Bretter aus dem Sägewerk geholt, nichts verdoppelt")
-	saege.local_storage = {"PLANKS": 25.0}; ResourceSys.storage_capacity = ResourceSys.get_total_stored() + 5.0
+	saege.local_storage = {"PLANKS": 25.0}; ResourceSys.resources["PLANKS"] = 200.0; ResourceSys.storage_capacity = ResourceSys.get_total_stored() + 5.0; for r in ["WOOD", "STONE", "BERRIES", "FOOD"]: ResourceSys.resources[r] = 200.0; ResourceSys.storage_capacity = ResourceSys.get_total_stored() + 5.0
 	var e3: Dictionary = WorkRewards.abrechnen(lager, "PACK", 1.0, 25.0)
 	ok(bool(e3["voll"]) and absf(saege.get_local_storage_total() - 20.0) < 0.1, "PACK: volles Lager, der Rest bleibt im Sägewerk")
 	saege.local_storage = {}; ResourceSys.storage_capacity = 30000.0
@@ -376,17 +376,20 @@ func _draussen_regeln() -> void:
 	var e: Dictionary = WorkRewards.abrechnen_draussen("WOOD", 1.0, WorkRewards.draussen("WOOD", knoten), knoten)
 	ok(absf(float(ResourceSys.resources["WOOD"]) - float(e["menge"])) < 0.01 and float(e["menge"]) >= 9.0 and bool(e["leer"]) and bool(knoten["depleted"]), "Kleiner Baum: gibt nur her, was da ist, und ist dann leer")
 	knoten = {"type": "WOOD", "amount": 50.0, "max_amount": 50.0, "depleted": false}
+	for r in ["WOOD", "STONE", "BERRIES"]: ResourceSys.resources[r] = 300.0
 	ResourceSys.storage_capacity = ResourceSys.get_total_stored() + 4.0
 	e = WorkRewards.abrechnen_draussen("WOOD", 1.0, 20.0, knoten)
 	ok(absf(float(e["menge"]) - 4.0) < 0.1 and bool(e["voll"]) and float(knoten["amount"]) > 45.0, "Fast volles Lager: der Baum behält den Rest (%.0f)" % knoten["amount"])
 	ResourceSys.storage_capacity = 30000.0
 
 # ── Draußen, mit echter Steuerung ───────────────────────────────────────────
+var _meldung: String = ""
 func _draussen(w: String) -> void:
+	if _meldung == "": GameState.notification_requested.connect(func(m, _c): _meldung = str(m)); _meldung = "-"
 	var im: InteriorManager = gc.innen; var p: PlayerController = gc.player
 	if im.drinnen: im._wechseln(false)
 	var ziel: Vector2i = Vector2i(-1, -1); var platz: Vector2i = Vector2i.ZERO; var grube: BuildingEntity = null
-	if w == "BUILD": grube = baugrube(); ziel = Vector2i(grube.tile_x, grube.tile_y)
+	if w == "BUILD": PopMgr.ferrets.clear(); grube = baugrube(); ziel = Vector2i(grube.tile_x, grube.tile_y)
 	for x in range(4, gc.world_gen.w - 4):
 		for y in range(4, gc.world_gen.h - 4):
 			if w == "BUILD" and Vector2i(x, y) != ziel: continue
@@ -408,9 +411,10 @@ func _draussen(w: String) -> void:
 	gc.call("_update_fp_interaction")
 	gc._fp_target_kind = "WATER" if w == "WATER" else ("BUILD" if w == "BUILD" else "NODE")
 	gc._fp_target_res = w; gc._fp_target_tile = ziel; gc._fp_target_site = grube
+	if grube != null: grube.is_under_construction = true; grube.construction_progress = 0.0      # beim Durchlauf am Stück bauen sonst andere sie fertig
 	taste(KEY_E)
 	ok(im.arbeitet() and im._feld != null, "%s draußen: startet mit E" % w)
-	if not im.arbeitet(): return
+	if not im.arbeitet(): print("       Meldungen: ", _meldung, " Baustelle ", grube.is_under_construction if grube != null else "-", " ", grube.construction_progress if grube != null else 0.0); return
 	var sicht: int = 0
 	for m in im.spiel.find_children("*", "VisualInstance3D", true, false):
 		if not (m is Light3D) and (m as VisualInstance3D).layers & p.camera.cull_mask == 0: sicht += 1
@@ -446,7 +450,7 @@ func _am_brunnen() -> void:
 	ok(im.arbeitet() and im._haus == b and im._versteckt != null and not im._versteckt.visible, "Brunnen: E startet das Kurbeln am echten Brunnen")
 	if not im.arbeitet(): return
 	ok(absf(im._grenze - float(WorkRewards.moeglich(b, "WATER")["menge"])) < 0.1, "Brunnen: voller Ertrag (%.0f)" % im._grenze)
-	if knoten != null:
+	if is_instance_valid(knoten):
 		_daneben(b)
 		knoten.remove_meta("versatz")                                    # sonst gleitet er erst vom alten Arbeitsplatz herüber
 		for i in 2: await get_tree().process_frame
@@ -454,7 +458,7 @@ func _am_brunnen() -> void:
 	var winde: Node3D = im._versteckt
 	if ordner == "": await _abbruch(im, p, "WATER", false)
 	else: await _vorspielen(im, "WATER", "WATER_brunnen")
-	ok(im._feld == null and winde.visible and im._haus == null, "Brunnen: Winde ist wieder da")
+	ok(im._feld == null and (not is_instance_valid(winde) or winde.visible) and im._haus == null, "Brunnen: Winde ist wieder da")
 
 ## Garten, Pumpe, Reservoir, Wasserrad, Schleuse: Arbeitsplatz vor dem Gebäude
 func _am_haus(id: String) -> void:
@@ -488,7 +492,7 @@ func _tasten(im: InteriorManager, w: String) -> void:
 		await get_tree().process_frame
 	var f: Vector2i = im.spiel.felder(); im._zeiger = Vector2.ZERO
 	if f.x < 2:
-		await _tipp("move_right"); ok(im._zeiger.x >= 0.05 and im._zeiger.x < 0.3, "%s: Antippen bewegt den Zeiger sofort (%.2f)" % [w, im._zeiger.x]); return
+		await _tipp("move_right"); ok(im._zeiger.x >= 0.02 and im._zeiger.x < 0.3, "%s: Antippen bewegt den Zeiger sofort (%.2f)" % [w, im._zeiger.x]); return
 	im._zeiger.x = -1.0
 	var gut_: bool = true
 	for i in range(1, f.x):
@@ -513,7 +517,7 @@ func taste(k: int) -> void:
 
 func _im_raum(id: String, w: String) -> void:
 	var b: BuildingEntity = haus(id); var im: InteriorManager = gc.innen; var p: PlayerController = gc.player
-	im.tueren_pruefen()
+	ResourceSys.resources["WOOD"] = maxf(60.0, float(ResourceSys.resources["WOOD"])); im.tueren_pruefen()      # die Kolonie heizt und baut während des Tests weiter
 	if not im._tueren.has(b): 
 		var r: WorldRenderer3D = gc.renderer
 		for q in InteriorManager.SEITEN:

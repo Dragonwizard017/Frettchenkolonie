@@ -78,9 +78,9 @@ func tueren_pruefen() -> void:
 		if b == gebaeude: _haus_ebene(DoorPortal.EBENE_TUER)        # nach einem Ausbau steht dort ein neues Modell
 		if b == gebaeude and _tueren.has(b): continue              # Tür in Benutzung bleibt, wo sie ist
 		var p: DoorPortal = _tueren.get(b)
-		if p != null and p.art != b.aussehen: p.queue_free(); p = null         # umgebaut: anderer Vorbau
+		if p != null and p.art != _tuer_art(b): p.queue_free(); p = null         # umgebaut: anderer Vorbau
 		if p == null:
-			p = DoorPortal.new(); p.art = b.aussehen; p.name = "Tuer_%d_%d" % [b.tile_x, b.tile_y]; add_child(p); _tueren[b] = p
+			p = DoorPortal.new(); p.art = _tuer_art(b); p.name = "Tuer_%d_%d" % [b.tile_x, b.tile_y]; add_child(p); _tueren[b] = p
 		if s == Vector2i.ZERO: continue
 		var o: Vector3 = (gc.get("renderer") as WorldRenderer3D).tile_to_world3d(b.tile_x, b.tile_y)
 		p.treppe((gc.get("renderer") as WorldRenderer3D).tile_to_world3d(b.tile_x + s.x, b.tile_y + s.y).y < o.y - 0.1)
@@ -102,10 +102,20 @@ func _vorstand(b: BuildingEntity, s: Vector2i) -> float:
 	return _vor[key]
 var _vor: Dictionary = {}
 
+static func _tuer_art(b: BuildingEntity) -> String: return "BAUM" if b.btype == "TOWN_HALL" else b.aussehen
+
+## Der Platz um den Frettchenbaum und das Gerüst gehören nicht zur Wand, an der die Tür sitzt.
+static func _ist_platz(n: Node, haus: Node) -> bool:
+	while n != null and n != haus:
+		if str(n.name).begins_with("Platz_") or str(n.name).begins_with("Ring") or str(n.name).ends_with("_Zug") or str(n.name).begins_with("Stufe") or str(n.name).begins_with("baum_geruest"): return true
+		n = n.get_parent()
+	return false
+
 static func vorstand_von(haus: Node3D, mitte: Transform3D) -> float:
 	var weit: float = SCHWELLE; var in_tuer: Transform3D = mitte.affine_inverse()
 	for m in haus.find_children("*", "MeshInstance3D", true, false):
 		var mi: MeshInstance3D = m as MeshInstance3D
+		if _ist_platz(mi, haus): continue
 		if mi.mesh == null: continue
 		var t: Transform3D = in_tuer * mi.global_transform
 		var f: PackedVector3Array = mi.mesh.get_faces()

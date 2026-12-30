@@ -29,6 +29,7 @@ func _ready() -> void:
 	_bewegungen()
 	_gelaende()
 	_stufen()
+	await _baum()
 	await _bauleiste()
 	await _untermenues()
 	await get_tree().process_frame
@@ -625,6 +626,7 @@ func _untermenues() -> void:
 	ok(not hud._grp_btns["FORTSCHRITT"].text.ends_with("•"), "Punkt verschwindet nach dem Ansehen")
 	# Echte Mausklicks, auch bei größerer Menügröße
 	for c in ui.get_node("StoryPanel").get_children(): if c is Control: c.hide()   # Finale aus einem früheren Abschnitt
+	(ui.get_node("UnlockExplainer")._queue as Array).clear(); ui.get_node("UnlockExplainer").hide()
 	get_window().size = Vector2i(1280, 720)
 	for sk in [1.0, 1.15]:
 		get_window().content_scale_factor = sk
@@ -633,6 +635,7 @@ func _untermenues() -> void:
 		var auf: bool = hud._flyout.visible
 		await _klick(hud._items["AchievementBtn"]["btn"])
 		var ap := ui.get_node("AchievementPanel") as Control
+		if not (auf and ap.visible and not hud._flyout.visible): print("  Diagnose: ", auf, " ", ap.visible, " ", hud._flyout.visible, " ", (hud._items["AchievementBtn"]["btn"] as Control).get_global_rect(), " ", get_viewport().gui_get_hovered_control(), " ", get_viewport().gui_get_hovered_control().get_path() if get_viewport().gui_get_hovered_control() != null else "")
 		ok(auf and ap.visible and not hud._flyout.visible, "Mausklick: Gruppe auf, Fenster auf, Gruppe zu (Größe %.2f)" % sk)
 		ap.hide(); await _klick(hud._waren_btn)
 		var w_auf: bool = hud._waren.visible
@@ -743,6 +746,55 @@ func _stufen() -> void:
 	d["level"] = 1; d["is_rebuild"] = true; d["is_under_construction"] = true; d["rebuild_target_id"] = "QUARRY_ADV"; d["costs"] = {"STONE": 5.0}
 	neu_ = BuildingEntity.deserialize(d); ok(neu_.is_rebuild and neu_.ziel_stufe == 3 and neu_.costs.has("STONE"), "Alter Umbau läuft als Ausbau auf Stufe 3 weiter")
 	neu_.ausbau_fertig(); ok(neu_.level == 3 and neu_.aussehen == "QUARRY_ADV", "und wird der Großsteinbruch")
+
+## Der Frettchenbaum (v16.45): Epoche = Stufe, Material nach und nach, Fest, Platz
+func _baum() -> void:
+	print("[TEST] == Frettchenbaum (v16.45)")
+	gc.call("start_new_game", "SMALL", "qa-seed", "QA"); (gc.get_node("GameUI/UIRoot/Tutorial")).call("_finish")
+	var b: BuildingEntity = BuildingSys.hauptbaum(); var w: Array = gc.world
+	ok(b != null and b.level == 1 and b.name == "Frettchenbaum", "Neue Welt beginnt mit dem Baum der Siedlerzeit")
+	var eben: bool = true; var frei: bool = true
+	for dx in range(-1, 2):
+		for dy in range(-1, 2):
+			var k: Dictionary = w[b.tile_x + dx][b.tile_y + dy]
+			eben = eben and is_equal_approx(float(k["height"]), float(w[b.tile_x][b.tile_y]["height"])); frei = frei and (k.get("building") == null or k["building"] == b) and k.get("resource_node") == null
+	ok(eben and frei, "Der Platz um den Baum ist eben und frei")
+	var x: int = b.tile_x + 1; var y: int = b.tile_y; GameState.dev_all_buildings = true
+	gc.call("_place_building", x, y, "WELL"); gc.call("_place_path", x, y, "DIRT", true); gc.call("_place_rail", x, y, "RAIL", true); gc.call("_place_field", x, y, "WHEAT", true)
+	ok(w[x][y].get("building") == null and w[x][y].get("path") == null and not RailSys.has_rail(x, y) and not FarmSys.has_field(x, y), "Auf dem Platz lässt sich nichts bauen")
+	GameState.dev_all_buildings = false
+	ok(BuildingSys.ausbauen(b) != "" and not Auftraege.tun("epoche", ["EPOCH_2"]) and TechTreeSys.get_epoch() == 1, "Ohne Forschung wächst der Baum nicht")
+	for s in 5:                                              # Siedlerzeit bis zur goldenen Krone, jedes Mal nur mit einem kleinen Lager
+		var e: int = TechTreeSys.get_epoch()
+		for tid in TechTreeSys.NODES: if int(TechTreeSys.NODES[tid]["epoch"]) == e and not tid in TechTreeSys.unlocked: TechTreeSys.unlocked.append(tid)
+		var ziel: int = b.level + 1
+		var los: bool = Auftraege.tun("epoche", ["EPOCH_%d" % ziel]) if ziel < 6 else BuildingSys.ausbauen(b) == ""
+		var kosten: Dictionary = b.costs.duplicate(); var schritte: int = 0; var unter: float = INF; var arbeit: float = b.construction_work_needed
+		while b.is_rebuild and schritte < 25000:
+			for r in kosten:
+				if float(ResourceSys.resources.get(r, 0.0)) < 110.0 + 30.0 * e: ResourceSys.resources[r] = 110.0 + 30.0 * e
+			for f in PopMgr.ferrets: for q in f.needs: f.needs[q] = 100.0
+			DayNight.time = DayNight.day_length * 0.4; GameState.current_state = GameState.State.PLAYING
+			gc.call("_process", 0.1); schritte += 1; b.construction_progress += 0.3 if b.is_fully_supplied() and b.is_rebuild else 0.0
+			for r in kosten: unter = minf(unter, float(ResourceSys.resources.get(r, 0.0)))
+		if b.level != ziel:
+			print("  steht: ", b.is_rebuild, " da ", b.delivered_resources, " Bau ", b.construction_progress, " Lager ", kosten.keys().map(func(r): return ResourceSys.resources[r]), " Tag ", DayNight.day_count)
+			for f in PopMgr.ferrets: print("  ", f.work_state, " ", f.carry_inventory, " bei ", f.pos, " Haus ", f.assigned_building.id if f.assigned_building != null else "-", " Baustelle ", f.construction_site != null)
+			break
+		ok(los and b.level == ziel and TechTreeSys.get_epoch() == mini(5, ziel) and unter >= 30.0 * e - 0.01, "%s: %s (Arbeit %d) nach %d s, im Lager bleiben mindestens %d" % [BuildingData.zeitalter(ziel), kosten, int(arbeit), schritte / 10, int(unter)])
+		if s == 0:
+			for i in 150: gc.call("_process", 0.1)
+			var dabei: int = PopMgr.ferrets.filter(func(f): return f.pos.distance_to(Vector2(b.tile_x + 0.5, b.tile_y + 0.5)) < 2.0).size()
+			ok(PopMgr.fest_tanz(0) > 0.0 and dabei >= PopMgr.ferrets.size() - 1, "Fest: %d von %d Frettchen tanzen auf dem Platz" % [dabei, PopMgr.ferrets.size()])
+			for i in 300: gc.call("_process", 0.1)
+			ok(PopMgr.fest_tanz(0) == 0.0 and PopMgr.fest_tempo(0) > 0.0, "Danach geht es wieder an die Arbeit, mit guter Laune")
+	ResourceSys.storage_capacity = 1000.0; for r in ResourceSys.resources: ResourceSys.resources[r] = 0.0
+	ResourceSys.add("BERRIES", 5000.0); ok(ResourceSys.resources["BERRIES"] == 400.0, "Eine Ware füllt höchstens 40 % des Lagers")
+	for r in ["WOOD", "STONE", "FOOD"]: ResourceSys.add(r, 5000.0)
+	ResourceSys.add("PLANKS", 500.0); ok(ResourceSys.resources["PLANKS"] >= 150.0, "Auch im vollen Lager ist für jede Ware etwas Platz: %d Bretter" % ResourceSys.resources["PLANKS"])
+	ok(BuildingSys.ausbauen(b) != "" and GoalSys._progress({"type": "baum", "count": 6}) >= 6.0, "Mehr als die goldene Krone gibt es nicht")
+	var neu: BuildingEntity = BuildingEntity.deserialize(b.serialize()); ok(neu.level == 6 and neu.max_workers == b.max_workers, "Die Krone übersteht Speichern und Laden")
+	b.level = 1; TechTreeSys.unlocked_epochs = ["EPOCH_1", "EPOCH_2", "EPOCH_3"]; BuildingSys.baeume_angleichen(); ok(b.level == 3, "Alter Spielstand: Der Baum passt zur erreichten Epoche")
 
 func _bauleiste() -> void:
 	print("[TEST] == Bauleiste (v16.25)")

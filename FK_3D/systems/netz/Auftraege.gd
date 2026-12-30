@@ -196,7 +196,7 @@ func _a_ruine(x: int, y: int) -> bool:
 func _a_verkaufen(x: int, y: int) -> bool:
 	var b: BuildingEntity = _haus(x, y)
 	if b == null: return false
-	if b.btype == "TOWN_HALL": GameState.notify("Das Rathaus kann nicht verkauft werden.", Color(0.8, 0.3, 0.1)); return false
+	if b.btype == "TOWN_HALL": GameState.notify("Der Frettchenbaum kann nicht verkauft werden.", Color(0.8, 0.3, 0.1)); return false
 	var r: WorldRenderer3D = gc.get("renderer")
 	if b.is_rebuild:                                        # während des Ausbaus heißt der Knopf "Ausbau abbrechen"
 		BuildingSys.ausbau_abbrechen(b); r.add_building(b)
@@ -213,7 +213,9 @@ func _a_ausbauen(x: int, y: int) -> bool:
 	var grund: String = BuildingSys.ausbauen(b)
 	if grund != "": GameState.notify(grund); return false
 	(gc.get("renderer") as WorldRenderer3D).add_building(b)
-	GameState.notify("Ausbau auf Stufe %d beginnt: %s" % [b.ziel_stufe, b.name]); gc.call("_on_hud_update")
+	if b.btype == "TOWN_HALL": GameState.notify("🌳 Der Frettchenbaum soll wachsen! Alle bringen Material zum Platz.", Color(0.9, 0.66, 0.25))
+	else: GameState.notify("Ausbau auf Stufe %d beginnt: %s" % [b.ziel_stufe, b.name])
+	gc.call("_on_hud_update")
 	return true
 
 ## Eine Stelle mehr (1) oder weniger (-1)
@@ -239,10 +241,8 @@ func _a_filter(x: int, y: int, ware: String) -> bool:
 func _a_forschen(id: String) -> bool: return TechTreeSys.NODES.has(id) and TechTreeSys.unlock_node(id)
 
 func _a_epoche(id: String) -> bool:
-	if TechTreeSys.unlock_epoch(id): return true
-	if TechTreeSys.epoch_requirement_met(id): GameState.notify("Nicht genug Wissenspunkte für die nächste Epoche!")
-	else: GameState.notify("Noch nicht genug Knoten der aktuellen Epoche erforscht!")
-	return false
+	var b: BuildingEntity = BuildingSys.hauptbaum()              # der Knopf in der Bauleiste: lässt den Baum wachsen (id: für ältere Aufrufe)
+	return b != null and not b.is_under_construction and _a_ausbauen(b.tile_x, b.tile_y)
 
 func _a_kolonie_name(id: int, n: String) -> bool:
 	if not ColonySys.has_colony(id) or ColonySys.is_npc(id) or ColonySys.fremd(id) or _text(n) == "": return false

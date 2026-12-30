@@ -210,7 +210,7 @@ func _ng_found_colony() -> void:
 		BuildingSys.build_free("STORAGE", start_storage_pos.x, start_storage_pos.y, world)
 	# Feature (v16.0, Kolonie-Fundament): die Startkolonie bekommt ihr Rathaus gratis -
 	# es legt das Kolonie-Gebiet fest (siehe ColonySystem.gd).
-	var hall_pos: Vector2i = _find_free_tile_ring(cx, cy, world, 2, 6)
+	var hall_pos: Vector2i = _find_baumplatz(cx, cy)
 	if hall_pos.x >= 0:
 		BuildingSys.build_free("TOWN_HALL", hall_pos.x, hall_pos.y, world, 0)
 		ColonySys.set_hall(0, hall_pos.x, hall_pos.y)
@@ -439,6 +439,20 @@ func _find_free_tile_near(cx: int, cy: int, w: Array) -> Vector2i:
 ## Feature (v16.0, Kolonie-Fundament): nächste freie, bebaubare Kachel in
 ## wachsenden Ringen (Abstand min_r..max_r, Chebyshev) um (cx, cy).
 ## Frei = kein Gebäude, kein Wasser, kein Feld.
+## Stelle für den Frettchenbaum nahe (cx, cy): rundherum acht freie Felder, möglichst eben. Notfalls irgendein freies Feld.
+func _find_baumplatz(cx: int, cy: int) -> Vector2i:
+	var best := Vector2i(-1, -1); var wert: float = INF
+	for x in range(maxi(2, cx - 6), mini(world_gen.w - 2, cx + 7)):
+		for y in range(maxi(2, cy - 6), mini(world_gen.h - 2, cy + 7)):
+			var w: float = Vector2(x - cx, y - cy).length(); var h: float = float(world[x][y].get("height", 0.0))
+			for dx in range(-1, 2):
+				for dy in range(-1, 2):
+					var k: Dictionary = world[x + dx][y + dy]
+					if k.get("building") != null or str(k.get("biome", "")) in ["WATER", "MOUNTAIN"]: w = INF
+					w += absf(float(k.get("height", 0.0)) - h) * 2.0 + (0.3 if k.get("resource_node") != null else 0.0)
+			if w < wert: wert = w; best = Vector2i(x, y)
+	return best if best.x >= 0 else _find_free_tile_ring(cx, cy, world, 2, 6)
+
 func _find_free_tile_ring(cx: int, cy: int, w: Array, min_r: int, max_r: int) -> Vector2i:
 	for r in range(min_r, max_r + 1):
 		for dx in range(-r, r + 1):
@@ -452,7 +466,7 @@ func _find_free_tile_ring(cx: int, cy: int, w: Array, min_r: int, max_r: int) ->
 				if tile.get("building") != null: continue
 				if str(tile.get("biome", "")) == "WATER": continue
 				if FarmSys.has_field(tx, ty): continue
-				if RailSys.has_rail(tx, ty): continue
+				if RailSys.has_rail(tx, ty) or ColonySys.ist_platz(tx, ty): continue
 				return Vector2i(tx, ty)
 	return Vector2i(-1, -1)
 
@@ -672,6 +686,8 @@ func _process_construction(dt: float) -> void:
 		if s.construction_progress >= s.construction_work_needed:
 			if s.is_rebuild:                                 # Ausbau: das Gebäude steht schon und steigt eine Stufe auf
 				s.ausbau_fertig()
+				if s.btype == "TOWN_HALL": _baum_gewachsen(s); continue
+				renderer.add_building(s)
 				if ResourceSys.team == 0: SoundSys.play_notify()
 				GameState.notify("%s ist jetzt auf Stufe %d (%s)!" % [s.name, s.level, BuildingData.ZEITALTER[s.level - 1]])
 			else:
@@ -680,7 +696,22 @@ func _process_construction(dt: float) -> void:
 				s.assigned_builder = null
 				if ResourceSys.team == 0: SoundSys.play_notify()
 				GameState.notify("%s fertig gebaut!" % s.name)
+				renderer.add_building(s)
 	ResourceSys.use_colony(ColonySys.active_id)
+
+const FEST_TANZ: float = 40.0          # so lange tanzen alle auf dem Platz (Spielsekunden)
+const FEST_TEMPO: float = 0.25         # danach geht die Arbeit noch einen Tag lang leichter von der Hand
+## Der Frettchenbaum ist gewachsen: Die nächste Epoche beginnt, alle feiern. Die Bäume der anderen Kolonien wachsen mit.
+func _baum_gewachsen(b: BuildingEntity) -> void:
+	if b.level <= BuildingData.STUFE_MAX: TechTreeSys.unlock_epoch("EPOCH_%d" % b.level)
+	for a in BuildingSys.baeume_angleichen(): renderer.add_building(a)
+	ResourceSys.use_colony(b.colony_id)
+	renderer.add_building(b)
+	for cid in ColonySys.team_ids(ResourceSys.team): PopMgr.fest_feiern(cid, FEST_TEMPO, 180.0, FEST_TANZ)
+	GameState.notify("🎉 Der Frettchenbaum ist gewachsen: Die %s beginnt! Alle feiern auf dem Platz." % BuildingData.zeitalter(b.level) if b.level <= BuildingData.STUFE_MAX
+		else "👑 Der Frettchenbaum trägt seine goldene Krone! Das ist das größte Fest aller Zeiten.", Color(0.9, 0.66, 0.25))
+	renderer.baum_fest(b, FEST_TANZ); GameState.baum_gewachsen.emit(b)
+	_on_hud_update(); _on_build_menu_update()
 
 # ══════════════════════════════════════════════════════════════════════════════
 # KAMERA
@@ -1316,10 +1347,16 @@ var _mal_letzte: String = ""
 ## Erde aufschütten oder Sprengstoff legen. refresh_terrain() baut nur Boden und Kollision neu, nicht die ganze Welt: Beim Ziehen
 ## der Maus kommt das mehrmals je Bild, ein voller Neuaufbau hat das Spiel früher zum Absturz gebracht.
 func _place_terrain(tx: int, ty: int, sub: String) -> bool:
-	if _fog_blocks(tx, ty): return false
+	if _fog_blocks(tx, ty) or _platz_frei_lassen(tx, ty, sub == "RAISE"): return false
 	if sub == "DYNAMITE": return WorldGenerator.place_dynamite(world, tx, ty, explosions)
 	var ok: bool = WorldGenerator.raise_terrain(world, tx, ty); renderer.refresh_terrain()
 	return ok
+
+## Der Platz rund um den Frettchenbaum bleibt frei
+func _platz_frei_lassen(tx: int, ty: int, still: bool = false) -> bool:
+	if not ColonySys.ist_platz(tx, ty): return false
+	if not still: GameState.notify("Das ist der Platz rund um den Frettchenbaum, hier bleibt frei.", Color(0.85, 0.55, 0.15))
+	return true
 
 func _place_building(tx: int, ty: int, building_id: String) -> void:
 	if building_id.is_empty() or world_gen == null: return
@@ -1340,13 +1377,14 @@ func _place_building(tx: int, ty: int, building_id: String) -> void:
 	# Feature (v16.0, Kolonie-Fundament): ein Rathaus gründet eine neue Kolonie.
 	if building_id == "TOWN_HALL":
 		_found_colony(tx, ty); return
+	if _platz_frei_lassen(tx, ty): return
 	if RailSys.has_rail(tx, ty) and building_id != "STATION" and building_id != "DEPOT":
 		GameState.notify("Hier liegt ein Gleis!"); return
 	# Gebäude dürfen nur im Gebiet der AKTIVEN Kolonie stehen (Dev-Modus: überall).
 	if not GameState.dev_all_buildings:
 		var owner_id: int = ColonySys.colony_of_tile(tx, ty)
 		if owner_id < 0:
-			GameState.notify("Außerhalb eines Kolonie-Gebiets! Baue innerhalb des Rathaus-Radius oder gründe mit einem Rathaus eine neue Kolonie.", Color(0.85, 0.55, 0.15)); return
+			GameState.notify("Außerhalb eines Kolonie-Gebiets! Baue rund um deinen Frettchenbaum oder gründe mit einem neuen Baum eine neue Kolonie.", Color(0.85, 0.55, 0.15)); return
 		if ColonySys.is_npc(owner_id):
 			GameState.notify("Dieses Gebiet gehört der Nachbarkolonie '%s' - bau außerhalb ihres Gebiets." % ColonySys.get_name_of(owner_id), Color(0.85, 0.55, 0.15)); return
 		if ColonySys.fremd(owner_id):
@@ -1405,8 +1443,9 @@ func _found_colony(tx: int, ty: int) -> void:
 		pbe.placed_day = DayNight.day_count
 		renderer.add_building(pbe)
 	var moved: int = PopMgr.transfer_ferrets(from_id, new_id, ColonySys.SETTLERS, Vector2(float(tx), float(ty)))
+	renderer.refresh_terrain(); renderer.refresh_vegetation(false)      # der Platz um den Baum ist jetzt eben und frei
 	if not Auftraege.fuer_gast: gebaut(); focus_colony(new_id)
-	GameState.notify("🏛️ Kolonie '%s' gegründet! %d Siedler sind eingezogen." % [ColonySys.get_name_of(new_id), moved], Color(0.45, 0.85, 0.5))
+	GameState.notify("🌳 Kolonie '%s' gegründet! %d Siedler sind eingezogen." % [ColonySys.get_name_of(new_id), moved], Color(0.45, 0.85, 0.5))
 
 # ── Mehrspieler: eigene Kolonie eines Freundes ──────────────────────────────
 
@@ -1415,7 +1454,7 @@ func platz_gruenden(tx: int, ty: int) -> String:
 	if world_gen == null or tx < 4 or ty < 4 or tx >= world_gen.w - 4 or ty >= world_gen.h - 4: return "Zu nah am Rand der Karte."
 	var k: Dictionary = (world[tx] as Array)[ty]
 	if k.get("building") != null or FarmSys.has_field(tx, ty) or RailSys.has_rail(tx, ty): return "Hier steht schon etwas."
-	if str(k.get("biome", "")) in ["WATER", "MOUNTAIN"]: return "Ein Rathaus braucht festen, flachen Boden."
+	if str(k.get("biome", "")) in ["WATER", "MOUNTAIN"]: return "Ein Frettchenbaum braucht festen, flachen Boden."
 	if ColonySys.colony_of_tile(tx, ty) >= 0: return "Dieses Gebiet gehört schon zu einer Kolonie."
 	return "" if ColonySys.can_found_at(tx, ty) == "" else "Zu nah am nächsten Dorf. Es müssen %d Felder dazwischen liegen." % int(ColonySys.MIN_HALL_DISTANCE)
 
@@ -1449,7 +1488,7 @@ func gruenden_fuer(team: int, name_: String, tx: int, ty: int) -> int:
 	ResourceSys.create_pool(id, {"WOOD": 50.0, "STONE": 30.0, "BERRIES": 20.0})
 	ResourceSys.use_colony(id)
 	var hall: BuildingEntity = BuildingSys.build_free("TOWN_HALL", tx, ty, world, id)
-	hall.placed_day = DayNight.day_count; renderer.add_building(hall)
+	hall.placed_day = DayNight.day_count; renderer.add_building(hall); renderer.refresh_terrain(); renderer.refresh_vegetation(false)
 	for art in ["CONSTRUCTION_YARD_1", "STORAGE"]:
 		var k: Vector2i = _find_free_tile_ring(tx, ty, world, 2, 6)
 		if k.x < 0: continue
@@ -1479,6 +1518,7 @@ func dev_unlock_all_epochs(count: int) -> String:
 		TechTreeSys.unlocked_epochs.append(eid)
 		GameState.tech_unlocked.emit(eid)
 		n += 1
+	for b in BuildingSys.baeume_angleichen(): renderer.add_building(b)
 	GameState.build_menu_update_requested.emit()
 	return "🛠️ %d Epoche(n) freigeschaltet (jetzt Epoche %d)" % [n, TechTreeSys.get_epoch()] if n > 0 else "🛠️ Höchste Epoche bereits erreicht."
 
@@ -1550,7 +1590,7 @@ func dev_end_drought() -> String:
 ## erzeugt) und wechselt dorthin. "" = Erfolg (die Gründung meldet selbst).
 func dev_found_colony() -> String:
 	var site: Vector2i = _dev_find_colony_site()
-	if site.x < 0: return "🛠️ Kein Platz für eine weitere Kolonie (20 Kacheln Abstand zu jedem Rathaus)."
+	if site.x < 0: return "🛠️ Kein Platz für eine weitere Kolonie (20 Kacheln Abstand zu jedem Frettchenbaum)."
 	var prev_dev: bool = GameState.dev_all_buildings
 	GameState.dev_all_buildings = true
 	var need: int = ColonySys.MIN_FERRETS_TO_FOUND - PopMgr.get_count(ColonySys.active_id)
@@ -1597,7 +1637,7 @@ func dev_reveal_ring(r: float) -> String:
 	if not ExploreSys.enabled: return "🛠️ Diese Welt hat keinen Nebel (nur 'Entdecker'-Karten)."
 	var h: Vector2i = ColonySys.get_hall_tile(ColonySys.active_id)
 	var n: int = ExploreSys.reveal_circle(h.x, h.y, r)
-	return "🛠️ Radius %d um das Rathaus aufgedeckt (+%d Kacheln, %d%% bekannt)" % [int(r), n, int(ExploreSys.fraction() * 100.0)]
+	return "🛠️ Radius %d um den Frettchenbaum aufgedeckt (+%d Kacheln, %d%% bekannt)" % [int(r), n, int(ExploreSys.fraction() * 100.0)]
 
 func dev_neighbors_reveal() -> String:
 	if NeighborSys.neighbors.is_empty(): return "🛠️ Keine Nachbarn (nur Entdeckerkarten)."
@@ -1924,7 +1964,7 @@ func _place_path(tx: int, ty: int, path_type: String, silent: bool = false) -> v
 	if _fog_blocks(tx, ty, silent): return
 	var tile: Dictionary = (world[tx] as Array)[ty] as Dictionary
 	if tile.get("building") != null or str(tile.get("biome","")) in ["WATER","MOUNTAIN"]: return
-	if tile.get("path") != null: return
+	if tile.get("path") != null or _platz_frei_lassen(tx, ty, silent): return
 	if FarmSys.has_field(tx, ty): return
 	var pt: Dictionary = BuildingData.PATH_TYPES.get(path_type, {}) as Dictionary
 	var costs: Dictionary = pt.get("costs", {}) as Dictionary
@@ -1951,6 +1991,7 @@ func _place_rail(tx: int, ty: int, sub: String, silent: bool = false) -> void:
 	if sub == "REMOVE":
 		if RailSys.remove_rail(tx, ty): _on_hud_update()
 		return
+	if _platz_frei_lassen(tx, ty, silent): return
 	var err: String = RailSys.can_place_rail(tx, ty)
 	if err != "":
 		if not silent and not err.begins_with("Hier liegt schon"): GameState.notify(err, Color(0.85, 0.55, 0.15))
@@ -1981,6 +2022,7 @@ func _place_field(tx: int, ty: int, sub: String, silent: bool = false) -> void:
 		renderer.recolor_tile(tx, ty)
 		renderer.refresh_fields()
 		return
+	if _platz_frei_lassen(tx, ty, silent): return
 	var tile: Dictionary = (world[tx] as Array)[ty] as Dictionary
 	if FarmSys.has_field(tx, ty): return
 	if tile.get("building") != null or tile.get("path") != null:
@@ -2192,6 +2234,7 @@ func deserialize_player(data: Dictionary) -> void:
 ## Wird von SaveSystem nach load_game() aufgerufen.
 ## Terrain ist fertig, Gebäude sind jetzt in den Tiles → Renderer-Nodes erzeugen.
 func post_load_refresh() -> void:
+	BuildingSys.baeume_angleichen()                          # Spielstände von vor v16.45: das Rathaus ist jetzt der Baum der erreichten Epoche
 	if renderer != null:
 		renderer.refresh_buildings()
 		renderer.apply_drought(DroughtSys.is_drought)

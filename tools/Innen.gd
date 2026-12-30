@@ -24,9 +24,23 @@ func taste(a: String, an: bool) -> void:
 	if an: Input.action_press(a)
 	else: Input.action_release(a)
 
+var _vorhanden: BuildingEntity = null
+## Ein Haus der Testkolonie, vor dessen Tür nicht gleich die nächste Geländestufe steht
+func _vorhandenes() -> String:
+	var r: WorldRenderer3D = gc.renderer
+	for b: BuildingEntity in BuildingSys.buildings:
+		var o := Vector2i(b.tile_x, b.tile_y)
+		if b.btype == "TOWN_HALL" or not InteriorData.betretbar(b) or not r.tuer_seiten.has(o): continue
+		var frei: bool = not BuildingSys.buildings.any(func(e): return e != b and maxi(absi(e.tile_x - o.x - r.tuer_seiten[o].x * 2), absi(e.tile_y - o.y - r.tuer_seiten[o].y * 2)) <= 2)      # sonst ist die Tür des Nachbarn näher
+		for i in range(1, 4):                                    # so weit weg beginnt der Anlauf
+			var z: Vector2i = o + Vector2i(r.tuer_seiten[o]) * i
+			if z.x < 0 or z.y < 0 or z.x >= r.world_w or z.y >= r.world_h: frei = false; break
+			if gc.world[z.x][z.y].get("building") != null or r.tile_to_world3d(z.x, z.y).y > r.tile_to_world3d(o.x, o.y).y + 0.05: frei = false
+		if frei: _vorhanden = b; return b.aussehen
+	return ""
+
 func haus(id: String, eben: bool) -> BuildingEntity:
-	for e in BuildingSys.buildings:
-		if not eben and (e as BuildingEntity).aussehen == id: return e
+	if not eben: return _vorhanden
 	var r: WorldRenderer3D = gc.renderer
 	var m: Vector2i = Vector2i(gc.world_gen.w / 2, gc.world_gen.h / 2)
 	for d in range(3, 14):
@@ -76,7 +90,7 @@ func _ready() -> void:
 		ids = range(alle.size()).filter(func(i): return i % n == k).map(func(i): return alle[i])
 	gc.innen.tueren_pruefen()                                              # damit haus() die Treppen der Nachbarn schon kennt
 	for id in ids:
-		if ordner == "" and id == InteriorData.RAUM.keys()[0]: await _pruefen(str(id), false)      # das vorhandene Haus steht auf einer Geländestufe
+		if ordner == "" and id == InteriorData.RAUM.keys()[0] and _vorhandenes() != "": await _pruefen(_vorhandenes(), false)      # das vorhandene Haus steht auf einer Geländestufe
 		await _pruefen(str(id), true)
 		if _zuletzt != null and _zuletzt.btype != "TOWN_HALL" and ids.size() > 1 and not gc.innen.drinnen:         # wieder abreißen, sonst wird auf der kleinen Karte der Platz knapp
 			var k := Vector2i(_zuletzt.tile_x, _zuletzt.tile_y); BuildingSys.sell(_zuletzt, gc.world); gc.renderer.remove_building(k.x, k.y); _zuletzt = null

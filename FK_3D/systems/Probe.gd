@@ -26,7 +26,7 @@ func neues() -> Array: return []
 ## Testliste: {"text": was man tut und was passieren soll, "wo": Name aus orte (für den Knopf "Hin"), "frettchen": true = im Frettchen-Modus}
 func liste() -> Array: return []
 
-## Baut die Umgebung auf. Der Boden ist schon eben, Bauhof, Lager und Rathaus stehen in der Mitte.
+## Baut die Umgebung auf. Der Boden ist schon eben, Bauhof, Lager und Frettchenbaum stehen in der Mitte.
 func welt() -> void: pass
 
 # ── Helfer für welt() ───────────────────────────────────────────────────────
@@ -98,6 +98,7 @@ func technik(bis_epoche: int, stufe: int = 7) -> void:
 		for t in range(1, stufe + 1):
 			var n: String = "%s_%d" % [s, t]
 			if TechTreeSys.NODES.has(n) and not TechTreeSys.unlocked.has(n): TechTreeSys.unlocked.append(n)
+	BuildingSys.baeume_angleichen()                          # der Frettchenbaum steht immer auf der Stufe der Epoche
 
 # ── Ablauf (nicht überschreiben) ────────────────────────────────────────────
 

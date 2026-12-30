@@ -47,4 +47,4 @@ static func pfad(id: String) -> String:
 	return ORDNER + str(RAUM[id]) + ".glb" if RAUM.has(id) else ""
 
 static func betretbar(b: BuildingEntity) -> bool:
-	return b != null and not b.is_under_construction and RAUM.has(b.aussehen)
+	return b != null and (not b.is_under_construction or (b.is_rebuild and b.btype == "TOWN_HALL")) and RAUM.has(b.aussehen)

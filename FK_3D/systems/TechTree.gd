@@ -376,34 +376,32 @@ const NODES: Dictionary = {
 	},
 }
 
-## Epochen-Aufstiege. Kosten weiterhin AUSSCHLIESSLICH Wissenspunkte. Die
-## Voraussetzung ist jetzt NICHT mehr statisch hinterlegt, sondern wird dynamisch
-## berechnet (siehe epoch_requirement_met()): ca. 80% der Knoten DER AKTUELLEN Epoche
-## müssen bereits erforscht sein, bevor die nächste Epoche überhaupt käuflich wird.
+## Epochen-Aufstiege (v16.45): Der Frettchenbaum wächst um eine Stufe, siehe BuildingData.BAUM und BuildingSys.ausbau_hindernis().
+## Losgehen kann das, sobald ca. 80% der Knoten DER AKTUELLEN Epoche erforscht sind (epoch_requirement_met()).
 const EPOCHS: Dictionary = {
 	"EPOCH_1": {
-		"name": "Siedlerzeit", "epoch": 1, "cost": 0, "requires": [],
+		"name": "Siedlerzeit", "epoch": 1, "requires": [],
 		"unlocks": ["CONSTRUCTION_YARD_1","LUMBERJACK","QUARRY","BERRY_GATHERER",
 			"WELL","DAM","STORAGE","HOUSE","GATHERING_PLACE","FORESTER","GRAVEYARD",
 			"DECO_FLOWERS","DECO_MUSHROOM","DECO_STONES","DECO_BUSH",
 			"WORKSHOP","RESEARCH_HUT"]
 	},
 	"EPOCH_2": {
-		"name": "Dorfzeit", "epoch": 2, "cost": 150, "requires": ["EPOCH_1"],
+		"name": "Dorfzeit", "epoch": 2, "requires": ["EPOCH_1"],
 		"unlocks": ["SAWMILL", "WATER_TOWER", "TAVERN", "GARDEN", "FARMHOUSE", "WATER_PUMP", "RESERVOIR", "FOOD_STORE", "WATERWHEEL", "BATHHOUSE", "EXPEDITION_CAMP", "COOKHOUSE", "HUNTER_HUT", "DECO_LANTERN", "DISTRICT_GATE", "TOWN_HALL"]
 	},
 	"EPOCH_3": {
-		"name": "Eisenzeit", "epoch": 3, "cost": 350, "requires": ["EPOCH_2"],
+		"name": "Eisenzeit", "epoch": 3, "requires": ["EPOCH_2"],
 		"unlocks": ["IRON_MINE", "COAL_MINE", "SMELTER", "DYNAMITE_WORKSHOP", "AQUEDUCT", "THEATER", "IRRIGATION"]
 	},
 	# v16.22: Schiene und Erkundung kamen früher NACH der "Moderne" als fünfte Epoche. Jetzt bilden sie
 	# zusammen mit Stahl Epoche 4; Epoche 5 ist der Abschluss (siehe GoalSystem.gd).
 	"EPOCH_4": {
-		"name": "Eisenbahnzeit", "epoch": 4, "cost": 600, "requires": ["EPOCH_3"],
+		"name": "Eisenbahnzeit", "epoch": 4, "requires": ["EPOCH_3"],
 		"unlocks": ["BLAST_FURNACE", "STATION", "DEPOT", "OBSERVATORY"]
 	},
 	"EPOCH_5": {
-		"name": "Goldene Zeit", "epoch": 5, "cost": 1200, "requires": ["EPOCH_4"],
+		"name": "Goldene Zeit", "epoch": 5, "requires": ["EPOCH_4"],
 		"unlocks": ["MACHINE_FACTORY", "STATUE"]
 	},
 }
@@ -503,8 +501,7 @@ func get_epoch_unlocked_count(epoch_num: int) -> int:
 	return count
 
 # ══════════════════════════════════════════════════════════════════════════════
-# EPOCHEN FREISCHALTEN (kosten nur noch Wissenspunkte + ca. 80% Knoten-Fortschritt
-# der AKTUELLEN Epoche)
+# EPOCHEN: Forschung öffnet den Weg, der Frettchenbaum geht ihn
 # ══════════════════════════════════════════════════════════════════════════════
 func get_next_epoch_id() -> String:
 	for eid in ["EPOCH_1","EPOCH_2","EPOCH_3","EPOCH_4","EPOCH_5"]:
@@ -518,9 +515,7 @@ func get_epoch_unlock_requirement(epoch_num: int) -> int:
 	var total: int = get_node_ids_for_epoch(epoch_num).size()
 	return int(ceil(float(total) * 0.8))
 
-## Ist die Voraussetzung ("~80% der Knoten der aktuellen Epoche erforscht") für
-## die nächste Epoche bereits erfüllt - unabhängig davon, ob man sich die
-## Wissenspunkte-Kosten selbst schon leisten kann?
+## Sind genug Knoten der aktuellen Epoche erforscht, damit der Baum in die nächste wachsen kann?
 func epoch_requirement_met(eid: String) -> bool:
 	if not EPOCHS.has(eid): return false
 	var target_epoch: int = int((EPOCHS[eid] as Dictionary).get("epoch", 1))
@@ -535,18 +530,13 @@ func can_unlock_epoch(eid: String) -> bool:
 	var ed: Dictionary = EPOCHS[eid]
 	for req in ed.get("requires", []):
 		if not (str(req) in unlocked_epochs): return false
-	if not epoch_requirement_met(eid): return false
-	return ResourceSys.has_science(float(ed.get("cost", 0.0)))
+	return epoch_requirement_met(eid)
 
+## Die neue Epoche beginnt: Der Baum ist gewachsen (GameController._baum_gewachsen).
 func unlock_epoch(eid: String) -> bool:
 	if not can_unlock_epoch(eid): return false
-	var ed: Dictionary = EPOCHS[eid]
-	var cost: float = float(ed.get("cost", 0.0))
-	if not ResourceSys.spend_science(cost): return false
 	unlocked_epochs.append(eid)
-	total_spent += cost
 	GameState.tech_unlocked.emit(eid)
-	GameState.notify("Epoche freigeschaltet: " + str(ed.get("name", eid)))
 	GameState.build_menu_update_requested.emit()
 	return true
 
