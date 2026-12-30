@@ -1165,8 +1165,7 @@ func _build_water_mesh(src_world: Array) -> void:
 	if src_world.is_empty():
 		return
 
-	var corner_h: Dictionary = _water_corner_data(src_world, true)
-	var corner_d: Dictionary = _water_corner_data(src_world, false)
+	var ecken: Array = _water_corner_data(src_world); var corner_h: Dictionary = ecken[0]; var corner_d: Dictionary = ecken[1]
 
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -1200,36 +1199,20 @@ func _build_water_mesh(src_world: Array) -> void:
 	_water_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_water_node)
 
-## Berechnet pro Gitter-Ecke (gx,gz mit gx in [0,world_w], gz in [0,world_h])
-## den Mittelwert über die bis zu 4 angrenzenden Wasser-Tiles - entweder der
-## Oberflächenhöhe (want_height=true) oder des depth_pct-Werts
-## (want_height=false, für die Farbinterpolation). Tiles ohne Wasser
-## (water_level <= 0.02) und Tiles ausserhalb der Karte fliessen nicht in
-## den Mittelwert ein. Gibt nur Ecken zurück, an denen mindestens ein
-## Wasser-Tile angrenzt.
-func _water_corner_data(src_world: Array, want_height: bool) -> Dictionary:
-	var result: Dictionary = {}
-	for gx in range(world_w + 1):
-		for gz in range(world_h + 1):
-			var total: float = 0.0
-			var count: int = 0
-			for ddx in [-1, 0]:
-				for ddz in [-1, 0]:
-					var tx: int = gx + ddx
-					var tz: int = gz + ddz
-					if tx < 0 or tz < 0 or tx >= world_w or tz >= world_h: continue
-					var tile: Dictionary = (src_world[tx] as Array)[tz] as Dictionary
-					var lvl: float = float(tile.get("water_level", 0.0))
-					if lvl <= 0.02: continue
-					if want_height:
-						var bed: float = float(tile.get("height", 0.0)) * HEIGHT_SCALE
-						total += bed + lvl * HEIGHT_SCALE
-					else:
-						total += clampf(lvl / 2.0, 0.0, 1.0)
-					count += 1
-			if count > 0:
-				result["%d,%d" % [gx, gz]] = total / float(count)
-	return result
+## Mittelwert je Gitter-Ecke über die angrenzenden Wasser-Tiles: [Höhe der Oberfläche, Tiefe 0..1 für die Farbe]. Tiles ohne Wasser
+## (water_level <= 0.02) zählen nicht mit. v16.52: läuft nur noch über die nassen Tiles statt zweimal über alle Ecken der Karte.
+func _water_corner_data(src_world: Array) -> Array:
+	var hoch: Dictionary = {}; var tief: Dictionary = {}; var zahl: Dictionary = {}
+	for tx in world_w:
+		var col: Array = src_world[tx]
+		for tz in world_h:
+			var lvl: float = float((col[tz] as Dictionary).get("water_level", 0.0))
+			if lvl <= 0.02: continue
+			var h: float = (float((col[tz] as Dictionary).get("height", 0.0)) + lvl) * HEIGHT_SCALE; var d: float = clampf(lvl / 2.0, 0.0, 1.0)
+			for e: Vector2i in [Vector2i(tx, tz), Vector2i(tx + 1, tz), Vector2i(tx, tz + 1), Vector2i(tx + 1, tz + 1)]:
+				hoch[e] = float(hoch.get(e, 0.0)) + h; tief[e] = float(tief.get(e, 0.0)) + d; zahl[e] = int(zahl.get(e, 0)) + 1
+	for e in zahl: hoch[e] /= float(zahl[e]); tief[e] /= float(zahl[e])
+	return [hoch, tief]
 
 func _add_smooth_water_quad(st: SurfaceTool, tx: int, tz: int, corner_h: Dictionary, corner_d: Dictionary) -> void:
 	var x0: float = float(tx) * TILE_SIZE
@@ -1237,14 +1220,14 @@ func _add_smooth_water_quad(st: SurfaceTool, tx: int, tz: int, corner_h: Diction
 	var z0: float = float(tz) * TILE_SIZE
 	var z1: float = z0 + TILE_SIZE
 
-	var h00: float = float(corner_h.get("%d,%d" % [tx,   tz],   0.0))
-	var h10: float = float(corner_h.get("%d,%d" % [tx+1, tz],   0.0))
-	var h11: float = float(corner_h.get("%d,%d" % [tx+1, tz+1], 0.0))
-	var h01: float = float(corner_h.get("%d,%d" % [tx,   tz+1], 0.0))
-	var d00: float = float(corner_d.get("%d,%d" % [tx,   tz],   0.0))
-	var d10: float = float(corner_d.get("%d,%d" % [tx+1, tz],   0.0))
-	var d11: float = float(corner_d.get("%d,%d" % [tx+1, tz+1], 0.0))
-	var d01: float = float(corner_d.get("%d,%d" % [tx,   tz+1], 0.0))
+	var h00: float = float(corner_h.get(Vector2i(tx,   tz), 0.0))
+	var h10: float = float(corner_h.get(Vector2i(tx+1, tz), 0.0))
+	var h11: float = float(corner_h.get(Vector2i(tx+1, tz+1), 0.0))
+	var h01: float = float(corner_h.get(Vector2i(tx,   tz+1), 0.0))
+	var d00: float = float(corner_d.get(Vector2i(tx,   tz), 0.0))
+	var d10: float = float(corner_d.get(Vector2i(tx+1, tz), 0.0))
+	var d11: float = float(corner_d.get(Vector2i(tx+1, tz+1), 0.0))
+	var d01: float = float(corner_d.get(Vector2i(tx,   tz+1), 0.0))
 
 	var c00: Color = Color(0.16, 0.42, 0.78, 0.42 + d00 * 0.40)
 	var c10: Color = Color(0.16, 0.42, 0.78, 0.42 + d10 * 0.40)
@@ -2224,6 +2207,9 @@ func _update_mound(fn: Node3D, fe: FerretEntity, ground: Vector3) -> void:
 	m.position = ground
 	m.scale = Vector3.ONE * (0.4 + 0.6 * fe.dig_depth)
 
+var _frettchen_takt: int = 0
+var _voll_ort: PackedVector3Array = []             # Ort beim letzten vollen Schritt und der halbe Weg danach (nur bei großen Kolonien)
+var _halbschritt: PackedVector3Array = []
 func update_ferrets(ferrets: Array, dt: float = 0.016) -> void:
 	if not _anim_signals_connected:
 		_anim_signals_connected = true
@@ -2260,6 +2246,13 @@ func update_ferrets(ferrets: Array, dt: float = 0.016) -> void:
 		_ferret_nodes.append(inst)
 
 	var schnitte: Dictionary = {}          # Feld -> wie weit es gerade abgeerntet ist
+	# v16.52 (Tempo): In der Kolonie-Ansicht wird bei großen Kolonien nur jedes sechste Mal bewegt, wer gerade nicht im Bild ist
+	var kam: Camera3D = get_viewport().get_camera_3d() if ferrets.size() > 40 and is_inside_tree() else null
+	if kam != null and kam.projection != Camera3D.PROJECTION_ORTHOGONAL: kam = null
+	var bild: Rect2 = get_viewport().get_visible_rect().grow(90.0) if kam != null else Rect2()
+	if PopMgr.takt == _frettchen_takt: PopMgr.takt += 1        # Gast im Mehrspieler: dort rechnet PopMgr nicht mit
+	_frettchen_takt = PopMgr.takt; var dt_bild: float = dt; var halb: bool = ferrets.size() > PopMgr.HALBTAKT_AB
+	while _voll_ort.size() < _ferret_nodes.size(): _voll_ort.append((_ferret_nodes[_voll_ort.size()] as Node3D).position); _halbschritt.append(Vector3.ZERO)
 	# Überschüssige Nodes verstecken
 	for i in _ferret_nodes.size():
 		var fn: Node3D = _ferret_nodes[i] as Node3D
@@ -2269,6 +2262,18 @@ func update_ferrets(ferrets: Array, dt: float = 0.016) -> void:
 			continue
 		fn.visible = not platz_da.is_finite() or Vector2(fn.global_position.x - platz_da.x, fn.global_position.z - platz_da.z).length() > 3.0
 		var fe: FerretEntity = ferrets[i] as FerretEntity
+		dt = dt_bild
+		if halb:                                               # die Hälfte, die gerade nicht dran ist, läuft einfach weiter
+			if (i + _frettchen_takt) % 2 != 0:
+				if fe.schnitt() >= 0.0: schnitte[Vector2i(fe.harvest_tile)] = fe.schnitt()
+				fn.position += _halbschritt[i]; continue
+			fn.position = _voll_ort[i]; dt = dt_bild * 2.0
+		if kam != null and not bild.has_point(kam.unproject_position(fn.global_position)):
+			_halbschritt[i] = Vector3.ZERO
+			if (i + _frettchen_takt) % 6 != 0:
+				if fe.schnitt() >= 0.0: schnitte[Vector2i(fe.harvest_tile)] = fe.schnitt()
+				continue
+			dt = dt_bild * 6.0
 		# pos ist jetzt Tile-Koordinaten (Floats)
 		var ftx: int = clampi(int(fe.pos.x), 0, world_w - 1)
 		var fty: int = clampi(int(fe.pos.y), 0, world_h - 1)
@@ -2363,6 +2368,8 @@ func update_ferrets(ferrets: Array, dt: float = 0.016) -> void:
 			var dir: Vector2 = fe.target_pos - fe.pos
 			if dir.length() > 0.05 and not is_idle_at_work:
 				fn.rotation.y = atan2(dir.x, dir.y) + FERRET_ROT_OFFSET
+		var weg: Vector3 = fn.position - _voll_ort[i]; _voll_ort[i] = fn.position
+		_halbschritt[i] = weg * 0.5 if weg.length_squared() < 1.0 and dt < dt_bild * 5.0 else Vector3.ZERO      # weiter Sprung: Knoten zeigt ein anderes Frettchen
 		if fe.schnitt() >= 0.0: schnitte[Vector2i(fe.harvest_tile)] = fe.schnitt()
 		_update_mound(fn, fe, Vector3(wp3.x + sub_x, wp3.y, wp3.z + sub_z))
 
@@ -2477,4 +2484,4 @@ func find_nearest_ferret_3d(world_pos: Vector3, ferrets: Array, max_dist: float)
 func _clear_ferrets() -> void:
 	for n in _ferret_nodes:
 		if is_instance_valid(n): (n as Node).queue_free()
-	_ferret_nodes.clear()
+	_ferret_nodes.clear(); _voll_ort.clear(); _halbschritt.clear()

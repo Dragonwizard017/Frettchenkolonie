@@ -60,6 +60,7 @@ ausführen (nach neuen `class_name`-Skripten Pflicht!), dann:
 | `DevShot.tscn` | Screenshots Dev-Fenster (Reiter), Tutorial-Markierung, Pause-Menue | unter xvfb: `... res://_t/DevShot.tscn -- /pfad/praefix` |
 | `Fog.tscn` | Entdeckerkarte (v16.6): Nebel, Regeln, Vegetation, Erkundungsstation, Epoche 5, Save/Load, Alt-Save, Weltkarte, Test-Linie im Nebel, Zeitmessung. Ende: `FERTIG - 0 Fehler` | `godot --headless --path . res://_t/Fog.tscn` |
 | `FogShot.tscn` | Screenshots Heimat-Insel im Nebel / Rand / nach dem Aufdecken | unter xvfb: `... res://_t/FogShot.tscn -- /pfad/praefix` |
+| `Spaet.tscn` | Rechenzeit je Bild und Teil in einer späten Kolonie (150 Frettchen, 117 Gebäude) | `godot --headless --path . res://_t/Spaet.tscn` |
 | `Perf.tscn` | Zeit je Frame und Teilsystem (Process, Wasser, Bevoelkerung, Wasser-Mesh) fuer MEDIUM/LARGE/HUGE | `godot --headless --path . res://_t/Perf.tscn` |
 | `Neighbor.tscn` | Nachbarkolonien (v16.7): Erzeugen, Nebel, Entdecken, Produktion, Handelslinie+Ruf, Auftraege, Annexion, UI, Save/Load. Ende: `FERTIG - 0 Fehler` | `godot --headless --path . res://_t/Neighbor.tscn` |
 | `NbShot.tscn` | Screenshots Nachbardorf + Nachbarn-Fenster | unter xvfb: `... res://_t/NbShot.tscn -- /pfad/praefix` |

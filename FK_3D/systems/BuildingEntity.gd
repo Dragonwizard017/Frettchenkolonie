@@ -410,7 +410,9 @@ func _collect(dt: float, world: Array) -> void:
 		# wertvoll, da sie den lokalen Pegel länger hochhalten.
 		# Bug-Fix (v14.6): Bonus aus dem Wasservolumen in Reichweite (siehe
 		# WaterSys.get_water_volume_near()) - ~3 Pegel-Einheiten = voller Bonus.
-		var avg_level: float = minf(1.0, WaterSys.get_water_volume_near(tile_x, tile_y, collection_radius) / 3.0)
+		_pegel_in -= dt                                     # der Pegel ändert sich langsam: zweimal je Spielsekunde nachsehen reicht
+		if _pegel_in <= 0.0: _pegel_in = 0.5; _pegel = minf(1.0, WaterSys.get_water_volume_near(tile_x, tile_y, collection_radius) / 3.0)
+		var avg_level: float = _pegel
 		# Bug-Fix (v13.7, gemeldet: "Wasserbeschaffung noch verbuggt"): war
 		# vorher clampf(avg_level, 0.0, 1.5) - lag ein Brunnen auch nur knapp
 		# ausserhalb des collection_radius zu jeder Wasserkachel, war
@@ -445,7 +447,7 @@ func _collect(dt: float, world: Array) -> void:
 		# Reichweite liegt - sind alle Quellen gerade erschöpft (siehe
 		# FerretEntity-Ernte-Logik), fällt die Ausbeute deutlich ab statt
 		# unbeeindruckt weiterzulaufen.
-		if collects_resource in ["WOOD", "STONE", "BERRIES", "IRON"] and not _has_nearby_node(world):
+		if collects_resource in ["WOOD", "STONE", "BERRIES", "IRON"] and not _quelle_nah(dt, world):
 			rate *= 0.35
 		local_add(collects_resource, rate)
 
@@ -453,6 +455,16 @@ func _collect(dt: float, world: Array) -> void:
 ## des passenden Typs liegt (siehe FerretEntity._find_harvestable_node, hier
 ## bewusst dieselbe Logik in kompakter Form, da BuildingEntity nicht von
 ## FerretEntity abhängen soll).
+## Einmal je Spielsekunde nachsehen reicht (v16.52), das Suchen im ganzen Umkreis war je Betrieb und Bild zu teuer.
+var _quelle_da: bool = false
+var _pegel: float = 0.0
+var _pegel_in: float = 0.0
+var _quelle_in: float = 0.0
+func _quelle_nah(dt: float, world: Array) -> bool:
+	_quelle_in -= dt
+	if _quelle_in <= 0.0: _quelle_in = 1.0; _quelle_da = _has_nearby_node(world)
+	return _quelle_da
+
 func _has_nearby_node(world: Array) -> bool:
 	if collects_resource == "": return false
 	var r: int = collection_radius

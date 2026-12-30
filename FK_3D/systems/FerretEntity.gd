@@ -517,7 +517,9 @@ func _update_work(dt: float, world: Array) -> void:
 			if _move_toward(building_pos, dt):
 				work_state = "WORKING"
 		_:
-			var node_tile: Vector2i = _find_harvestable_node(world, ab)
+			_such_in -= dt                                    # v16.52: ohne Quelle nur alle 0,6 s neu suchen, nicht in jedem Bild
+			var node_tile: Vector2i = _find_harvestable_node(world, ab) if _such_in <= 0.0 else Vector2i(-1, -1)
+			if _such_in <= 0.0: _such_in = 0.0 if node_tile.x >= 0 else randf_range(0.5, 0.8)
 			if node_tile.x >= 0:
 				harvest_tile = node_tile
 				work_state = "TO_NODE"
