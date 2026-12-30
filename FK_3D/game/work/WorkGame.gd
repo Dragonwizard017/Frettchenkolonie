@@ -49,6 +49,12 @@ const SPIELE: Dictionary = {
 ## Spätere Fassungen je Ausbaustufe (v16.46): Ware -> Stufe -> Datei. Fehlt eine Stufe, gilt die nächstkleinere, sonst das Grundspiel.
 const FASSUNGEN: Dictionary = {
 	"WOOD": {2: "res://game/work/stufen/SplitKreis.gd", 3: "res://game/work/stufen/SplitAst.gd", 4: "res://game/work/stufen/SplitDampf.gd", 5: "res://game/work/stufen/SplitRiese.gd"},
+	"STONE": {2: "res://game/work/stufen/SteinKlang.gd", 3: "res://game/work/stufen/SteinKristall.gd", 4: "res://game/work/stufen/SteinDampf.gd", 5: "res://game/work/stufen/SteinStatue.gd"},
+	"PLANKS": {3: "res://game/work/stufen/SaegeNagel.gd", 4: "res://game/work/stufen/SaegeDoppel.gd", 5: "res://game/work/stufen/SaegeLaub.gd"},
+	"TOOLS": {2: "res://game/work/stufen/SchmiedeWechsel.gd", 3: "res://game/work/stufen/SchmiedeForm.gd", 4: "res://game/work/stufen/SchmiedeDampf.gd", 5: "res://game/work/stufen/SchmiedeGold.gd"},
+	"BUILD": {2: "res://game/work/stufen/BauHeben.gd", 4: "res://game/work/stufen/BauWind.gd"},
+	"PLAN": {3: "res://game/work/stufen/PlanBogen.gd", 5: "res://game/work/stufen/PlanTurm.gd"},
+	"SEED": {3: "res://game/work/stufen/SamenMaus.gd", 5: "res://game/work/stufen/SamenRanke.gd"},
 }
 const TAETIGKEIT: Dictionary = {"PLANKS": "Bretter sägen", "STEW": "Eintopf rühren", "BREAD": "Brot backen",
 	"COOKED_MEAT": "Braten drehen", "FOOD": "Bunte Schalen füllen", "IRON": "Erzader erlauschen",

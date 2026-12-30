@@ -179,9 +179,11 @@ func _fassungen_im_raum() -> void:
 			if w in InteriorData.WAREN[k]: id = str(k); break
 		var b: BuildingEntity = haus(id)
 		if b == null: ok(false, "%s: kein Gebäude" % w); continue
-		b.level = 5; b.werte_anwenden(); gc.renderer.add_building(b); await _hin_und_los(b.aussehen, w)
-		if not im.arbeitet(): ok(false, "%s: Spiel startet auf Stufe 5 nicht" % w); continue
-		var alle: Array = WorkGame.auswahl(w, 5); var weg: Array = [im.spiel.fassung]; var ertrag: float = im._grenze
+		var st: int = 5
+		while not w in InteriorData.WAREN[BuildingData.aussehen(b.id, st)]: st -= 1      # Bauhof: Räume mit Plänen und mit Balken wechseln sich ab
+		b.level = st; b.werte_anwenden(); gc.renderer.add_building(b); await _hin_und_los(b.aussehen, w)
+		if not im.arbeitet(): ok(false, "%s: Spiel startet auf Stufe %d nicht" % [w, st]); continue
+		var alle: Array = WorkGame.auswahl(w, st); var weg: Array = [im.spiel.fassung]; var ertrag: float = im._grenze
 		for i in 200:
 			if im._gleiten >= 1.0: break
 			await get_tree().process_frame
@@ -190,11 +192,15 @@ func _fassungen_im_raum() -> void:
 			ok(im._hud.visible and im._grenze == ertrag, "%s Fassung %d: gleicher Ertrag" % [w, im.spiel.fassung])
 		ok(weg == alle + [alle[0]], "%s: G geht reihum %s" % [w, str(weg)])
 		var vor: int = int(b.andenken.get(w, 0)); im.spiel.set("_punkte", 999.0)
+		if im.spiel.get("lang") != null: im.spiel.set("weg", im.spiel.get("lang"))
+		if im.spiel.get("gesammelt") != null: im.spiel.set("gesammelt", 999)
+		if im.spiel.get("_mess") != null: im.spiel.set("_mess", 1.0)
 		im.spiel.fertig = true
 		for i in 600:
 			await get_tree().process_frame
 			if not im.arbeitet(): break
 		ok(not im.arbeitet(), "%s: Spiel endet" % w)
+		if st < 5: im._wechseln(false); continue
 		if InteriorStil.ANDENKEN.has(w):
 			ok(int(b.andenken.get(w, 0)) == vor + 1, "%s: Meisterstück gemerkt" % w)
 			var neu: BuildingEntity = BuildingEntity.deserialize(b.serialize()); ok(neu.andenken == b.andenken, "%s: Meisterstück wird gespeichert" % w)
