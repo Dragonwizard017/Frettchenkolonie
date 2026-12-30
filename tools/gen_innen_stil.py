@@ -490,6 +490,87 @@ def requisiten_metall():
     t("Goldrakete", lambda: gi.gross((0, 0.02, 0), 0, lambda: rakete("M_Gold", "M_Rot"), 1.35))
 
 
+def requisiten_fest():
+    """Lager, Taverne, Bad, Wohnen, Theater, Wissen und Feste (Phase 4d)"""
+    def kahn():
+        box((1.62, 0.10, 0.44), (0, 0.0, 0), "M_Hellholz", 0.03, 2)
+        for q in (-1, 1):
+            box((0.10, 0.13, 0.36), (q * 0.82, 0.03, 0), "M_Rot", 0.03, 2, rot=(0, 0, -q * 25))
+            box((1.60, 0.05, 0.03), (0, 0.06, q * 0.215), "M_Balken", 0.008, 1)
+        for x in (-3, -2, -1, 1, 2, 3):
+            box((0.19, 0.012, 0.34), (x * 0.235, 0.055, 0), "M_Diele", 0.003, 1)
+        rod(0.015, 0.34, (0, 0.22, -0.12), "M_Balken", "y", 8, 0)
+        box((0.13, 0.085, 0.008), (0.07, 0.345, -0.12), "M_Gelb", 0.002, 1)
+    t("Lastkahn", kahn)
+    def kiste_(m, r):
+        box((0.21, 0.118, 0.24), (0, 0.06, 0), m, 0.010, 1)
+        for y in (0.022, 0.098):
+            box((0.218, 0.020, 0.248), (0, y, 0), r, 0.004, 1)
+        for x in (-0.095, 0.095):
+            box((0.022, 0.118, 0.250), (x, 0.06, 0), r, 0.004, 1)
+    t("Packkiste", lambda: kiste_("M_Hellholz", "M_Balken"))
+    t("Kistenklappe", lambda: (box((0.36, 0.265, 0.022), (0, 0, 0), "M_Hellholz", 0.008, 1), [box((0.365, 0.028, 0.030), (0, y, 0), "M_Balken", 0.004, 1) for y in (-0.10, 0.10)], box((0.030, 0.30, 0.028), (0, 0, 0), "M_Balken", 0.004, 1, rot=(0, 0, 48)), ball(0.018, (0, -0.10, 0.022), "M_Messing", 1.0, 8)))
+    def disco(y=0.0):
+        ball(0.155, (0, y, 0), "M_Metall", 1.0, 16)
+        for i in range(1, 6):
+            w = P * i / 6
+            n = max(5, round(13 * math.sin(w)))
+            for k in range(n):
+                a = 2 * P * k / n + i
+                box((0.044, 0.044, 0.010), (0.155 * math.sin(w) * math.sin(a), y + 0.155 * math.cos(w), 0.155 * math.sin(w) * math.cos(a)), ("M_Glas", "M_Creme", "M_Kristall", "M_Blau")[(k + i) % 4], 0.003, 1, rot=(math.degrees(w) - 90, math.degrees(a), 0))
+    t("Discokugel", disco)
+    for i, m in enumerate(("M_Rot", "M_Gelb", "M_Busch")):
+        def kind():
+            frettchen(0, 0, 0, 0.24, "M_Hellholz" if i % 2 else "M_Creme")
+            rohr([(0.075 * math.cos(2 * P * k / 20), 0.055, 0.075 * math.sin(2 * P * k / 20)) for k in range(21)], 0.024, m, 8)
+        t("Badekind_%d" % (i + 1), kind)
+        t("Faehnchen_%d" % (i + 1), lambda: (rod(0.014, 0.62, (0, 0.31, 0), "M_Hellholz", "y", 8, 0), box((0.20, 0.13, 0.012), (0.10, 0.54, 0), m, 0.004, 1), ball(0.024, (0, 0.63, 0), "M_Gold", 1.0, 8)))
+    t("Strumpf", lambda: (box((0.110, 0.200, 0.058), (0, -0.095, 0), "M_Creme", 0.018, 2), box((0.175, 0.080, 0.058), (0.034, -0.205, 0), "M_Creme", 0.028, 2)))
+    def schaf(m="M_Creme", g="M_Balken"):                               # Frettchen im Schafspelz, schaut nach -x
+        for x, y, z, r in ((0, 0.115, 0, 0.082), (0.055, 0.125, 0.02, 0.058), (-0.05, 0.13, 0.015, 0.056), (0.01, 0.16, 0.0, 0.062), (0.05, 0.10, -0.03, 0.052), (-0.03, 0.10, 0.045, 0.050), (0.03, 0.10, 0.05, 0.048)):
+            ball(r, (x, y, z), m, 0.95, 9)
+        ball(0.050, (-0.115, 0.155, 0), g, 0.95, 11)
+        ball(0.030, (-0.150, 0.143, 0), g, 0.85, 9)
+        ball(0.009, (-0.178, 0.148, 0), "M_Dunkel", n=6)
+        ball(0.032, (-0.105, 0.195, 0), m, 0.8, 8)
+        for q in (-1, 1):
+            ball(0.016, (-0.100, 0.190, q * 0.040), g, 1.0, 7)
+            ball(0.008, (-0.150, 0.166, q * 0.026), "M_Dunkel", n=6)
+            for x in (-0.05, 0.05):
+                rod(0.013, 0.06, (x, 0.03, q * 0.035), g, "y", 7, 0.002)
+    t("Schaefchen", schaf)
+    t("Gatter", lambda: ([box((0.030, 0.23, 0.030), (0, 0.115, q * 0.13), "M_Creme", 0.006, 1) for q in (-1, 1)], [box((0.018, 0.026, 0.34), (0, y, 0), "M_Creme", 0.005, 1) for y in (0.08, 0.17)]))
+    t("Eisstein", lambda: (box((0.100, 0.100, 0.035), (0, 0, 0), "M_Kristall", 0.016, 2), [box((0.074, 0.010, 0.010), (0, 0, 0.018), "M_Creme", 0.002, 1, rot=(0, 0, i * 60)) for i in range(3)]))
+    for n, m in (("rot", "M_Rot"), ("blau", "M_Blau"), ("gelb", "M_Gelb")):
+        def tier():
+            ball(0.036, (0, 0, 0), m, 0.85, 11)
+            for i in range(6):
+                ball(0.010, (0.040 * math.cos(i * P / 3), 0.036 * math.sin(i * P / 3), 0), m, 1.0, 6)
+            for q in (-1, 1):
+                ball(0.012, (q * 0.013, 0.008, 0.030), "M_Creme", 1.0, 8)
+                ball(0.006, (q * 0.013, 0.008, 0.041), "M_Dunkel", n=6)
+        t("Tierchen_" + n, tier)
+    t("Eierloeffel", lambda: (lathe([(0, 0.0), (0.15, 0.012), (0.185, 0.034), (0.172, 0.040), (0.14, 0.022), (0, 0.012)], (0, 0, 0), "M_Hellholz", 20, 0.003), box((0.055, 0.030, 0.62), (0, 0.012, 0.46), "M_Hellholz", 0.012, 1)))
+    t("Ei", lambda: ball(0.058, (0, 0, 0), "M_Creme", 1.22, 13))
+    t("Lukashammer", lambda: (rod(0.018, 0.62, (0, 0, 0), "M_Hellholz", "y", 8, 0), rod(0.075, 0.24, (0, 0.30, 0), "M_Balken", "x", 13, 0.012), [rod(0.079, 0.020, (x, 0.30, 0), "M_Messing", "x", 13, 0.002) for x in (-0.09, 0.09)]))
+    # Meisterstuecke und Erinnerungen
+    t("Goldkiste", lambda: gi.gross((0, 0, 0), 25, lambda: kiste_("M_Gold", "M_Messing"), 1.35))
+    t("Discotisch", lambda: (gi.gross((0, 0.23, 0), 0, disco, 0.95), lathe([(0.10, 0), (0.06, 0.03), (0.035, 0.09)], (0, 0, 0), "M_Messing", 14, 0.002)))
+    t("Goldente", lambda: gi.gross((0, 0, 0), -25, lambda: (ball(0.105, (0, 0.09, 0), "M_Gold", 0.78, 13), ball(0.062, (0.075, 0.20, 0), "M_Gold", 1.0, 11), lathe([(0.024, 0), (0.0, 0.055)], (0.125, 0.195, 0), "M_Kupfer", 7, rot=(0, 0, -90)), ball(0.040, (-0.105, 0.13, 0), "M_Gold", 0.8, 9), [ball(0.010, (0.10, 0.215, z * 0.044), "M_Dunkel", n=7) for z in (-1, 1)]), 1.3))
+    t("Goldsocke", lambda: (box((0.110, 0.20, 0.058), (0, 0.23, 0), "M_Gold", 0.018, 2), box((0.175, 0.080, 0.058), (0.034, 0.12, 0), "M_Gold", 0.028, 2), [box((0.118, 0.022, 0.066), (0, 0.27 - i * 0.05, 0), "M_Rot", 0.004, 1) for i in range(2)], rod(0.012, 0.10, (0.03, 0.05, 0), "M_Messing", "y", 8, 0), rod(0.07, 0.02, (0.03, 0.01, 0), "M_Messing", "y", 14, 0.003)))
+    t("Schattenmaske", lambda: (box((0.30, 0.34, 0.02), (0, 0.22, 0), "M_Creme", 0.02, 1), box((0.34, 0.04, 0.06), (0, 0.03, 0), "M_Gold", 0.008, 1), gi.gross((0, 0.08, 0.02), 0, lambda: frettchen(0, 0, 0, 0.30, "M_Dunkel"), 1.0)))
+    t("Goldschaf", lambda: gi.gross((0.02, 0, 0), 20, lambda: schaf("M_Gold", "M_Balken"), 1.35))
+    def kreisel():
+        rohr([(0.13 * math.cos(2 * P * k / 28), 0.20 + 0.13 * math.sin(2 * P * k / 28), 0) for k in range(29)], 0.020, "M_Metall", 8)
+        for k in range(6):
+            a = k * P / 3 + 0.5
+            box((0.055, 0.050, 0.055), (0.13 * math.cos(a), 0.20 + 0.13 * math.sin(a), 0), "M_Kupfer", 0.006, 1, rot=(0, 0, math.degrees(a)))
+        ball(0.040, (0, 0.20, 0), "M_Kristall", 1.0, 11)
+        lathe([(0.10, 0), (0.05, 0.02), (0.02, 0.06)], (0, 0, 0), "M_Messing", 14, 0.002)
+    t("Kreiselmodell", kreisel)
+    t("Kometglas", lambda: (lathe([(0.11, 0), (0.09, 0.025), (0.05, 0.05)], (0, 0, 0), "M_Messing", 14, 0.002), ball(0.045, (0.07, 0.30, 0), "M_Gold", 1.0, 11), rohr([(0.07, 0.30, 0), (0.0, 0.27, 0), (-0.06, 0.20, 0), (-0.05, 0.11, 0), (0, 0.04, 0)], [0.040, 0.034, 0.026, 0.018, 0.012], "M_Kristall", 9)))
+
+
 def beere(r, m):
     ball(r, (0, 0, 0), m, 1.0, 13)
     for i in range(5):
@@ -735,6 +816,6 @@ def holz():
 
 
 if __name__ == "__main__":
-    fertig = (sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []) or ["stil", "requisiten_stufen", "requisiten_ernte", "requisiten_metall"]
-    gi.KLEIN = tuple(gi.KLEIN) + ("stil", "requisiten_stufen", "requisiten_ernte", "requisiten_metall")
+    fertig = (sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []) or ["stil", "requisiten_stufen", "requisiten_ernte", "requisiten_metall", "requisiten_fest"]
+    gi.KLEIN = tuple(gi.KLEIN) + ("stil", "requisiten_stufen", "requisiten_ernte", "requisiten_metall", "requisiten_fest")
     gi.bauen(fertig, globals())
