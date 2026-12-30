@@ -852,6 +852,12 @@ func _baum() -> void:
 			ok(PopMgr.fest_tanz(0) > 0.0 and dabei >= PopMgr.ferrets.size() - 1, "Fest: %d von %d Frettchen tanzen auf dem Platz" % [dabei, PopMgr.ferrets.size()])
 			for i in 300: gc.call("_process", 0.1)
 			ok(PopMgr.fest_tanz(0) == 0.0 and PopMgr.fest_tempo(0) > 0.0, "Danach geht es wieder an die Arbeit, mit guter Laune")
+	# v16.54: Neben anderen Baustellen darf der Baum tiefer ins Lager, sonst stand er in der Dorfzeit tagelang bei „27 von 500 Bretter“
+	b.is_under_construction = true; var vor_b: float = float(ResourceSys.resources["PLANKS"]); ResourceSys.resources["PLANKS"] = FerretEntity.baum_grundstock("PLANKS") * 0.5
+	var allein: float = FerretEntity._verfuegbar(b, "PLANKS"); var andere: BuildingEntity = BuildingSys.buildings.filter(func(q): return q != b and q.colony_id == b.colony_id and not q.is_under_construction)[0]
+	andere.is_under_construction = true; var geteilt: float = FerretEntity._verfuegbar(b, "PLANKS")
+	andere.is_under_construction = false; b.is_under_construction = false; ResourceSys.resources["PLANKS"] = vor_b
+	ok(allein == 0.0 and geteilt > 0.0, "Knappe Bretter: allein lässt der Baum den Grundstock liegen, neben anderen Baustellen bekommt er seinen Teil (%.0f)" % geteilt)
 	ResourceSys.storage_capacity = 1000.0; for r in ResourceSys.resources: ResourceSys.resources[r] = 0.0
 	ResourceSys.add("BERRIES", 5000.0); ok(ResourceSys.resources["BERRIES"] == 400.0, "Eine Ware füllt höchstens 40 % des Lagers")
 	for r in ["WOOD", "STONE", "FOOD"]: ResourceSys.add(r, 5000.0)

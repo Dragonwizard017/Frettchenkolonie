@@ -36,8 +36,8 @@ func schritt(dt: float) -> void:
 		if _nach < 0.0: fertig = _letzte
 		return
 	if flug < 0.0: super.schritt(dt); return
-	flug += _v * dt; _rakete.position = Vector3(0, flug - 0.09, -0.30); _schweif.emitting = true; _schweif.position = Vector3(0, flug - 0.10, -0.29); toenen(_reif, Color("7ddc7a") if absf(flug - ziel_h) < 0.03 * leicht else Color("ffd76a"))
-	if gedrueckt and flug > VON + 0.06: _platzt(clampf(1.0 - (absf(flug - ziel_h) - 0.03 * leicht) / 0.10, 0.0, 1.0))
+	flug += _v * dt; _rakete.position = Vector3(0, flug - 0.09, -0.30); _schweif.emitting = true; _schweif.position = Vector3(0, flug - 0.10, -0.29); toenen(_reif, Color("7ddc7a") if absf(flug - ziel_h) < 0.04 * leicht else Color("ffd76a"))
+	if gedrueckt and flug > VON + 0.06: _platzt(clampf(1.0 - (absf(flug - ziel_h) - 0.04 * leicht) / 0.12, 0.0, 1.0))
 	elif flug > ziel_h + 0.14: _platzt(0.0)
 
 func _platzt(q: float) -> void:

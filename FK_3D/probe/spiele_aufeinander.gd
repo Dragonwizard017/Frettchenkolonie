@@ -9,6 +9,9 @@ func neues() -> Array: return [
 	"Drehen hat kein Ende mehr: Drehteller, Holz, Kurbeln und Räder drehen in beide Richtungen beliebig weit.",
 	"In der Anleitung vor dem Spiel steht das Neue immer hinter „Neu:“.",
 	"Holz: Drehteller (2), Äste (3), Dampfspalter (4), Riesenstamm im Dampfspalter (5). Alle anderen Waren sind genauso umgebaut.",
+	"Einige Spiele sind fairer: Riesenrad, Eimerband, Brunnen, Tanzen, Kohle und Dynamit verzeihen kleine Fehler jetzt eher.",
+	"Kein Ruckeln mehr mitten im Spiel: Alle Gegenstände der Minispiele werden beim Start geladen.",
+	"Der Frettchenbaum bekommt auch dann Bretter, wenn man nebenbei viel ausbaut. Vorher stand er oft tagelang still.",
 	"Spiele, die nicht zur Reihe passten, sind weg, zum Beispiel Beerentrampolin, Kugellabyrinth, Eierlauf und Kistenpaare.",
 ]
 
@@ -21,8 +24,8 @@ func liste() -> Array: return [
 	{"text": "Eisenmine, Kohlemine, Schmelze, Hochofen und Dynamit Stufe 5: Ist etwas zu schwer oder zu leicht?", "wo": "IRON_BARS", "frettchen": true},
 	{"text": "Taverne, Badehaus, Lager und Wohnhaus Stufe 5, mit [G] auch die früheren.", "wo": "DANCE", "frettchen": true},
 	{"text": "Garten und Festplatz Stufe 5 im Freien: Hängt oder schwebt etwas an der falschen Stelle?", "wo": "BEETE", "frettchen": true},
-	{"text": "Sehen die neuen Maschinen gut aus, überdeckt nichts das Wichtige, und sind die Töne angenehm?"},
-	{"text": "Läuft es flüssig? Auf dem Handy später: Klappt alles mit dem Finger?"},
+	{"text": "Sehen die neuen Maschinen gut aus, sind die Töne angenehm, und läuft alles flüssig, ohne mitten im Spiel zu haken?"},
+	{"text": "Später in einer eigenen Kolonie: Den Baum wachsen lassen und nebenbei Häuser ausbauen. Kommen beim Baum trotzdem jeden Tag Bretter an?"},
 ]
 
 func welt() -> void:

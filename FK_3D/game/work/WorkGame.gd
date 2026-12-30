@@ -113,7 +113,7 @@ var feld_kamera: Vector3 = Vector3(0.0, 1.0, 1.15)      # Blick auf die Arbeit, 
 var feld_breite: float = 0.0                    # > 0: braucht draußen so viel ebenen Platz nach links und rechts
 var feld_hoehe: float = 0.0                     # so hoch über dem Boden liegt der Ursprung draußen
 var vorfuehrung: bool = false                   # das Spiel macht es gerade in Zeitlupe vor (Vormacher), es zählt nicht
-var _kits: Array = []
+static var _kits: Array = []                    # Gegenstände aller Spiele, einmal geladen und dann geteilt (sonst hakt es mitten im Spiel)
 
 static var _ebene_jetzt: int = InteriorRoom.EBENE         # Räume und Kolonie liegen auf verschiedenen Darstellungsebenen
 
@@ -157,9 +157,15 @@ func starten() -> void:
 	if im_freien and not am_haus: unterbau()
 	aufbauen()
 
-func _exit_tree() -> void:
+## Den nächsten Satz Gegenstände laden, true = alle da. Der InteriorManager ruft das beim Start Bild für Bild auf.
+static func vorwaermen() -> bool:
+	if _kits.size() < REQUISITEN.size(): _kits.append((load(REQUISITEN[_kits.size()]) as PackedScene).instantiate())
+	return _kits.size() >= REQUISITEN.size()
+
+static func kits_weg() -> void:
 	for k in _kits:
 		if is_instance_valid(k): (k as Node).free()
+	_kits.clear()
 
 func spielen(dt: float, z: Vector2, druck: bool) -> void:
 	if fertig: return
@@ -197,7 +203,7 @@ func meldung() -> String: return ""             # was gerade los ist
 func teil(name_: String, eltern: Node3D = null) -> Node3D:
 	var vorlage: Node3D = null
 	for i in REQUISITEN.size():
-		if _kits.size() <= i: _kits.append((load(REQUISITEN[i]) as PackedScene).instantiate())
+		if _kits.size() <= i: vorwaermen()
 		vorlage = (_kits[i] as Node).get_node_or_null(name_) as Node3D
 		if vorlage != null: break
 	var n: Node3D = vorlage.duplicate() as Node3D

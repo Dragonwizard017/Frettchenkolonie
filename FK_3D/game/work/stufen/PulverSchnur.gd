@@ -38,7 +38,7 @@ func schritt(dt: float) -> void:
 	_schnitt = move_toward(_schnitt, 0.0, dt * 5.0)
 	if lang < 0.0: super.schritt(dt); return
 	lang += dt * TEMPO; _haspel.rotation.z -= dt * 7.0; var x0: float = BRETT.x - 0.58; _seil.scale.x = maxf(0.01, lang); _seil.position = Vector3(x0 + lang * 0.5, BRETT.y, 0.0); _spitze.position = Vector3(x0 + lang, BRETT.y, 0.0); _strich.position = Vector3(x0 + soll, BRETT.y, -0.03); _klinge.position = Vector3(x0 + soll, BRETT.y + 0.10, 0.04); _strahl.emitting = false; _loeffel.position = _loeffel.position.lerp(Vector3(ort.x, 0.74, 0.0), minf(1.0, dt * 6.0)); _loeffel.rotation.z = 0.0
-	if gedrueckt and lang > 0.2: _geschnitten(clampf(1.0 - (absf(lang - soll) - 0.030 * leicht) / 0.11, 0.0, 1.0))
+	if gedrueckt and lang > 0.2: _geschnitten(clampf(1.0 - (absf(lang - soll) - 0.045 * leicht) / 0.13, 0.0, 1.0))
 	elif lang > soll + 0.17: _geschnitten(0.0)
 
 func _geschnitten(q: float) -> void:

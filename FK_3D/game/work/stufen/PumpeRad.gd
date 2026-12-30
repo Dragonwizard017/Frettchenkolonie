@@ -51,19 +51,21 @@ func _neu() -> void:
 	_wartet = teil("Frettchenkind"); _wartet.position = Vector3(-0.80, 0.18, 0.06); _wartet.rotation.y = 0.9; aufploppen(_wartet, 0.25)
 
 func schritt(dt: float) -> void:
+	var nah: bool = absf(weg) < 0.30 * leicht and zeiger.y < -0.45                 # gebremst und fast am Steg: Die Gondel rastet weich ein
+	if nah: weg = lerpf(weg, 0.0, minf(1.0, dt * 3.0))
 	_bis_leck -= dt; _pause -= dt; _hebel.rotation.z = 0.4 * sin(zeit * (3.0 + 3.0 * v))
 	if not leck and _bis_leck <= 0.0: leck = true; _spritz.emitting = true; _wort = "Das Rohr spritzt! [E]"; klang.emit("water", 1.9)
 	if gedrueckt and _pause <= 0.0: _flicken()
-	v = lerpf(v, (zeiger.y * 0.5 + 0.5) * 1.35 * (0.45 if leck else 1.0), minf(1.0, dt * 5.0)); _winkel += v * dt; weg -= v * dt; _rad.rotation.z = _winkel; _wasser.speed_scale = 0.3 + v
+	v = lerpf(v, (zeiger.y * 0.5 + 0.5) * 1.15 * (0.45 if leck else 1.0), minf(1.0, dt * 5.0)); _winkel += v * dt; weg -= v * dt; _rad.rotation.z = _winkel; _wasser.speed_scale = 0.3 + v
 	for i in N:
 		var a: float = _winkel - PI * 0.5 - i * SCHRITT; var g: Node3D = _gondeln[i]; g.position = MITTE + Vector3(cos(a), sin(a), 0) * R; g.rotation.z = -0.10 * v * sin(zeit * 3.0 + i)
 	_laut -= dt * v
 	if _laut <= 0.0 and v > 0.1: _laut = 0.8; klang.emit("water", 1.2)
 	if _wartet != null: _wartet.position.y = 0.18 + 0.03 * absf(sin(zeit * 5.0))
 	var gut: bool = absf(weg) < 0.13 * leicht; farbe(_marke, Color("7ddc7a") if gut else Color("ffc15e"))
-	_halt = _halt + dt if absf(weg) < 0.22 * leicht and v < 0.16 else 0.0
-	if _halt > 0.22: _einsteigen(clampf(1.0 - (absf(weg) - 0.08 * leicht) / 0.20, 0.3, 1.0))
-	elif weg < -0.30: _wort = "Vorbei! Das Kind wartet weiter"; klang.emit("rustle", 0.8); _weiter()
+	_halt = _halt + dt if absf(weg) < 0.30 * leicht and v < 0.25 else 0.0
+	if _halt > 0.20: _einsteigen(clampf(1.0 - (absf(weg) - 0.13 * leicht) / 0.26, 0.3, 1.0))
+	elif weg < -0.42: _wort = "Vorbei! Das Kind wartet weiter"; klang.emit("rustle", 0.8); _weiter()
 
 func _flicken() -> void:
 	_pause = 0.25
@@ -81,4 +83,4 @@ func _einsteigen(q: float) -> void:
 	_weiter()
 	if not fertig: _neu()
 
-func zug() -> Array: return [Vector2(0, -1.0 if weg < 0.05 else clampf(weg * 3.4, 0.12, 1.35) / 1.35 * 2.0 - 1.0), leck and _pause <= 0.0 and _bis_leck < -0.4]
+func zug() -> Array: return [Vector2(0, -1.0 if weg < 0.05 else clampf(weg * 3.4, 0.12, 1.15) / 1.15 * 2.0 - 1.0), leck and _pause <= 0.0 and _bis_leck < -0.4]

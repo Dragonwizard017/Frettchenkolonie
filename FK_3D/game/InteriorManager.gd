@@ -140,8 +140,12 @@ func _physics_process(_dt: float) -> void:
 	if player == null or portal == null or raum == null or not bool(gc.get("_fp_mode")) or player.is_riding(): return
 	_schwelle()
 
+var _warm: bool = false                          # sind alle Gegenstände der Minispiele geladen?
+func _exit_tree() -> void: WorkGame.kits_weg()
+
 func _process(dt: float) -> void:
 	if player == null: return
+	if not _warm: _warm = WorkGame.vorwaermen()
 	_klang_pruefen(dt)
 	if spiel != null: _arbeiten(dt)
 	_orte(dt)
