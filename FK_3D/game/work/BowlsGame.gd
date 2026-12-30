@@ -15,6 +15,7 @@ var _ding: Node3D = null
 var _wuensche: Array = [[], [], []]
 var _voll: Array = [[], [], []]
 var _marke: MeshInstance3D = null
+var _schalen: Array = []
 var _messer: Node3D = null
 var _hieb: float = 0.0
 var _saft: CPUParticles3D = null
@@ -29,13 +30,14 @@ func verlauf() -> float: return float(gezeigt) / anzahl
 func guete() -> float: return clampf(float(richtig) / anzahl, 0.0, 1.0)
 
 func _x(i: int) -> float: return (i - 1) * 0.56
+func schale_an(platz_: int) -> int: return platz_       # welche Schale gerade an diesem Platz steht
 
 func aufbauen() -> void:
 	dauer = 60.0; anzahl = maxi(4, roundi(12.0 * kurz))
 	teil("Schneidbrett").position = Vector3(0, 0, 0.20)
 	_messer = teil("Messer"); _messer.position = Vector3(0.30, 0.03, 0.22)
 	for i in 3:
-		var s: Node3D = teil("Schale"); s.position = Vector3(_x(i), 0, -0.16); s.scale = Vector3.ONE * 1.15
+		var s: Node3D = teil("Schale"); s.position = Vector3(_x(i), 0, -0.16); s.scale = Vector3.ONE * 1.15; _schalen.append(s)
 		_bestellen(i)
 	_marke = ring(0.24, 0.014, Color("ffc15e"), Vector3.ZERO)
 	_saft = funken(Color("ffd98a"), ORT + Vector3(0, 0.05, 0), 18, 0.018); _saft.one_shot = true; _saft.explosiveness = 0.95
@@ -63,7 +65,7 @@ func _naechste() -> void:
 	gezeigt += 1; _rest = lerpf(3.0, 1.7, float(gezeigt) / anzahl) * leicht
 
 func schritt(dt: float) -> void:
-	wahl = clampi(roundi(zeiger.x * 1.5) + 1, 0, 2)
+	wahl = schale_an(clampi(roundi(zeiger.x * 1.5) + 1, 0, 2))
 	_marke.position = Vector3(_x(wahl), 0.015, -0.16)
 	for i in 3:
 		for k in _wuensche[i].size(): (_wuensche[i][k] as Node3D).rotation.y = zeit * 1.2; (_wuensche[i][k] as Node3D).position.y = 0.30 + 0.012 * sin(zeit * 2.5 + k + i)

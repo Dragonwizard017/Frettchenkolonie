@@ -43,6 +43,16 @@ func lage(s: int, b: int) -> Vector2i:
 func aufbauen() -> void:
 	dauer = 36.0; hoehe.resize(SPALTEN); hoehe.fill(0)
 	var reihen: int = maxi(2, roundi(REIHEN * kurz))
+	_liefern(reihen)
+	_alle = waren.size()
+	for b in waren: _summe += int(b)
+	teil("Regal")
+	var m := BoxMesh.new(); m.size = Vector3(1.0, 1.0, 0.02)
+	_licht = form(m, stoff(Color(1.0, 0.86, 0.45, 0.30), 0.3, true), Vector3.ZERO)
+	_staub = funken(Color("e2c79a"), Vector3.ZERO, 14, 0.022); _staub.one_shot = true; _staub.explosiveness = 0.95
+	_neue()
+
+func _liefern(reihen: int) -> void:
 	for paar in ceili(reihen / 2.0):                                    # je zwei Reihen gehen genau auf, die Reihenfolge ist gemischt
 		var teile: Array = []
 		for r in mini(2, reihen - paar * 2):
@@ -52,13 +62,6 @@ func aufbauen() -> void:
 		for i in range(teile.size() - 1, 0, -1):
 			var j: int = zufall.randi_range(0, i); var h: int = teile[i]; teile[i] = teile[j]; teile[j] = h
 		waren.append_array(teile)
-	_alle = waren.size()
-	for b in waren: _summe += int(b)
-	teil("Regal")
-	var m := BoxMesh.new(); m.size = Vector3(1.0, 1.0, 0.02)
-	_licht = form(m, stoff(Color(1.0, 0.86, 0.45, 0.30), 0.3, true), Vector3.ZERO)
-	_staub = funken(Color("e2c79a"), Vector3.ZERO, 14, 0.022); _staub.one_shot = true; _staub.explosiveness = 0.95
-	_neue()
 
 func _neue() -> void:
 	if _naechste != null: _naechste.queue_free(); _naechste = null

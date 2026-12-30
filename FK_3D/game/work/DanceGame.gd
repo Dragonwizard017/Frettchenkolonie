@@ -5,8 +5,8 @@ extends WorkGame
 const PLATTEN: int = 4
 const B: float = 0.62
 const FARBEN: Array = [Color("e0574a"), Color("f0b93c"), Color("58b26a"), Color("4c8fd0")]
-const FENSTER: float = 0.21                     # Sekunden vor und nach dem Schlag, in denen ein Hüpfer zählt
-const GENAU: float = 0.11
+const FENSTER: float = 0.23                     # Sekunden vor und nach dem Schlag, in denen ein Hüpfer zählt
+const GENAU: float = 0.14
 const FALL: float = 2.0                         # so viele Schläge vorher taucht die Note oben auf
 const HOCH: float = 1.30
 var schritte: Array = []                        # [Zeit, Platte]
@@ -71,7 +71,7 @@ func ausklingen() -> void:
 	if _aus < 0.0: _aus = 0.7
 
 func _exit_tree() -> void:
-	super._exit_tree(); SoundSys.resume_music()
+	SoundSys.resume_music()
 
 func _process(dt: float) -> void:
 	if _musik == null or vorfuehrung: return      # beim Vormachen in Zeitlupe passt die Musik nicht

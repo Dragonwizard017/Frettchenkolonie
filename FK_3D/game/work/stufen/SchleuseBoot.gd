@@ -8,6 +8,7 @@ var _tor: Node3D = null
 var _rad: Node3D = null
 var _wasser: Array = []
 var _boot: Node3D = null
+var _bx: float = -0.95                          # Stelle des Boots auf seinem Weg, von seinem Start aus
 var _fahrt: float = -1.0
 var _q: float = 0.0
 var _linie: MeshInstance3D = null
@@ -20,7 +21,7 @@ func _init() -> void:
 func titel() -> String: return "Boote schleusen"
 func hilfe() -> String: return "Maus auf und ab oder Pfeiltasten: rechts Wasser einlassen oder ablassen. [E]: Tor auf, wenn beide Seiten gleich hoch stehen"
 func anleitung() -> Dictionary: return {"x": false, "y": true, "e": true, "n": 3, "t": 15.0, "v": 7.0, "s": [
-	["s", "Links wartet ein Papierboot. Das Wasser rechts steht noch auf einer anderen Höhe."],
+	["s", "Neu: Links wartet ein Papierboot. Das Wasser rechts steht noch auf einer anderen Höhe."],
 	["m", "Nach oben: rechts läuft Wasser ein. Nach unten: es läuft ab. In der Mitte steht es still."],
 	["e", "[E] drücken, wenn der Strich grün ist: Das Tor geht auf, das Boot fährt hinüber."]]}
 
@@ -32,7 +33,7 @@ func aufbauen() -> void:
 	_linie = quader(Vector3(0.92, 0.014, 0.02), Color("ffc15e"), Vector3(0.50, 0, 0.225), null, 1.0); _strudel = funken(Color("d5f0fb"), Vector3(0.8, 0.3, 0.1), 20, 0.02); _neu()
 
 func _neu() -> void:
-	_boot = teil("Papierboot"); _boot.position = Vector3(-0.95, links, 0.05); _fahrt = -1.0; var alt: float = _ziel
+	_boot = teil("Papierboot"); _boot.position = Vector3(-0.95, links, 0.05); _bx = -0.95; _fahrt = -1.0; var alt: float = _ziel
 	while absf(_ziel - alt) < 0.13: _ziel = zufall.randf_range(0.16, 0.58)
 
 func schritt(dt: float) -> void:
@@ -47,7 +48,7 @@ func schritt(dt: float) -> void:
 	var auf: float = clampf(_fahrt * 4.0, 0.0, 1.0) if _fahrt < 0.8 else clampf((1.05 - _fahrt) * 4.0, 0.0, 1.0)
 	_tor.position.y = 0.62 * maxf(0.0, auf); _rad.rotation.z = -auf * 5.0
 	if _fahrt < 0.0:
-		_boot.position = Vector3(move_toward(_boot.position.x, -0.45, dt * 0.9), links + 0.004 * sin(zeit * 4.0), 0.05); _boot.rotation.z = 0.05 * sin(zeit * 3.0)
+		_bx = move_toward(_bx, -0.45, dt * 0.9); _boot.position = Vector3(_bx, links + 0.004 * sin(zeit * 4.0), 0.05); _boot.rotation.z = 0.05 * sin(zeit * 3.0)
 		if gedrueckt and _pause <= 0.0:
 			_pause = 0.25; var e: float = absf(links - rechts); _q = clampf(1.0 - (e - 0.022 * leicht) / 0.07, 0.0, 1.0)
 			if _q <= 0.0 or absf(links - _ziel) > 0.01: strafe(0.3); _wort = "Noch nicht gleich hoch, das Tor klemmt"; klang.emit("pick", 0.7); return

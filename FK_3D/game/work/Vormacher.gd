@@ -46,13 +46,13 @@ func schritt(g: WorkGame, dt: float) -> void:
 		druecke += 1; g.spielen(dt * LUPE, zeiger, bool(a["e"]))
 		if sprung != Vector2.INF: zeiger = sprung; g.spielen(dt * LUPE, zeiger, false)
 	else:
-		var z: Array = zug(g); var hin: Vector2 = (z[0] as Vector2).clamp(-Vector2.ONE, Vector2.ONE)
+		var z: Array = zug(g); var hin: Vector2 = g.einfangen(z[0]); g.zeiger = zeiger
 		if bool(a.get("sprung", false)):                                 # hier zählt der Moment der Bewegung: erst anhalten, dann hüpfen
 			if hin.distance_to(zeiger) > 0.05: sprung = hin; halt = HALT; art = "m"; return
-		var weg: Vector2 = (hin - zeiger).limit_length(float(a.get("v", 4.0)) * dt * LUPE); zeiger += weg
+		var weg: Vector2 = g.zum(hin).limit_length(float(a.get("v", 4.0)) * dt * LUPE); zeiger = g.einfangen(zeiger + weg)
 		_ruhig = 0.0 if weg.length() > 0.002 else _ruhig + dt
 		art = "m" if _ruhig < 0.15 else "s"
-		if bool(z[1]) and bool(a["e"]) and hin.distance_to(zeiger) < 0.12: halt = HALT if druecke < 4 else HALT * 0.4; art = "e"; return
+		if bool(z[1]) and bool(a["e"]) and g.zum(hin).length() - weg.length() < 0.12: halt = HALT if druecke < 4 else HALT * 0.4; art = "e"; return
 		g.spielen(dt * LUPE, zeiger, false)
 	if g.fertig or g.zeit >= float(a.get("t", 14.0)): fertig = true
 	elif druecke >= int(a.get("n", 3)) and (bool(a["e"]) or bool(a.get("sprung", false))):
@@ -91,7 +91,7 @@ func zug(g: WorkGame) -> Array:
 					for y in 3: _kandidaten.append(Vector2i(x, y))
 			var z: Vector2i = _kandidaten[_kandidaten.size() / 2]
 			return [Vector2(z.x / 2.0 - 1.0, 1.0 - z.y), g.wahl == z and fmod(g.zeit, 0.7) < 0.05]
-		"WOOD": return [Vector2(clampf(wrapf(-g._riss, -PI * 0.5, PI * 0.5) / g.WEITE, -1, 1), 0), g._klotz != null and g._pause <= 0.0 and g.abweichung() < 0.05]
+		"WOOD": return [g.dreh_ziel(wrapf(-g._riss - g.drehsumme, -PI * 0.5, PI * 0.5)), g._klotz != null and g._pause <= 0.0 and g.abweichung() < 0.05]
 		"STONE":
 			var hoch: int = 0
 			for i in g.KEILE:

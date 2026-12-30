@@ -1,5 +1,6 @@
 extends Fassung
-## Pumpe ab Stufe 4: Dampf auf allen Rohren! Wo es herausspritzt, muss ein Flicken drauf. Große Lecks brauchen zwei Schläge.
+## Pumpe ab Stufe 4: Eine Dampfmaschine bewegt jetzt den Schwengel, von Hand pumpt niemand mehr. Dafür ist so viel Druck auf den Rohren,
+## dass sie spritzen: Flicken drauf. Große Lecks brauchen zwei Schläge.
 
 const S: int = 3
 const Z: int = 2
@@ -10,15 +11,16 @@ var _hammer: Node3D = null
 var _hieb: float = 0.0
 var _funk: CPUParticles3D = null
 var _nadel: Node3D = null
+var _hebel: Node3D = null
 
 func _init() -> void:
 	blickpunkt = Vector3(0.0, 0.75, 0.0); feld_kamera = Vector3(0.0, 1.05, 2.05); feld_breite = 1.0
 
-func titel() -> String: return "Lecks flicken"
+func titel() -> String: return "Die Dampfpumpe läuft"
 func felder() -> Vector2i: return Vector2i(S, Z)
 func hilfe() -> String: return "Maus oder Pfeiltasten: zum Leck. [E]: Flicken aufschlagen. Große Lecks brauchen zwei Schläge"
 func anleitung() -> Dictionary: return {"x": true, "y": true, "e": true, "n": 4, "t": 14.0, "v": 9.0, "s": [
-	["s", "Die Dampfpumpe drückt so stark, dass die Rohre an manchen Stellen spritzen."],
+	["s", "Neu: Eine Dampfmaschine pumpt jetzt für dich. Sie drückt so stark, dass die Rohre manchmal spritzen."],
 	["m", "In alle Richtungen: Halte den Hammer an die Stelle."],
 	["e", "[E] drücken: Der Flicken sitzt. Spritzt es noch, schlag ein zweites Mal zu."]]}
 
@@ -28,6 +30,8 @@ func aufbauen() -> void:
 		for s in S: teil("Rohrstueck").position = ort(z * S + s) + Vector3(0, 0, -0.06)
 	for x in [-1.02, 1.02]: walze(0.055, 0.55, Color("b8794a"), Vector3(x * 0.98, 0.76, -0.06)); walze(0.075, 0.52, Color("7f8a93"), Vector3(x * 0.98, 0.25, -0.06))
 	walze(0.10, 0.03, Color("f7ebcb"), Vector3(0, 0.78, -0.03)).rotation.x = PI * 0.5; _nadel = Node3D.new(); _nadel.position = Vector3(0, 0.78, 0.0); add_child(_nadel); quader(Vector3(0.012, 0.08, 0.006), Color("cf4a3e"), Vector3(0, 0.03, 0), _nadel)
+	var p: Node3D = teil("Pumpe"); p.position = Vector3(0, 0.0, -0.42); _hebel = teil("Schwengel"); _hebel.position = Vector3(0.0, 0.98, -0.42)
+	walze(0.13, 0.46, Color("c98a3f"), Vector3(-0.62, 0.23, -0.42)); walze(0.035, 0.30, Color("5b6670"), Vector3(-0.62, 0.60, -0.42)); var d: CPUParticles3D = funken(Color("f4f6f7"), Vector3(-0.62, 0.78, -0.42), 14, 0.04); d.gravity = Vector3(0, 0.5, 0); d.emitting = true
 	_hammer = teil("Faeustel"); _funk = splitter(Color("ffd98a"), Vector3.ZERO, 16, 0.02)
 	var t: float = 0.7; var alt: int = -1; var m: int = menge(17, 4)
 	for i in m:
@@ -41,7 +45,7 @@ func wahl() -> int: return (1 if zeiger.y > 0.0 else 0) * S + feld(S)
 func zeiger_fuer(i: int) -> Vector2: return Vector2(i % S - 1.0, 1.0 if i >= S else -1.0)
 
 func schritt(dt: float) -> void:
-	_pause -= dt; _hieb = move_toward(_hieb, 0.0, dt * 5.0); var w: int = wahl()
+	_pause -= dt; _hebel.rotation.z = 0.40 * sin(zeit * 5.0); _hieb = move_toward(_hieb, 0.0, dt * 5.0); var w: int = wahl()
 	_hammer.position = _hammer.position.lerp(ort(w) + Vector3(0.10, 0.10 - 0.06 * sin(_hieb * PI), 0.20 - 0.10 * sin(_hieb * PI)), minf(1.0, dt * 18.0)); _hammer.rotation = Vector3(-0.5 - 0.8 * sin(_hieb * PI), 0, 0.5); _nadel.rotation.z = 1.4 - 2.8 * minf(1.0, lecks.size() / 3.0) + 0.06 * sin(zeit * 20.0)
 	while stelle < plan.size() and zeit >= float(plan[stelle]["t"]):
 		var d: Dictionary = plan[stelle]; stelle += 1

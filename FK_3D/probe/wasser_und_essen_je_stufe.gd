@@ -6,10 +6,10 @@ func titel() -> String: return "Wasser und Essen wachsen mit"
 func neues() -> Array: return [
 	"Brunnen, Pumpe, Wasserturm, Reservoir, Damm, Aquädukt und Bewässerung sehen in jeder Stufe anders aus. Beeren, Garten, Hof, Küche, Speisekammer und Jagd auch.",
 	"Brunnen: zwei Eimer (2), Fundsachen fischen (3), Eimer am Band (4), die tanzende Goldkugel (5).",
-	"Beeren: Weiche stellen (2), diebische Elstern (3), der Beerensauger (4), das Beerentrampolin (5).",
+	"Beeren: Weiche stellen (2), diebische Elstern (3), der Beerensauger (4), der große Beerensauger (5).",
 	"Küche: würzen nach Wunsch und Gäste bedienen (3), Küchenbahn und Honigbraten (4), Festtagstorte (5).",
 	"Hof und Jagd: Windmühle (3), Dreschmaschine und Blechentenbude (4), Strohfrettchen und Meisterschuss (5).",
-	"Wasserwerke und Garten: Lecks flicken (4), Wasserriesenrad (5), Boote schleusen und Bienen lotsen (3), Papierbootregatta und Heckenfrettchen (5).",
+	"Wasserwerke und Garten: Lecks flicken (4), Wasserriesenrad (5), Boote schleusen und Bienen im Beet (3), Regatta und Dampfregner (5).",
 ]
 
 func liste() -> Array: return [

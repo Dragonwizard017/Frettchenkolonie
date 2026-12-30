@@ -54,7 +54,9 @@ func zeigen(anleitung: Dictionary, vormachen: bool) -> void:
 ## hin = wohin gleich gesprungen wird (Tanzen, Rangieren): dieser Pfeil leuchtet schon vorher.
 ## Jedes Bild: Zeiger, Art des Schritts ("" = eigene Runde, nichts hervorheben), steht die Zeit vor dem Druck, wurde gedrückt
 func stand(z: Vector2, art: String, jetzt: bool, dt: float, gedrueckt: bool = false, hin: Vector2 = Vector2.INF) -> void:
-	_tempo = _tempo.lerp((z - _z) / maxf(dt, 0.001), minf(1.0, dt * 9.0)); _z = z; _puls += dt
+	var weg: Vector2 = z - _z
+	if absf(weg.x) > 1.2: weg.x -= signf(weg.x) * 2.0                    # beim Drehen ohne Anschlag springt der Zeiger auf die andere Seite
+	_tempo = _tempo.lerp(weg / maxf(dt, 0.001), minf(1.0, dt * 9.0)); _z = z; _puls += dt
 	if jetzt and hin != Vector2.INF: _tempo = hin - z
 	if gedrueckt or (_jetzt and not jetzt and _an["e"]): _druck = 1.0
 	_jetzt = jetzt; _druck = move_toward(_druck, 0.0, dt * 2.5)

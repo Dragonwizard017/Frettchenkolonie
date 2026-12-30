@@ -20,10 +20,12 @@ func anleitung() -> Dictionary: return {"x": true, "y": false, "e": false, "t": 
 
 func _neues_brett() -> void:
 	super._neues_brett(); naegel = []
-	for i in 2:
-		var s: float = 0.55 + 0.95 * i + zufall.randf_range(-0.12, 0.16); var seite: float = 1.0 if linie(s) < 0.0 else -1.0
+	for s in nagelstellen():
+		var seite: float = 1.0 if linie(s) < 0.0 else -1.0
 		var n: Node3D = teil("Nagel", _brett); n.position = Vector3(LANG * 0.5 - s, 0.055, linie(s)); naegel.append({"s": s, "z": linie(s), "seite": seite, "vorbei": false, "n": n})
 	_band(0.006, Color("6fb8ee"), bogen, _brett, 0.0570)
+
+func nagelstellen() -> Array: return [0.55 + zufall.randf_range(-0.12, 0.16), 1.50 + zufall.randf_range(-0.12, 0.16)]
 
 ## Wunschweg: die Linie, neben Nägeln im Bogen
 func bogen(s: float) -> float:

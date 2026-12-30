@@ -15,6 +15,8 @@ var _pause: float = 0.5
 var _flug: float = -1.0                         # Sekunden bis der geworfene Ring liegt
 var _landung: Array = []                        # Abstand zum Pflock, Ort
 var _phase: float = 0.0
+var _pfosten: Array = []
+var _ringe: Array = []                          # getroffene Ringe wandern mit ihrem Pflock mit
 var _x: float = 0.0
 var _hand: Node3D = null
 var _kreis: MeshInstance3D = null
@@ -31,11 +33,13 @@ func meldung() -> String: return "%s   Ring %d von %d" % [_wort, mini(geworfen +
 func verlauf() -> float: return maxf(zeit / dauer, float(geworfen) / anzahl)
 func guete() -> float: return clampf(punkte / anzahl, 0.0, 1.0)
 func bereit() -> bool: return _pause <= 0.0 and geworfen < anzahl
+## Wo der Pflock in vor Sekunden steht. Ab Stufe 3 bewegen sie sich.
+func pflock(i: int, _vor: float = 0.0) -> Vector2: return PFLOECKE[i]
 func fall() -> Vector2: return Vector2(_x, lerpf(NAH, FERN, kraft))       # dort landet der Ring
 
 func aufbauen() -> void:
 	dauer = 36.0; anzahl = maxi(5, roundi(11.0 * kurz))
-	for i in PFLOECKE.size(): teil("Wurfpflock_%d" % (i % 3)).position = Vector3(PFLOECKE[i].x, 0.0, PFLOECKE[i].y)
+	for i in PFLOECKE.size(): var p: Node3D = teil("Wurfpflock_%d" % (i % 3)); p.position = Vector3(PFLOECKE[i].x, 0.0, PFLOECKE[i].y); _pfosten.append(p)
 	_hand = teil("Wurfring"); _kreis = ring(0.135, 0.020, Color(1.0, 0.95, 0.75, 0.9), Vector3.ZERO)
 	_marke = ring(0.225, 0.028, Color("ffd76a"), Vector3.ZERO)
 	_freude = funken(Color("ffd76a"), Vector3.ZERO, 24, 0.022); _freude.one_shot = true; _freude.explosiveness = 0.9
@@ -50,14 +54,15 @@ func schritt(dt: float) -> void:
 	kraft = 0.5 - 0.5 * cos(_phase)
 	var f: Vector2 = fall(); _kreis.visible = da; _kreis.position = Vector3(f.x, 0.05, f.y); _hand.visible = da
 	_hand.position = Vector3(_x * 0.45, 0.62 - 0.10 * kraft, 1.25 + 0.10 * kraft); _hand.rotation = Vector3(0.35 + 0.4 * kraft, zeit, 0)
-	_marke.position = Vector3(PFLOECKE[ziel].x, 0.05, PFLOECKE[ziel].y); _marke.scale = Vector3.ONE * (1.0 + 0.06 * sin(zeit * 6.0)); _marke.visible = geworfen < anzahl
+	_marke.position = Vector3(pflock(ziel).x, 0.05, pflock(ziel).y); _marke.scale = Vector3.ONE * (1.0 + 0.06 * sin(zeit * 6.0)); _marke.visible = geworfen < anzahl
 	if gedrueckt and da: _werfen(f)
 	if geworfen >= anzahl and _pause <= 0.0: fertig = true
 
 func _werfen(f: Vector2) -> void:
 	geworfen += 1; _pause = FLUG + 0.45; var n: Node3D = teil("Wurfring"); n.position = _hand.position; klang.emit("rustle", 1.8)
-	var d: float = f.distance_to(PFLOECKE[ziel]); var hit: bool = d < 0.105 * leicht
-	var hin: Vector3 = Vector3(PFLOECKE[ziel].x, 0.060 + 0.036 * mini(6, int(_stand[ziel])), PFLOECKE[ziel].y) if hit else Vector3(f.x, 0.025, f.y)
+	var d: float = f.distance_to(pflock(ziel, FLUG)); var hit: bool = d < 0.105 * leicht
+	var hin: Vector3 = Vector3(pflock(ziel, FLUG).x, 0.060 + 0.036 * mini(6, int(_stand[ziel])), pflock(ziel, FLUG).y) if hit else Vector3(f.x, 0.025, f.y)
+	if hit: _ringe.append({"n": n, "i": ziel, "t": FLUG + 0.05})
 	if hit: _stand[ziel] = int(_stand[ziel]) + 1
 	bewegung().tween_property(n, "rotation:y", 7.0, FLUG); werfen(n, hin, 0.55, FLUG); _flug = FLUG; _landung = [d, hin]
 

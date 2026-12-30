@@ -39,6 +39,8 @@ func guete() -> float: return clampf(_punkte / anzahl, 0.0, 1.0)
 func giesst() -> bool: return neigung > AB
 func bereit() -> bool: return _wechsel <= 0.0
 
+func formen() -> Array: return FORMEN
+
 func aufbauen() -> void:
 	dauer = 38.0; anzahl = maxi(2, roundi(8.0 * kurz))
 	_tiegel = teil("Tiegel"); _buegel = teil("Buegel")
@@ -59,8 +61,8 @@ func halbe_breite(h: float) -> float:
 	return float(_form[-1][0])
 
 func _neue_form() -> void:
-	var f: Array = FORMEN[0] if _nr == 0 else FORMEN[zufall.randi_range(0, FORMEN.size() - 1)]
-	while _nr > 0 and f == _form: f = FORMEN[zufall.randi_range(0, FORMEN.size() - 1)]
+	var f: Array = formen()[0] if _nr == 0 else formen()[zufall.randi_range(0, formen().size() - 1)]
+	while _nr > 0 and f == _form: f = formen()[zufall.randi_range(0, formen().size() - 1)]
 	_nr += 1; _form = f; stand = 0.0; _ruhe = 0.0; _wechsel = 0.55; strich = hoehe_ganz() * zufall.randf_range(0.62, 0.92)
 	_kasten = Node3D.new(); add_child(_kasten); _kasten.position = Vector3(1.55, TISCH, 0.0); _schichten = []
 	var sand: StandardMaterial3D = stoff(Color("a8834f")); var holz: StandardMaterial3D = stoff(Color("9c6a42")); var dunkel: StandardMaterial3D = stoff(Color("3a2c27"))
@@ -115,9 +117,12 @@ func _fertig() -> void:
 	_wort = "Genau getroffen!" if q > 0.95 else ("Gut gegossen" if q > 0.6 else ("Zu voll" if stand > strich else "Zu wenig"))
 	klang.emit("anvil", 0.8 + 0.5 * q)
 	var k: Node3D = _kasten; var tw: Tween = bewegung(); tw.tween_property(k, "position:x", -1.7, 0.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN); tw.tween_callback(k.queue_free)
-	if q > 0.4:                                                          # fertiger Barren kommt rechts auf den Stapel
-		var b := BoxMesh.new(); b.size = Vector3(0.24, 0.065, 0.11); var n: MeshInstance3D = form(b, stoff(Color("f07818"), 0.6), Vector3(0, 0.3, 0.1))
-		werfen(n, Vector3(1.02 + 0.13 * (_kisten % 2), 0.035 + 0.068 * (_kisten / 2), 0.16), 0.30, 0.6); _kisten += 1
-		var m: StandardMaterial3D = n.material_override; var t2: Tween = bewegung().set_parallel(); t2.tween_property(m, "albedo_color", Color("7f8a93"), 2.5); t2.tween_property(m, "emission_energy_multiplier", 0.0, 2.5)
+	if q > 0.4: _barren()
 	if _nr >= anzahl: fertig = true
 	else: _neue_form()
+
+## Fertiger Barren kommt rechts auf den Stapel
+func _barren() -> void:
+	var b := BoxMesh.new(); b.size = Vector3(0.24, 0.065, 0.11); var n: MeshInstance3D = form(b, stoff(Color("f07818"), 0.6), Vector3(0, 0.3, 0.1))
+	werfen(n, Vector3(1.02 + 0.13 * (_kisten % 2), 0.035 + 0.068 * (_kisten / 2), 0.16), 0.30, 0.6); _kisten += 1
+	var m: StandardMaterial3D = n.material_override; var t2: Tween = bewegung().set_parallel(); t2.tween_property(m, "albedo_color", Color("7f8a93"), 2.5); t2.tween_property(m, "emission_energy_multiplier", 0.0, 2.5)

@@ -1,5 +1,5 @@
 extends Fassung
-## Stein ab Stufe 3: Kristalle freilegen. Außen darf es krachen, innen zählt eine sanfte Pfote. Der Ring zeigt, wie stark der nächste Schlag wird.
+## Stein ab Stufe 3: Der Block ist offen, und in der Naht stecken Kristalle. Derselbe Ring wie bei den Keilen, nur zählt jetzt auch sanft. Außen darf es krachen, innen zählt eine sanfte Pfote. Der Ring zeigt, wie stark der nächste Schlag wird.
 
 const N: int = 4
 const BRAUCHT: Array = [0.92, 0.56, 0.20]       # so stark muss der Schlag sein: erste, zweite, dritte Schicht
@@ -21,13 +21,14 @@ func felder() -> Vector2i: return Vector2i(N, 0)
 func hilfe() -> String: return "Maus oder Pfeiltasten: Kristall wählen. [E]: schlagen, wenn der goldene Ring genau auf dem weißen liegt"
 func anleitung() -> Dictionary: return {"x": true, "y": false, "e": true, "n": 3, "t": 18.0, "s": [
 	["m", "Nach links und rechts: Wähle einen Stein, in dem noch ein Kristall steckt."],
-	["s", "Der goldene Ring zeigt die Kraft: groß heißt stark, klein heißt sanft. Der weiße Ring zeigt, was der Stein braucht."],
+	["s", "Neu: Im Block stecken Kristalle. Der goldene Ring zeigt die Kraft, groß heißt stark, klein heißt sanft. Der weiße Ring zeigt, was der Stein braucht."],
 	["e", "[E] drücken, wenn beide Ringe gleich groß sind. Je näher am Kristall, desto sanfter."]]}
 
 func aufbauen() -> void:
 	dauer = 36.0; anzahl = menge(N * 6, 3); _wort = "Außen kräftig, innen sanft"
 	blick(Vector3(0.0, 1.22, 1.30), Vector3(0.0, 0.32, 0.0))
-	quader(Vector3(1.55, 0.22, 0.52), Color("8f8476"), Vector3(0, 0.11, 0.0)); quader(Vector3(1.62, 0.05, 0.58), Color("b07b4a"), Vector3(0, 0.235, 0.0))
+	for s in 2: var h: Node3D = teil("Blockhaelfte"); h.rotation.y = s * PI; h.scale = Vector3(1.75, 0.60, 1.05); h.position.z = 0.035 * (1 - 2 * s)
+	quader(Vector3(1.50, 0.02, 0.10), Color("6a6258"), Vector3(0, 0.235, 0.0)); helfer(Vector3(-1.32, 0.0, -0.15), 1.0, "Dig", 9120)
 	_neue()
 	_soll = ring(0.10, 0.012, Color("fffdf2"), Vector3.ZERO); _ist = ring(0.10, 0.014, Color("ffc15e"), Vector3.ZERO)
 	_hammer = teil("Faeustel"); _staub = splitter(Color("b8ad9d"), Vector3.ZERO, 26, 0.035); _glitzer = splitter(Color("aef0ff"), Vector3.ZERO, 24, 0.018)

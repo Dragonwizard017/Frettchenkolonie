@@ -1,85 +1,52 @@
-extends Fassung
-## Essen ab Stufe 4: Die Küchenbahn. Ein kleiner Zug fährt um den Tisch. Jeder Wagen will eine andere Speise. Im richtigen Moment fallen lassen!
+extends "res://game/work/stufen/SchalenMerken.gd"
+## Essen ab Stufe 4: Die Küchenbahn. Die Schalen stehen auf kleinen Wagen. Ist eine voll, rollt der Zug weiter, und jede Schale steht woanders.
 
-const R: float = 0.50
-const W: int = 4
-const TEMPO: float = 1.15
-const SPEISEN: Array = ["Apfel", "Blaubeere", "Birne", "Karotte"]
-const FARBEN: Array = ["e58a7a", "7fb7d8", "8ccf8a", "f0c35a"]
-const VORNE: float = PI * 0.5
-var winkel: float = 0.0
-var speise: int = 0
-var _lok: Node3D = null
+const FAHRT: float = 0.55
+var platz: Array = [0, 1, 2]                     # platz[Schale]
+var _alt: Array = [0, 1, 2]
+var _fahrt: float = 1.0                          # 0..1 unterwegs, < 0 = wartet noch
 var _wagen: Array = []
-var _ding: Node3D = null
-var _rutsche: Node3D = null
-var _dampf: CPUParticles3D = null
-var _ziel: MeshInstance3D = null
-var _laut: float = 0.0
-var _rest: float = 0.0
-
-func _init() -> void: blickpunkt = Vector3(0.0, 0.08, 0.0)
+var _ort_alt: Array = []
 
 func titel() -> String: return "Die Küchenbahn"
-func hilfe() -> String: return "[E]: Speise fallen lassen, wenn der Wagen mit derselben Farbe unter der Rutsche ist"
-func anleitung() -> Dictionary: return {"x": false, "y": false, "e": true, "n": 3, "t": 14.0, "s": [
-	["s", "Die Küchenbahn fährt im Kreis. Jeder Wagen hat eine Farbe und will eine Speise."],
-	["s", "An der Rutsche hängt die nächste Speise. Der Ring zeigt die Farbe des Wagens."],
-	["e", "[E] drücken, wenn dieser Wagen vorn unter der Rutsche ankommt."]]}
+func hilfe() -> String: return "Wünsche merken und die Schalen im Auge behalten: Nach jeder vollen Schale rollt der Zug weiter. [E]: hineinschneiden"
+func anleitung() -> Dictionary: return {"x": true, "y": false, "e": true, "n": 4, "t": 14.0, "s": [
+	["s", "Merken wie bisher. Neu: Die Schalen stehen auf der Küchenbahn."],
+	["m", "Ist eine Schale voll, rollt der Zug ein Stück. Behalte im Auge, welche Schale wohin fährt."],
+	["e", "[E]: die Frucht in die richtige Schale schneiden."]]}
 
 func aufbauen() -> void:
-	dauer = 42.0; anzahl = menge(13, 3); _wort = "Bitte einsteigen!"; blick(Vector3(0.0, 0.92, 1.42), Vector3(0.0, 0.10, 0.05))
-	walze(R + 0.16, 0.02, Color("c4925c"), Vector3(0, 0.0, 0))
-	for r in [R - 0.045, R + 0.045]: ring(r, 0.012, Color("8f9aa3"), Vector3(0, 0.016, 0))
-	for i in 28: var s: MeshInstance3D = quader(Vector3(0.15, 0.010, 0.030), Color("8a5a38"), Vector3(cos(i * TAU / 28), 0.012, sin(i * TAU / 28)) * Vector3(R, 1, R)); s.rotation.y = -i * TAU / 28
-	var k: Node3D = teil("Schale"); k.scale = Vector3.ONE * 1.4; k.position = Vector3(0, 0.01, 0)
-	for i in 4: var n: Node3D = teil(SPEISEN[i], k); n.position = Vector3(0.05 * cos(i * 1.57), 0.04, 0.05 * sin(i * 1.57)); n.scale = Vector3.ONE * 0.6
-	_lok = teil("Kuechenlok"); _lok.scale = Vector3.ONE * 0.85
-	for i in W:
-		var n: Node3D = teil("Kuechenwagen"); n.scale = Vector3.ONE * 0.85; _wagen.append({"n": n, "voll": null}); var f: MeshInstance3D = quader(Vector3(0.10, 0.07, 0.008), Color(FARBEN[i]), Vector3(-0.09, 0.27, 0), n, 0.3); f.rotation.y = 0.0; walze(0.006, 0.20, Color("8a5a38"), Vector3(-0.135, 0.20, 0), n)
-	_rutsche = Node3D.new(); _rutsche.position = Vector3(0, 0.50, R); add_child(_rutsche); walze(0.10, 0.13, Color("c9cdd0"), Vector3(0, 0.06, 0), _rutsche, 0.0, 0.14); quader(Vector3(0.03, 0.50, 0.03), Color("7f8a93"), Vector3(0.17, -0.20, 0.0), _rutsche); quader(Vector3(0.20, 0.03, 0.03), Color("7f8a93"), Vector3(0.08, 0.05, 0.0), _rutsche)
-	_ziel = ring(0.13, 0.014, Color.WHITE, Vector3(0, 0.36, R)); _dampf = funken(Color("f2f4f5"), Vector3.ZERO, 16, 0.03); _dampf.gravity = Vector3(0, 0.6, 0); _dampf.emitting = true; winkel = VORNE - 1.4; _naechste()
+	super.aufbauen(); var pts := PackedVector3Array()
+	for i in 41: pts.append(Vector3(cos(i * TAU / 40.0) * 0.66, 0.008, -0.29 + sin(i * TAU / 40.0) * 0.15))
+	schlauch(pts, 0.010, Color("8f9aa3"))
+	for i in 3:
+		var w := Node3D.new(); add_child(w); quader(Vector3(0.40, 0.022, 0.30), Color(["b5533c", "4f8a8b", "c9922e"][i]), Vector3(0, 0.0, 0), w)
+		for q in 4: walze(0.035, 0.02, Color("4a4f55"), Vector3((q % 2 - 0.5) * 0.28, 0.0, 0.16 if q < 2 else -0.16), w).rotation.x = PI * 0.5
+		_wagen.append(w); _ort_alt.append(_ort(i))
+	_stellen()
 
-func _wa(i: int) -> float: return winkel - (i + 1) * 0.80 - (0.06 if i > 0 else 0.0)
-## Weg des Wagens i bis unter die Rutsche, -PI..PI, positiv = kommt noch
-func bis(i: int) -> float: return wrapf(VORNE - _wa(i), -PI, PI)
+func schale_an(p: int) -> int: return platz.find(p)
+func platz_von(i: int) -> int: return platz[i]
+func _x(i: int) -> float: return (int(platz[i]) - 1) * 0.56
+func _ort(i: int) -> Vector3:
+	var q: float = smoothstep(0.0, 1.0, clampf(_fahrt, 0.0, 1.0)); var a: float = (int(_alt[i]) - 1) * 0.56; var b: float = _x(i)
+	return Vector3(lerpf(a, b, q), 0.0, -0.16 - (0.30 if int(platz[i]) < int(_alt[i]) else 0.0) * sin(q * PI))
 
-func _naechste() -> void:
-	var a: Array = range(W).filter(func(i): return (_wagen[i]["voll"] == null) and wrapf(VORNE - _wa(i), 0.0, TAU) > 0.75); var best: int = -1; var weit: float = 99.0; var wahl: Array = []
-	for i in a:
-		var d: float = wrapf(VORNE - _wa(i), 0.0, TAU)
-		if d < 3.2: wahl.append(i)
-		if d < weit: weit = d; best = i
-	speise = wahl[zufall.randi_range(0, wahl.size() - 1)] if not wahl.is_empty() else best; _rest = wrapf(VORNE - _wa(speise), 0.0, TAU) + 0.45
-	_ding = teil(SPEISEN[speise], _rutsche); _ding.position = Vector3(0, -0.10, 0); _ding.scale = Vector3.ONE * 0.9; aufploppen(_ding, 0.2); farbe(_ziel, Color(FARBEN[speise]))
+func _bestellen(i: int) -> void:
+	super._bestellen(i)
+	if _wagen.is_empty() or gezeigt >= anzahl: return
+	_alt = platz.duplicate(); _fahrt = -0.8; _pause = 1.25                # erst wird die volle Schale geleert, dann rollt der Zug
+	for k in 3: platz[k] = (int(platz[k]) + 1) % 3
+
+func _stellen() -> void:
+	for i in 3:
+		var o: Vector3 = _ort(i); var weg: Vector3 = o - (_ort_alt[i] as Vector3); _ort_alt[i] = o; (_schalen[i] as Node3D).position = o; (_wagen[i] as Node3D).position = o
+		for n in _voll[i]: (n as Node3D).position += weg
+		for k in _wuensche[i].size(): var n: Node3D = _wuensche[i][k]; n.position.x = o.x + (k - (_wuensche[i].size() - 1) * 0.5) * 0.17; n.position.z = o.z - 0.02
+		(_frage[i] as Node3D).position = o + Vector3(0, 0.30, -0.02)
 
 func schritt(dt: float) -> void:
-	_pause -= dt; winkel += TEMPO * dt; _laut -= dt
-	if _laut <= 0.0: _laut = 0.42; klang.emit("rustle", 2.0)
-	_setzen(_lok, winkel); _dampf.position = _lok.position + Vector3(0, 0.30, 0)
-	for i in W:
-		_setzen(_wagen[i]["n"], _wa(i))
-		if _wagen[i]["voll"] != null and cos(_wa(i)) < -0.8: (_wagen[i]["voll"] as Node).queue_free(); _wagen[i]["voll"] = null
-	_ziel.scale = Vector3.ONE * (1.15 if speise >= 0 and absf(bis(speise)) < 0.16 else 1.0)
-	if nr >= anzahl:
-		if _schluss < 0.0: _schluss = 0.0; _wort = "Alles ausgeliefert, tut tut!"; klang.emit("wind", 1.8)
-		abschluss(dt, 0.9); return
-	if speise < 0:
-		if _pause <= 0.0: _naechste()
-		return
-	_rest -= TEMPO * dt
-	if _rest <= 0.0: _wort = "Der Wagen ist vorbei"; _ablegen(0.0, -1); return
-	if gedrueckt and _pause <= 0.0:
-		var e: float = absf(bis(speise)); var q: float = clampf(1.0 - (e - 0.11 * leicht) / 0.16, 0.0, 1.0); var w: int = -1
-		for i in W:
-			if absf(bis(i)) < 0.27: w = i
-		_wort = "Sitzt!" if q > 0.8 else ("Gerade noch" if q > 0.0 else ("Falscher Wagen" if w >= 0 else "Auf die Schienen gefallen")); _ablegen(q, w)
-
-func _setzen(n: Node3D, a: float) -> void: n.position = Vector3(cos(a) * R, 0.02, sin(a) * R); n.rotation.y = -a - PI * 0.5
-
-func _ablegen(q: float, w: int) -> void:
-	nr += 1; _punkte += q; _pause = 0.25; var n: Node3D = _ding; _ding = null; var war: int = speise; speise = -1; klang.emit("bubble" if q > 0.5 else "rustle", 1.6)
-	if q > 0.0 and w == war: n.reparent(_wagen[w]["n"]); n.position = Vector3(0, 0.12, 0); n.scale = Vector3.ONE * 0.9; _wagen[w]["voll"] = n; huepfer(n, 1.3, 0.25)
-	else: n.reparent(self); wegwerfen(n, Vector3(0.3, -0.4, R + 0.6), 0.2, 0.5)
-
-func zug() -> Array: return [Vector2.ZERO, speise >= 0 and _pause <= 0.0 and absf(bis(speise)) < 0.05]
+	if _fahrt < 1.0:
+		var vor: float = _fahrt; _fahrt = minf(1.0, _fahrt + dt / FAHRT)
+		if vor < 0.0 and _fahrt >= 0.0: klang.emit("rustle", 1.6); _wort = "Der Zug rollt weiter!"
+	super.schritt(dt); _stellen()

@@ -3,7 +3,7 @@ extends WorkGame
 
 const WINDE: float = 1.16                       # Höhe der Winde
 const SEIL: float = 2.7
-const LANGSAM: float = 0.34                     # so schnell darf ein Knoten über die Winde
+const LANGSAM: float = 0.42                     # so schnell darf ein Knoten über die Winde
 var anzahl: int = 5
 var eimer: float = 0.0                          # Seil, das noch unten ist
 var fuell: float = 1.0
@@ -88,7 +88,7 @@ func _ruck() -> void:
 	var zu_schnell: float = maxf(0.0, tempo_jetzt - LANGSAM * leicht)
 	if zu_schnell <= 0.0:
 		_wort = "Schön ruhig"; klang.emit("rustle", 1.2); return
-	fuell = maxf(0.0, fuell - 0.12 - zu_schnell * 0.9); _schwung = minf(1.0, 0.4 + zu_schnell); _wort = "Es schwappt über!"
+	fuell = maxf(0.0, fuell - 0.10 - zu_schnell * 0.55); _schwung = minf(1.0, 0.4 + zu_schnell); _wort = "Es schwappt über!"
 	klang.emit("splash", 1.4); _spritzer.position = Vector3(0, maxf(0.5, WINDE - eimer), 0.1); _spritzer.restart()
 
 func _zeigen() -> void:

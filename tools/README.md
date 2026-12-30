@@ -42,6 +42,7 @@ ausführen (nach neuen `class_name`-Skripten Pflicht!), dann:
 | `Tuerbild.tscn` | Bilder jedes Gebäudes mit seinem Vorbau, drei Blickwinkel. Im **Fenstermodus** | `godot --path . res://_t/Tuerbild.tscn -- /ordner/ [SAWMILL ...]` |
 | `Raumbild.tscn` | schnelle Bilder eines Innenraums und seiner Minispiele, ohne die Kolonie zu laden. Im **Fenstermodus** | `godot --path . res://_t/Raumbild.tscn -- /ordner/ QUARRY [raum\|spiel]` |
 | `Jahr.tscn` | Bot spielt eine echte Kolonie ohne Hilfen und gibt alle 2 Tage Bevölkerung, Vorräte und Laune aus (Balance) | `godot --headless --fixed-fps 60 --path . res://_t/Jahr.tscn -- 41` (41 Tage, ca. 7 Min.) |
+| `Mensch.tscn` | spielt jede Minispiel-Fassung wie ein Mensch, der verspätet reagiert und ungenau zielt (geübt, normal, neu), und misst die Rechenzeit je Bild | `godot --headless --path . res://_t/Mensch.tscn -- "" mensch [WARE ...]` |
 | `Spielbot.tscn` | spielt eine neue Welt nach Freddys Aufträgen und meldet Ziele, Epochen, Vorräte und Meldungen mit Spielzeit (Tempo und Balance). Mit `arbeit` macht er alle 90 s ein Minispiel | `godot --headless --path . res://_t/Spielbot.tscn -- MEDIUM saat 41 [arbeit]` |
 | `Vorschaubilder.tscn` | rendert die Gebäudebilder der Bauleiste (`FK_3D/assets/build_icons/`), nötig bei neuem oder geändertem Modell | Fenstermodus: `godot --path . res://_t/Vorschaubilder.tscn -- /zielordner [ID ...]` |
 | `Bilder.tscn` | Screenshots aller Fenster in einem Lauf | unter xvfb: `... res://_t/Bilder.tscn -- /pfad/ordner [ansicht,ansicht]` |

@@ -1,5 +1,5 @@
 extends Fassung
-## Werkzeuge ab Stufe 4: Der Dampfhammer schlägt von allein, immer weiter. Schieb das Eisen so, dass jeder Schlag eine Beule trifft.
+## Werkzeuge ab Stufe 4: Statt Helfer und Faust schlägt der Dampfhammer. Wieder muss flach werden, was zu dick ist. Er schlägt von allein, immer weiter. Schieb das Eisen so, dass jeder Schlag eine Beule trifft.
 
 const N: int = 6
 const FELD: float = 0.15
@@ -20,7 +20,7 @@ var _fertige: int = 0
 func titel() -> String: return "Am Dampfhammer"
 func hilfe() -> String: return "Maus oder Pfeiltasten: Eisen schieben. Unter dem Hammer soll bei jedem Schlag eine Beule liegen, nie eine glatte Stelle"
 func anleitung() -> Dictionary: return {"x": true, "y": false, "e": false, "t": 10.0, "v": 9.0, "s": [
-	["s", "Der Dampfhammer schlägt von selbst, immer im gleichen Takt. Die Lampe zeigt, wann."],
+	["s", "Neu: Der Dampfhammer nimmt euch das Schlagen ab. Er schlägt von selbst, immer im gleichen Takt. Die Lampe zeigt, wann."],
 	["m", "Nach links und rechts: Schieb das Eisen so, dass eine Beule genau unter dem Hammer liegt."],
 	["s", "Hohe Beulen brauchen zwei Schläge. Glatte Stellen darf er nicht treffen."]]}
 
@@ -29,7 +29,7 @@ func aufbauen() -> void:
 	teil("Hammergestell"); _kopf = teil("Hammerkopf"); _funken = splitter(Color("ffc24a"), Vector3(0, 0.09, 0.05), 30, 0.015); _funken.initial_velocity_max = 2.6
 	_dampf = splitter(Color(0.97, 0.97, 0.95), Vector3(0.0, 1.22, 0.1), 12, 0.06); _dampf.gravity = Vector3(0, 0.7, 0)
 	_licht = kugel(0.035, Color("cf4a3e"), Vector3(0.47, 0.62, 0.12), null, 0.2)
-	_neue()
+	helfer(Vector3(-1.05, -0.50, -0.30), 0.8, "Shovel", 3310); _neue()
 
 func _neue() -> void:
 	_stange = Node3D.new(); add_child(_stange); beulen = []; _teile = []; var summe: int = 0

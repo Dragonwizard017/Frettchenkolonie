@@ -82,5 +82,5 @@ func _landen(k: Dictionary) -> void:
 
 func _abrechnen(l: Dictionary) -> void:
 	for m in l["f"]:
-		faecher += 1; _punkte += 1.0 if m == VOLL else (0.35 if m == 1 else (0.3 if m == VOLL + 1 else 0.0))
+		faecher += 1; _punkte += 1.0 if m == VOLL else (0.45 if m == 1 else (0.5 if m == VOLL + 1 else 0.0))
 	(l["n"] as Node).queue_free(); loren.erase(l)

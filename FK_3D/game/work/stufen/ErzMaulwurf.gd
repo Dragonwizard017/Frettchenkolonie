@@ -23,7 +23,7 @@ func _init() -> void:
 func titel() -> String: return "Der Dampfmaulwurf"
 func hilfe() -> String: return "Maus oder Pfeiltasten: Maulwurf lenken. Er gräbt sich zum Zeiger. Erz einsammeln, blaue Wasseradern meiden"
 func anleitung() -> Dictionary: return {"x": true, "y": true, "e": false, "t": 14.0, "s": [
-	["m", "Der Dampfmaulwurf gräbt sich immer dorthin, wohin du zeigst."],
+	["m", "Neu: Der Dampfmaulwurf klopft und gräbt für dich, immer dorthin, wohin du zeigst."],
 	["s", "Orange leuchtet das Erz. Fahr hinein, dann ist es eingesammelt."],
 	["m", "Blau ist Wasser. Drum herum graben, sonst geht der Maulwurf kurz aus."]]}
 
@@ -56,8 +56,11 @@ func _neue_wand() -> void:
 			var a: int = int(arten.get(p, 0)); var n := Node3D.new(); add_child(n); n.position = Vector3(mitte(p).x, mitte(p).y, 0)
 			var b: Node3D = teil("Erdblock_%d" % [1 + (x * 3 + y * 5) % 3, 1, 4][a], n); b.rotation.z = PI * 0.5 * ((x + y * 3) % 4)
 			if a == 1: teil("Erzknolle", n).rotation.z = x * 1.7 + y
-			zellen[p] = {"n": n, "art": a}
+			zellen[p] = {"n": n, "art": a}; _verkleiden(p)
 			if a == 1: _offen += 1
+
+## Hier hängt die Kristallhöhle (5) ihr Dunkel vor die Felder
+func _verkleiden(_p: Vector2i) -> void: pass
 
 func _erreichbar(start: Vector2i, arten: Dictionary) -> bool:
 	var da: Dictionary = {start: true}; var rand: Array = [start]

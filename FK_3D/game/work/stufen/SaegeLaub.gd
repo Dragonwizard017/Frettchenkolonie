@@ -1,5 +1,5 @@
 extends Fassung
-## Bretter auf Stufe 5: Laubsägen. Die feine Säge frisst sich nur weiter, wenn sie der Zeichnung folgt. Am Ende springt ein Frettchen heraus.
+## Bretter auf Stufe 5: Die Dampfsäge bekommt ein ganz feines Blatt an einem Arm, der in alle Richtungen fährt. Sie frisst sich nur weiter, wenn sie der Zeichnung folgt. Am Ende springt ein Frettchen heraus.
 
 const MITTE: Vector3 = Vector3(-1.02, 0.075, 0.0)
 const WX: float = 0.40                          # Zeiger rechts -> +z, Zeiger hoch -> +x
@@ -15,20 +15,28 @@ var _tempo: float = 0.0
 var _spur: MeshInstance3D = null
 var _saege: Node3D = null
 var _punkt: MeshInstance3D = null
+var _dampf: CPUParticles3D = null
 var _spaene: CPUParticles3D = null
 var _gold: CPUParticles3D = null
 var _figur: MeshInstance3D = null
 var _laut: float = 0.0
 var _mess: float = 0.0
 
-func titel() -> String: return "Ein Frettchen aussägen"
+func titel() -> String: return "Ein Frettchen mit Dampf aussägen"
 func hilfe() -> String: return "Maus oder Pfeiltasten: Säge am hellen Punkt halten, immer der Zeichnung nach. In den Kurven ruhig bleiben"
 func meldung() -> String: return _wort
 func verlauf() -> float: return clampf(weg / lang, 0.0, 1.0)
 func guete() -> float: return clampf(_punkte / maxf(0.5, _mess), 0.0, 1.0) * clampf(weg / lang * 1.02, 0.0, 1.0)
 func anleitung() -> Dictionary: return {"x": true, "y": true, "e": false, "t": 9.0, "v": 9.0, "s": [
-	["s", "Auf dem Brett ist ein Frettchen vorgezeichnet. Der helle Punkt läuft die Linie entlang."],
+	["s", "Neu: Die Dampfsäge hat ein feines Blatt an einem Arm. Auf dem Brett ist ein Frettchen vorgezeichnet. Der helle Punkt läuft die Linie entlang."],
 	["m", "In alle Richtungen bewegen: Halte die Säge auf dem Punkt. Bist du zu weit weg, wartet er auf dich."]]}
+
+## Säule mit Zylinder hinten, Arm nach vorn, feines Blatt. Säule und Arm wandern mit.
+func _maschine() -> void:
+	_saege = Node3D.new(); add_child(_saege)
+	quader(Vector3(0.012, 0.30, 0.005), Color("e6edf0"), Vector3(0, 0.13, 0), _saege, 0.1); walze(0.030, 0.07, Color("d9b25a"), Vector3(0, 0.30, 0), _saege)
+	quader(Vector3(0.86, 0.045, 0.05), Color("6a7480"), Vector3(0.40, 0.355, 0), _saege); walze(0.055, 0.20, Color("b8794a"), Vector3(0.78, 0.46, 0), _saege); walze(0.060, 0.03, Color("d9b25a"), Vector3(0.78, 0.57, 0), _saege); quader(Vector3(0.09, 0.44, 0.09), Color("4b4f57"), Vector3(0.80, 0.14, 0), _saege)
+	quader(Vector3(0.10, 0.04, 1.5), Color("6a7480"), MITTE + Vector3(0.80, -0.03, 0)); _dampf = funken(Color(0.97, 0.97, 0.95), Vector3(0.78, 0.62, 0), 10, 0.05); _dampf.reparent(_saege); _dampf.position = Vector3(0.78, 0.62, 0); _dampf.gravity = Vector3(0, 0.6, 0); _dampf.emitting = true
 
 static func _p3(p: Vector2, h: float = 0.0) -> Vector3: return MITTE + Vector3(p.y * WY, h, p.x * WX)
 
@@ -41,7 +49,7 @@ func aufbauen() -> void:
 	quader(Vector3(0.74, 0.03, 0.94), Color("ecc891"), MITTE - Vector3(0, 0.020, 0)); quader(Vector3(0.80, 0.03, 1.0), Color("b07b4a"), MITTE - Vector3(0, 0.048, 0))
 	_linie(1.0, Color("6b4a30"), 0.007, 0.0)
 	_spur = form(ArrayMesh.new(), stoff(Color("2c1a0f")), Vector3.ZERO); _spur.material_override.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_punkt = kugel(0.020, Color("ffe08a"), Vector3.ZERO, null, 2.0); _saege = teil("Laubsaege")
+	_punkt = kugel(0.020, Color("ffe08a"), Vector3.ZERO, null, 2.0); _maschine()
 	_spaene = funken(Color("ddb27c"), Vector3.ZERO, 20, 0.010); _gold = splitter(Color("ffc15e"), MITTE + Vector3(0, 0.1, 0), 60, 0.018)
 	ort = kurve.sample_baked(0.0)
 

@@ -18,7 +18,7 @@ func titel() -> String: return "Rot links, Blau rechts"
 func felder() -> Vector2i: return Vector2i(3, 0)
 func hilfe() -> String: return "Maus oder Pfeiltasten: Weiche stellen. Rote nach links, blaue nach rechts, grüne in die Mitte"
 func anleitung() -> Dictionary: return {"x": true, "y": false, "e": false, "t": 13.0, "v": 9.0, "s": [
-	["s", "Rote, blaue und unreife grüne Beeren fallen auf die Weiche."],
+	["s", "Neu: Statt zu fangen, stellst du eine Weiche. Rote, blaue und unreife grüne Beeren fallen auf die Weiche."],
 	["m", "Nach links für Rot, nach rechts für Blau. In der Mitte fällt Grün in die Kompostschale."]]}
 
 func aufbauen() -> void:
@@ -45,7 +45,7 @@ func schritt(dt: float) -> void:
 		b["t"] = float(b["t"]) + dt / 0.34; var q: float = minf(1.0, b["t"]); var x: float = (int(b["bahn"]) - 1) * 0.46
 		n.position = Vector3(lerpf(0.0, x, q), lerpf(KLAPPE + 0.05, 0.12, q * q), lerpf(0.03, 0.06, q))
 		if q >= 1.0: fallend.erase(b); n.reparent(_koerbe[b["bahn"]]); n.position = Vector3(zufall.randf_range(-0.07, 0.07), 0.08 + zufall.randf_range(0.0, 0.05), zufall.randf_range(-0.05, 0.05)); huepfer(_koerbe[b["bahn"]], 1.08, 0.2)
-	if nr >= anzahl and fallend.is_empty(): fertig = true
+	if _los >= anzahl and fallend.is_empty() and nr >= anzahl: fertig = true
 
 func _abbiegen(b: Dictionary, w: int) -> void:
 	b["bahn"] = w; nr += 1

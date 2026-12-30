@@ -8,7 +8,7 @@ const HOEHEN: Array = [0.32, 0.46, 0.62]        # Flasche, Kanne, große Kanne (
 const WEIT: float = 1.15
 const TIEF: float = 0.38
 const HOCH: float = 0.90
-const RUHIG: float = 0.95                       # so schnell (m/s) darf man tragen
+const RUHIG: float = 1.10                       # so schnell (m/s) darf man tragen
 var ziel_zahl: int = 8
 var ladung: float = 0.0                         # Pulver auf dem Löffel, 0..1
 var wackeln: float = 0.0
@@ -41,7 +41,7 @@ func zeiger_fuer(p: Vector2) -> Vector2: return Vector2(p.x / WEIT, (p.y - TIEF)
 func voll() -> bool: return ladung > 0.0 and _schoepfen <= 0.0
 
 func aufbauen() -> void:
-	dauer = 36.0; ziel_zahl = maxi(2, roundi(8.0 * kurz))
+	dauer = 36.0; ziel_zahl = maxi(2, roundi(7.0 * kurz))
 	teil("Pulverfass").position = Vector3(FASS_X, 0.0, 0.0)
 	_loeffel = teil("Pulverloeffel")
 	var k := SphereMesh.new(); k.radius = 0.085; k.height = 0.12; k.radial_segments = 14; k.rings = 7; _haufen = form(k, stoff(Color("3b3638")), Vector3(0, 0.005, 0), _loeffel)
@@ -97,7 +97,7 @@ func schritt(dt: float) -> void:
 
 func _stoesst() -> bool:
 	for i in 2:
-		if absf(ort.x - float(FLASCHEN_X[i])) < 0.15 and ort.y < float(HOEHEN[hindernis[i]]) + 0.045: return true
+		if absf(ort.x - float(FLASCHEN_X[i])) < 0.135 and ort.y < float(HOEHEN[hindernis[i]]) + 0.030: return true
 	return false
 
 func _puff(grund: String) -> void:
