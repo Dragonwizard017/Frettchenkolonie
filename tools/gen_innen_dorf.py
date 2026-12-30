@@ -1572,7 +1572,8 @@ def district_gate():
     platz(1, px + 1.0, pz + 0.3, -90)
 
 
-RAEUME = ["farmhouse", "hunter_hut", "tavern", "bathhouse", "town_hall", "large_storage", "food_store", "water_tower", "garden_adv", "expedition_camp", "construction_yard_2", "district_gate"]
+# town_hall.glb kommt seit v16.51 aus gen_innen_baum.py
+RAEUME = ["farmhouse", "hunter_hut", "tavern", "bathhouse", "large_storage", "food_store", "water_tower", "garden_adv", "expedition_camp", "construction_yard_2", "district_gate"]
 gi.KLEIN = list(gi.KLEIN) + ["requisiten_dorf"]
 
 if __name__ == "__main__":

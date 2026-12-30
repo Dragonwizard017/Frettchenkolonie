@@ -269,8 +269,9 @@ def ecken_schatten(staerke=0.62, weite=0.45, strahlen=40, abstand=0.012, obs=Non
     for o in ziel or obs:
         at = o.data.color_attributes["Col"]
         rot = o.matrix_world.to_3x3()
-        for v, d in zip(o.data.vertices, at.data):
-            n = (rot @ v.normal).normalized()
+        normalen = [v.normal.copy() for v in o.data.vertices]              # vorab: Jede Farbe, die geschrieben wird, laesst Blender sonst alle Normalen neu rechnen
+        for v, d, nv in zip(o.data.vertices, at.data, normalen):
+            n = (rot @ nv).normalized()
             p = o.matrix_world @ v.co + n * abstand
             zu = ges = 0.0
             for q in richt:
