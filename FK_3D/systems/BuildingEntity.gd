@@ -81,6 +81,7 @@ var is_rebuild: bool = false
 var ziel_stufe: int = 0                 # Stufe, auf die gerade ausgebaut wird
 var aussehen: String = ""               # Kennung für Modell, Innenraum und Tür dieser Stufe (BuildingData.STUFEN_AUSSEHEN)
 var ertrag: float = 1.0                 # so viel Mal mehr als auf der ersten Stufe
+var wachstempo: float = 1.0             # Frettchenbaum: geglättetes Tempo seines Bautrupps, nur für die Anzeige
 var bautempo: float = 1.0               # Bauhof: so schnell baut jedes Frettchen
 
 ## Feature (v11.11, Distrikt-System): jedes Gebäude gehört zu genau einem
@@ -229,7 +230,11 @@ func deliver_resource(res: String, amount: float) -> void:
 
 ## Wie weit ist die Baustelle? "Stahl: 104 von 150" oder "Wird gebaut 80 %"
 func stand_text() -> String:
-	if is_fully_supplied(): return "Wird gebaut %d %%" % int(100.0 * construction_progress / maxf(1.0, construction_work_needed))
+	if is_fully_supplied():
+		var teil: String = "%d %%" % int(100.0 * construction_progress / maxf(1.0, construction_work_needed))
+		if btype != "TOWN_HALL": return "Wird gebaut " + teil
+		var tage: float = maxf(0.0, construction_work_needed - construction_progress) / BuildingData.TAG / maxf(0.25, wachstempo)
+		return "Wächst %s, noch %s" % [teil, "%s Tage" % str(snappedf(tage, 0.5)).replace(".", ",").trim_suffix(",0") if tage >= 1.25 else ("1 Tag" if tage >= 0.75 else "ein halber Tag")]
 	# v16.52: die Ware nennen, auf die alles wartet. Vorher stand da „Material 99 %“, obwohl noch der ganze Stahl fehlte.
 	var eng: String = ""; var wenig: float = INF
 	for r in costs:

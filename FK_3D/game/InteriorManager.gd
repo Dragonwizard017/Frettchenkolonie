@@ -498,9 +498,9 @@ func _wofuer(w: String) -> String:
 	return " für die Baustelle %s%s" % [s.name, "" if s.is_fully_supplied() else " (Material fehlt noch)"]
 
 func _titel(w: String) -> String:
-	var g: WorkGame = WorkGame.neu(w, _stufe()) if FASSUNG_TITEL.is_empty() or not FASSUNG_TITEL.has([w, _fassung(w)]) else null
-	if g != null: FASSUNG_TITEL[[w, g.fassung]] = g.titel(); g.free()
-	return str(FASSUNG_TITEL[[w, _fassung(w)]])
+	var f: int = _fassung(w)                                             # mit [G] kann das eine ältere sein als die der Ausbaustufe
+	if not FASSUNG_TITEL.has([w, f]): var g: WorkGame = WorkGame.neu(w, f); FASSUNG_TITEL[[w, f]] = g.titel(); g.free()
+	return str(FASSUNG_TITEL[[w, f]])
 static var FASSUNG_TITEL: Dictionary = {}
 static var gewaehlt: Dictionary = {}            # Ware -> Fassung, die der Spieler mit [G] gewählt hat (gilt bis zum Beenden)
 
