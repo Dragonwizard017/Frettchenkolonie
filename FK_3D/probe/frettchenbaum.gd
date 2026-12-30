@@ -19,12 +19,12 @@ func liste() -> Array: return [
 	{"text": "„Wachsen lassen“ drücken: Ein Gerüst erscheint, die Frettchen bringen Bretter, Steine und Barren, und die Zahlen im Fenster steigen.", "wo": "baum"},
 	{"text": "Während des Wachsens ein Haus bauen: Es wird zuerst fertig, der Baum wartet.", "wo": "platz"},
 	{"text": "Ist der Baum fertig, tanzen alle auf dem Platz, es regnet bunte Schnipsel und die Musik spielt. Ist die Musik zu laut?", "wo": "baum"},
-	{"text": "Danach fährt eine kleine Bahn um den Baum.", "wo": "baum"},
+	{"text": "Danach fährt eine kleine Bahn um den Baum, sie dampft, und der Aufzug bewegt sich.", "wo": "baum"},
 	{"text": "Als Frettchen durch die Tür in den Baum und wieder hinaus: Passt die Tür zum Stamm? Der große Innenraum kommt erst später.", "wo": "baum", "frettchen": true},
 	{"text": "Versuchen, auf dem Platz ein Haus oder einen Weg zu bauen: Das geht nicht, und eine Meldung sagt warum.", "wo": "platz"},
 	{"text": "Einen eigenen alten Spielstand laden: Statt des Rathauses steht der Baum in der richtigen Epoche, und nichts anderes hat sich verschoben."},
 	{"text": "Läuft das Spiel rund um den Baum noch flüssig, auch auf dem iPhone?", "wo": "baum"},
-	{"text": "Fühlt sich die Wartezeit richtig an, oder dauert das Wachsen zu lang oder zu kurz?"},
+	{"text": "Fühlt sich die Wartezeit richtig an? Das Wachsen dauert jetzt rund zwei Spieltage, mit mehr Bauarbeitern geht es schneller."},
 ]
 
 func welt() -> void:

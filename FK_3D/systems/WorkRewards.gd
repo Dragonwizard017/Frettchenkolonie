@@ -11,6 +11,7 @@ const MEISTERSTUECK: float = 0.85               # so gut muss die Runde auf Stuf
 const ROHSTOFF_ANTEIL: float = 0.5
 const DRAUSSEN: float = 0.5                     # am Baum, Fels oder Ufer gibt es halb so viel wie im Gebäude
 const BAU_ANTEIL: float = 0.5                   # höchstens die halbe Baustelle je Runde
+const BAUM_ANTEIL: float = 0.08                 # der Frettchenbaum ist ein Großbau, da hilft eine Runde nur ein Stück
 ## Welches Gebäude gibt draußen den Maßstab vor?
 const VORBILD: Dictionary = {"WOOD": "LUMBERJACK", "STONE": "QUARRY", "BERRIES": "BERRY_GATHERER", "WATER": "WELL", "IRON": "IRON_MINE"}
 const FEST: Dictionary = {"WHEAT": 40.0}         # hängt sonst an den Feldern
@@ -272,7 +273,7 @@ static func baustelle(b: BuildingEntity) -> BuildingEntity:
 	for e in BuildingSys.get_construction_sites():
 		var s: BuildingEntity = e as BuildingEntity
 		if s == null or s.colony_id != b.colony_id or not zu_tun(s): continue
-		var d: float = Vector2(s.tile_x - b.tile_x, s.tile_y - b.tile_y).length() + (0.0 if s.is_fully_supplied() else 1000.0)
+		var d: float = Vector2(s.tile_x - b.tile_x, s.tile_y - b.tile_y).length() + (0.0 if s.is_fully_supplied() else 1000.0) + (5000.0 if s.btype == "TOWN_HALL" else 0.0)      # der Baum kommt zuletzt
 		if d < best_d: best_d = d; best = s
 	return best
 
@@ -281,7 +282,7 @@ static func zu_tun(s: BuildingEntity) -> bool:
 
 static func bau_menge(s: BuildingEntity) -> float:
 	if s == null: return 0.0
-	return maxf(1.0, minf(s.construction_work_needed - s.construction_progress, s.construction_work_needed * BAU_ANTEIL))
+	return maxf(1.0, minf(s.construction_work_needed - s.construction_progress, s.construction_work_needed * (BAUM_ANTEIL if s.btype == "TOWN_HALL" else BAU_ANTEIL)))
 
 ## Vorgebaute Fertigteile gehen an die nächste Baustelle der Kolonie (GameController._process_construction).
 static func fertigteile_liefern() -> void:
@@ -289,7 +290,7 @@ static func fertigteile_liefern() -> void:
 		var b: BuildingEntity = e as BuildingEntity
 		if b.fertigteile <= 0.0: continue
 		var s: BuildingEntity = baustelle(b)
-		if s == null: continue
+		if s == null or s.btype == "TOWN_HALL": continue                 # am Baum passen keine Fertigteile
 		var m: float = minf(b.fertigteile, s.construction_work_needed - s.construction_progress)
 		s.construction_progress += m; b.fertigteile -= m
 		GameState.notify("%d Fertigteile an die Baustelle %s geliefert" % [roundi(m), s.name], Color(0.45, 0.8, 0.5))

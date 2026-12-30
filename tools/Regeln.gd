@@ -17,7 +17,7 @@ func _ready() -> void:
 	set_process(false)
 	_fundament()
 	_look()
-	_traeger(); _halbtakt()
+	_traeger(); _halbtakt(); _baum_bau()
 	_faden()
 	_verzahnung()
 	_leben()
@@ -141,6 +141,17 @@ func _traeger() -> void:
 	ok(rest >= 1 and rest <= dort, "voller Tank: von %d Wasserholern bleiben %d" % [dort, rest])
 
 ## v16.52: Große Kolonien rechnen im halben Takt. Hunger, Laune und Wege müssen dabei gleich schnell gehen wie sonst.
+## Der Baum wächst in Spieltagen, mit mehr Bauarbeitern schneller, und eine Runde Mitbauen hilft nur ein Stück
+func _baum_bau() -> void:
+	var tage: Array = []
+	for auf in BuildingData.BAUM:
+		tage.append(BuildingData.ausbau_arbeit("TOWN_HALL", auf) / BuildingData.TAG); var trupp: float = BuildingData.BAUM_TRUPP[auf]
+		ok(is_equal_approx(BuildingData.baum_tempo(auf, trupp), 1.0) and BuildingData.baum_tempo(auf, trupp * 2.0) > 1.4 and BuildingData.baum_tempo(auf, trupp * 0.5) < 0.7 and BuildingData.baum_tempo(auf, 0.0) > 0.0, "Baum auf %d: mehr Bauarbeiter sind schneller, ganz still steht es nie" % auf)
+	ok(tage == [1.5, 2.0, 2.0, 2.5, 3.0] and is_equal_approx(BuildingData.TAG, DayNight.day_length), "Baum: Wachszeit in Spieltagen %s" % str(tage))
+	var b: BuildingEntity = BuildingEntity.from_type("TOWN_HALL", 0, 0); b.level = 3; b.ausbau_beginnen(); b.delivered_resources = b.costs.duplicate()
+	ok(WorkRewards.bau_menge(b) <= b.construction_work_needed * 0.081, "Baum: eine Runde Mitbauen schafft höchstens ein Zwölftel")
+	b.construction_progress = b.construction_work_needed * 0.5; ok(b.stand_text() == "Wächst 50 %, noch 1 Tag", "Baum: nennt die Restzeit (%s)" % b.stand_text())
+
 func _halbtakt() -> void:
 	print("[TEST] == Halber Takt in großen Kolonien (v16.52)")
 	gc.call("start_new_game", "SMALL", "qa-seed", "QA"); var h: Vector2 = Vector2(ColonySys.get_hall_tile(0)); var erg: Array = []

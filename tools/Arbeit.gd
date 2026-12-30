@@ -192,6 +192,10 @@ func _fassungen_im_raum() -> void:
 			taste(KEY_G); await get_tree().process_frame; await get_tree().process_frame; weg.append(im.spiel.fassung)
 			ok(im._hud.visible and im._grenze == ertrag, "%s Fassung %d: gleicher Ertrag" % [w, im.spiel.fassung])
 		ok(weg == alle + [alle[0]], "%s: G geht reihum %s" % [w, str(weg)])
+		InteriorManager.FASSUNG_TITEL.clear(); var namen: Array = []          # der Hinweis am Arbeitsplatz muss auch eine ältere, mit [G] gewählte Fassung nennen
+		for f in alle: InteriorManager.gewaehlt[w] = f; namen.append(im._titel(w))
+		InteriorManager.gewaehlt.erase(w)
+		ok(namen.size() == alle.size() and not namen.has("") and namen[-1] == WorkGame.TAETIGKEIT[w], "%s: jede gewählte Fassung hat ihren Namen %s" % [w, str(namen)])
 		var vor: int = int(b.andenken.get(w, 0)); im.spiel.set("_punkte", 999.0)
 		if im.spiel.get("lang") != null: im.spiel.set("weg", im.spiel.get("lang"))
 		if im.spiel.get("gesammelt") != null: im.spiel.set("gesammelt", 999)

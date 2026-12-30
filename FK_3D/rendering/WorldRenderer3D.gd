@@ -1678,6 +1678,7 @@ func _start_building_work_anim(root: Node, model: Node, b: BuildingEntity) -> vo
 	if ap == null: return
 	var clip: String = b.aussehen + "_Work"
 	if not ap.has_animation(clip): clip = b.id + "_Work"
+	if b.btype == "TOWN_HALL": clip = "BAUM_%d_Work" % clampi(b.level, 1, 5)      # Bahn, Aufzug und Dampf heißen nach dem Modell des Baums
 	if not ap.has_animation(clip): return
 	var a: Animation = ap.get_animation(clip)
 	if a != null and a.loop_mode == Animation.LOOP_NONE:
@@ -1688,6 +1689,7 @@ func _start_building_work_anim(root: Node, model: Node, b: BuildingEntity) -> vo
 
 func _update_building_work_anim(root: Node, active: bool) -> void:
 	if not root.has_meta("work_anim_player"): return
+	active = active or root.has_meta("baum")                 # am Baum bewegt sich immer etwas, auch nachts und während er wächst
 	var ap: AnimationPlayer = root.get_meta("work_anim_player", null) as AnimationPlayer
 	if ap == null or not is_instance_valid(ap): return
 	var clip: String = str(root.get_meta("work_anim_clip", ""))

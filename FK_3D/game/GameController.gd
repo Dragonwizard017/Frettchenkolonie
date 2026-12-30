@@ -684,6 +684,7 @@ func _process_construction(dt: float) -> void:
 		var speed_mult: float = 1.0 + TechTreeSys.get_global_bonus("construction_speed_bonus")
 		var here: float = float(presence.get(s.get_instance_id(), 0.0))
 		var rate: float = (BASE_RATE + here * WORKER_RATE) * speed_mult
+		if s.btype == "TOWN_HALL": rate = BuildingData.baum_tempo(s.ziel_stufe, here * speed_mult); s.wachstempo = lerpf(s.wachstempo, rate, minf(1.0, dt / 120.0))
 		s.construction_progress = minf(s.construction_work_needed, s.construction_progress + rate * dt)
 		if s.construction_progress >= s.construction_work_needed:
 			if s.is_rebuild:                                 # Ausbau: das Gebäude steht schon und steigt eine Stufe auf

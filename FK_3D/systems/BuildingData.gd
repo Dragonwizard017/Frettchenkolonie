@@ -377,12 +377,16 @@ const AUSBAU: Dictionary = {
 ## Der Frettchenbaum (v16.45): Seine Stufe IST die Epoche. Hier steht, was er braucht, um auf diese Stufe zu wachsen; 6 ist das Finale,
 ## die goldene Krone. Die Frettchen bringen das Material nach und nach, es muss nicht alles auf einmal im Lager liegen.
 const BAUM_KRONE: int = 6
+## Das Wachsen ist ein Großbau: "tage" Spieltage, wenn ein üblicher Bautrupp daran arbeitet (BAUM_TRUPP: Köpfe mal Bautempo ihres Bauhofs).
+## Mehr Bauarbeiter sind schneller, weniger langsamer, siehe baum_tempo().
+const TAG: float = 180.0
+const BAUM_TRUPP: Dictionary = {2: 5.0, 3: 12.0, 4: 28.0, 5: 45.0, 6: 75.0}      # zwei Bauhöfe der Zeit, dazu die Bauforschung
 const BAUM: Dictionary = {
-	2: {"costs": {"WOOD": 250, "STONE": 200}, "work": 120.0},
-	3: {"costs": {"PLANKS": 500, "STONE": 500, "TOOLS": 60}, "work": 300.0},
-	4: {"costs": {"PLANKS": 1200, "STONE": 1000, "IRON_BARS": 150}, "work": 700.0},
-	5: {"costs": {"PLANKS": 3000, "STONE": 2500, "STEEL": 150}, "work": 1500.0},
-	6: {"costs": {"PLANKS": 6000, "STONE": 5000, "MACHINES": 120}, "work": 3000.0},
+	2: {"costs": {"WOOD": 250, "STONE": 200}, "tage": 1.5},
+	3: {"costs": {"PLANKS": 500, "STONE": 500, "TOOLS": 60}, "tage": 2.0},
+	4: {"costs": {"PLANKS": 1200, "STONE": 1000, "IRON_BARS": 150}, "tage": 2.0},
+	5: {"costs": {"PLANKS": 3000, "STONE": 2500, "STEEL": 150}, "tage": 2.5},
+	6: {"costs": {"PLANKS": 6000, "STONE": 5000, "MACHINES": 120}, "tage": 3.0},
 }
 ## Eigene Namen je Stufe (Stufe 1 zuerst). Alle anderen behalten ihren Namen.
 const STUFEN_NAMEN: Dictionary = {
@@ -446,8 +450,12 @@ static func ausbau_kosten(id: String, auf: int) -> Dictionary:
 	for r in AUSBAU[auf]["costs"]: aus[r] = ceili(float(AUSBAU[auf]["costs"][r]) * float(GROESSE[id]))
 	return aus
 
+## So schnell wächst der Baum, 1 = üblicher Trupp. Doppelt so viele Bauarbeiter schaffen es in zwei Dritteln der Zeit. Nachts geht es langsam weiter.
+static func baum_tempo(auf: int, kraft: float) -> float:
+	return clampf(pow(kraft / float(BAUM_TRUPP.get(auf, 10.0)), 0.6), 0.25, 2.0)
+
 static func ausbau_arbeit(id: String, auf: int) -> float:
-	if id == "TOWN_HALL": return float((BAUM.get(auf, {}) as Dictionary).get("work", 100.0))
+	if id == "TOWN_HALL": return float((BAUM.get(auf, {}) as Dictionary).get("tage", 1.0)) * TAG
 	return float(AUSBAU[auf]["work"]) * float(GROESSE.get(id, 1.0))
 
 ## Alle Werte eines Gebäudes auf einer Stufe: dieselben Felder wie in BUILDINGS, dazu "ertrag" und "bautempo".
