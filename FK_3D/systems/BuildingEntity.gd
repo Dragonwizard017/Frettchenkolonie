@@ -227,15 +227,21 @@ func deliver_resource(res: String, amount: float) -> void:
 	if leftover > 0.0:
 		ResourceSys.add(res, leftover)
 
-## Wie weit ist die Baustelle? "Material 45 %" oder "Wird gebaut 80 %"
+## Wie weit ist die Baustelle? "Stahl: 104 von 150" oder "Wird gebaut 80 %"
 func stand_text() -> String:
 	if is_fully_supplied(): return "Wird gebaut %d %%" % int(100.0 * construction_progress / maxf(1.0, construction_work_needed))
-	return "Material %d %%" % int(100.0 * material_anteil())
+	# v16.52: die Ware nennen, auf die alles wartet. Vorher stand da „Material 99 %“, obwohl noch der ganze Stahl fehlte.
+	var eng: String = ""; var wenig: float = INF
+	for r in costs:
+		var teil: float = float(delivered_resources.get(r, 0.0)) / maxf(1.0, float(costs[r]))
+		if teil < wenig: wenig = teil; eng = str(r)
+	return "%s: %d von %d" % [BuildingData.res_name(eng), int(delivered_resources.get(eng, 0.0)), int(costs[eng])]
 
 func material_anteil() -> float:
-	var da: float = 0.0; var soll: float = 0.0
-	for r in costs: soll += float(costs[r]); da += minf(float(costs[r]), float(delivered_resources.get(r, 0.0)))
-	return da / maxf(1.0, soll)
+	if costs.is_empty(): return 1.0
+	var summe: float = 0.0                                 # jede Ware zählt gleich viel, sonst fielen 150 Stahl neben 3000 Brettern nicht auf
+	for r in costs: summe += minf(1.0, float(delivered_resources.get(r, 0.0)) / maxf(1.0, float(costs[r])))
+	return summe / float(costs.size())
 
 ## Nächste Stufe, 0 = schon ganz ausgebaut oder ohne Stufen
 func naechste_stufe() -> int:

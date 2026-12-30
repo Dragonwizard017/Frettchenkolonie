@@ -14,7 +14,7 @@ signal finale_reached
 
 const CHAPTERS: Array = [
 	{"title": "Ein neues Zuhause",
-	 "text": "Hier lassen wir uns nieder! Zuerst brauchen wir Wasser, etwas zu essen und warme Betten.",
+	 "text": "Unter diesem kleinen Baum lassen wir uns nieder! Zuerst brauchen wir Wasser, etwas zu essen und warme Betten.",
 	 "reward": {"WOOD": 40, "STONE": 25}, "science": 40,
 	 "goals": [
 		{"id": "WELL", "icon": "💧", "title": "Brunnen bauen", "hint": "Wasser für alle Frettchen", "type": "building", "target": "WELL"},
@@ -24,29 +24,32 @@ const CHAPTERS: Array = [
 		{"id": "POP_10", "icon": "👥", "title": "10 Frettchen", "hint": "Die Kolonie wächst", "type": "population", "count": 10}]},
 	{"title": "Ein richtiges Dorf",
 	 "text": "Es läuft! Aber der Winter kommt bestimmt: Dann ruhen die Felder und Beeren werden knapp. Lass uns jetzt schon vorsorgen.",
-	 "reward": {"PLANKS": 40, "TOOLS": 10}, "science": 80,
+	 "reward": {"PLANKS": 40, "TOOLS": 10}, "science": 200,
 	 "goals": [
 		{"id": "EPOCH_2", "icon": "🌳", "title": "Dorfzeit erreichen", "hint": "Forschen, dann den Frettchenbaum wachsen lassen (Knopf in der Bauleiste)", "type": "epoch", "count": 2},
 		{"id": "SAWMILL", "icon": "🪚", "title": "Sägewerk bauen", "hint": "Macht aus Holz Bretter", "type": "building", "target": "SAWMILL"},
 		{"id": "AUSBAU", "icon": "⬆️", "title": "Ein Gebäude ausbauen", "hint": "Anklicken, dann Ausbauen: Stufe 2 schafft doppelt so viel", "type": "ausbau", "count": 1},
+		{"id": "ANPACKEN", "icon": "🧤", "title": "Selbst mit anpacken", "hint": "Als Frettchen ein Minispiel schaffen", "type": "spiele", "count": 1},
 		{"id": "FIELDS", "icon": "🌾", "title": "6 Felder anlegen", "hint": "Braucht einen Bauernhof", "type": "fields", "count": 6},
 		{"id": "COOKHOUSE", "icon": "🍲", "title": "Kochhaus bauen", "hint": "Gekochtes macht länger satt", "type": "building", "target": "COOKHOUSE"},
 		{"id": "FOOD_150", "icon": "📦", "title": "150 Essen im Vorrat", "hint": "Beeren und alle Gerichte zählen", "type": "food", "count": 150}]},
 	{"title": "Eisen und Glut",
 	 "text": "Unser Dorf wächst und alle sind wohlauf! In den Bergen glitzert Erz. Damit bauen wir bald Großes.",
-	 "reward": {"IRON_BARS": 15, "COAL": 20}, "science": 150,
+	 "reward": {"IRON_BARS": 15, "COAL": 20}, "science": 600,
 	 "goals": [
 		{"id": "EPOCH_3", "icon": "🌳", "title": "Eisenzeit erreichen", "hint": "Forschen und den Baum wachsen lassen", "type": "epoch", "count": 3},
 		{"id": "SMELTER", "icon": "🔥", "title": "Schmelze bauen", "hint": "Macht aus Eisen und Holz Eisenbarren", "type": "building", "target": "SMELTER"},
 		{"id": "BARS_20", "icon": "⚙️", "title": "20 Eisenbarren im Lager", "hint": "Eisenmine und Schmelze besetzen", "type": "resource", "target": "IRON_BARS", "count": 20},
-		{"id": "POP_20", "icon": "👥", "title": "20 Frettchen", "hint": "Mehr Betten, gute Laune", "type": "population", "count": 20},
+		{"id": "STUFE_3", "icon": "⬆️", "title": "3 Gebäude auf Stufe 3", "hint": "Der Ausbau braucht Eisenbarren", "type": "stufe", "stufe": 3, "count": 3},
+		{"id": "WINTER", "icon": "❄️", "title": "Einen Winter überstehen", "hint": "Durchhalten bis zum Frühling", "type": "winters", "count": 1},
 		{"id": "DROUGHT", "icon": "🔥", "title": "Eine Dürre überstehen", "hint": "Wasser speichern: Reservoir oder Damm", "type": "droughts", "count": 1}]},
 	{"title": "Auf Schienen",
 	 "text": "Hörst du das Pfeifen schon? Mit der Bahn verbinden wir, was weit auseinander liegt.",
-	 "reward": {"STEEL": 15, "MACHINES": 5}, "science": 250,
+	 "reward": {"STEEL": 15, "MACHINES": 5}, "science": 2000,
 	 "goals": [
 		{"id": "EPOCH_4", "icon": "🌳", "title": "Eisenbahnzeit erreichen", "hint": "Forschen und den Baum wachsen lassen", "type": "epoch", "count": 4},
-		{"id": "WINTER", "icon": "❄️", "title": "Einen Winter überstehen", "hint": "Durchhalten bis zum Frühling", "type": "winters", "count": 1},
+		{"id": "KARTENRAUM", "icon": "🧭", "title": "Den Kartenraum besuchen", "hint": "Als Frettchen in den Baum, dritte Etage", "type": "etage", "count": 3},
+		{"id": "STUFE_4", "icon": "⬆️", "title": "3 Gebäude auf Stufe 4", "hint": "Der Ausbau braucht Stahl aus dem Hochofen", "type": "stufe", "stufe": 4, "count": 3},
 		{"id": "OBSERVATORY", "icon": "🔭", "title": "Erkundungsstation bauen", "hint": "Lichtet den Nebel", "type": "building", "target": "OBSERVATORY", "only": "fog"},
 		{"id": "FOUND_1", "icon": "🏘️", "title": "Ein Nachbardorf finden", "hint": "Irgendwo im Nebel wohnt jemand", "type": "neighbors", "count": 1, "only": "fog"},
 		{"id": "COLONY_2", "icon": "🌳", "title": "Zweite Kolonie gründen", "hint": "Neuer Frettchenbaum, mind. 20 Kacheln entfernt", "type": "colonies", "count": 2, "only": "classic"},
@@ -59,8 +62,9 @@ const CHAPTERS: Array = [
 		{"id": "EPOCH_5", "icon": "🌳", "title": "Goldene Zeit erreichen", "hint": "Der Baum wächst ein letztes Mal", "type": "epoch", "count": 5},
 		{"id": "FRIENDS_2", "icon": "🤝", "title": "Zwei befreundete Dörfer", "hint": "Ruf 50 durch Lieferungen und Aufträge", "type": "friends", "count": 2, "only": "fog"},
 		{"id": "FREIGHT_300", "icon": "🚂", "title": "300 Waren per Zug liefern", "hint": "Mehr Züge, mehr Linien", "type": "freight", "count": 300, "only": "classic"},
-		{"id": "POP_35", "icon": "👥", "title": "35 Frettchen", "hint": "Alle Kolonien zählen zusammen", "type": "population_all", "count": 35},
-		{"id": "HAPPY_70", "icon": "🎉", "title": "Laune über 70 %", "hint": "Taverne, Badehaus, Theater", "type": "happiness", "count": 70},
+		{"id": "POP_80", "icon": "👥", "title": "80 Frettchen", "hint": "Alle Kolonien zählen zusammen", "type": "population_all", "count": 80},
+		{"id": "STUFE_5", "icon": "⬆️", "title": "5 Gebäude auf Stufe 5", "hint": "Der Ausbau braucht Maschinen", "type": "stufe", "stufe": 5, "count": 5},
+		{"id": "KUPPEL", "icon": "🔭", "title": "In die Sternenkuppel steigen", "hint": "Ganz oben im Frettchenbaum", "type": "etage", "count": 5},
 		{"id": "STATUE", "icon": "🗿", "title": "Statue errichten", "hint": "Ein Denkmal für alle Frettchen", "type": "building", "target": "STATUE"},
 		{"id": "KRONE", "icon": "👑", "title": "Goldene Krone für den Baum", "hint": "Den Frettchenbaum ganz ausbauen", "type": "baum", "count": 6}]},
 ]
@@ -185,7 +189,7 @@ func progress_text(g: Dictionary) -> String:
 	if str(g.get("type", "")) == "baum":
 		var b2: BuildingEntity = BuildingSys.hauptbaum()
 		return b2.stand_text() if b2 != null and b2.is_rebuild else ""
-	if need <= 1: return ""
+	if need <= 1 or str(g.get("type", "")) == "etage": return ""
 	return "%d/%d" % [mini(int(_progress(g)), need), need]
 
 ## Prüft das laufende Kapitel. "silent" unterdrückt Meldungen und Belohnungen (Laden, Testwelt).
@@ -260,6 +264,12 @@ func _progress(g: Dictionary) -> float:
 				if ColonySys.is_npc(be.colony_id) or ColonySys.fremd(be.colony_id) or be.is_under_construction: continue
 				if be.id == want: return 1.0
 		"ausbau": return float(BuildingSys.buildings.filter(func(b): return b.btype != "TOWN_HALL" and b.level > BuildingData.start_stufe(b.id) and not ColonySys.is_npc(b.colony_id) and not ColonySys.fremd(b.colony_id)).size())
+		"stufe":
+			var ab: int = int(g["stufe"])
+			return float(BuildingSys.buildings.filter(func(b): return b.btype != "TOWN_HALL" and b.level >= ab and BuildingData.start_stufe(b.id) < ab and not b.is_under_construction and not ColonySys.is_npc(b.colony_id) and not ColonySys.fremd(b.colony_id)).size())
+		# Was man selbst als Frettchen tut, zählt nur beim Gastgeber mit. Freunde sollen daran nicht hängen bleiben.
+		"spiele": return float(AchievementSys.player_minigames_completed) if team == 0 else 99.0
+		"etage": return float(AchievementSys.player_etage) if team == 0 else 99.0
 		"baum":
 			var baum: BuildingEntity = BuildingSys.hauptbaum(team)
 			return float(baum.level) if baum != null else 0.0

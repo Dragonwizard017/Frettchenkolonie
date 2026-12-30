@@ -365,6 +365,7 @@ func _fenster_auf(c: Control) -> void:
 	_fenster = c; player.movement_enabled = false; player.velocity = Vector3.ZERO; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 func _orte(_dt: float) -> void:
+	if drinnen and raum is BaumRaum: AchievementSys.report_player_etage((raum as BaumRaum).jetzt)
 	if _fenster == null or _fenster.visible: return
 	_fenster = null
 	if bool(gc.get("_fp_mode")):

@@ -89,7 +89,9 @@ func _refresh() -> void:
 			_geh_btn.disabled = not am_haus and not _innen().hat_tuer(_building)
 			_geh_btn.text = "Kein Platz für eine Tür" if _geh_btn.disabled else ("🐾 Hinlaufen und mitarbeiten" if am_haus else "🚪 Hinlaufen und reingehen")
 			_geh_btn.tooltip_text = "Mindestens eine Seite muss frei sein: kein Gebäude, kein Wasser, kein höherer Boden." if _geh_btn.disabled else ""
-	if _title_lbl: _title_lbl.text = "%s %s%s" % [_building.icon, _building.name, " · %s" % BuildingData.zeitalter(_building.level) if _building.btype == "TOWN_HALL" else (" · Stufe %d" % _building.level if BuildingData.GROESSE.has(_building.id) else "")]
+	if _title_lbl and _building.btype == "TOWN_HALL":
+		_title_lbl.text = _building.icon + (" Baum mit goldener Krone" if _building.level > BuildingData.STUFE_MAX else " Baum der " + BuildingData.zeitalter(_building.level).replace("Goldene ", "Goldenen "))
+	elif _title_lbl: _title_lbl.text = "%s %s%s" % [_building.icon, _building.name, (" · Stufe %d" % _building.level if BuildingData.GROESSE.has(_building.id) else "")]
 	if _status_lbl:
 		if _building.is_under_construction:
 			# Feature (v11.0): solange noch Baumaterial fehlt, gibt es noch

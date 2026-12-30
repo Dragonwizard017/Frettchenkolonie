@@ -11,6 +11,16 @@
 ## anfänglichen Rundgang.
 extends PanelContainer
 
+## v16.52: Was eine neue Epoche bringt: neue Stufe, die Ware dafür und die neue Etage im Baum
+const EPOCHE: Dictionary = {
+	"EPOCH_2": ["Gebäude lassen sich jetzt auf Stufe 2 ausbauen und schaffen dann doppelt so viel. Dafür brauchst du Bretter aus dem Sägewerk.",
+		"Mit dem Ausbau ändern sich auch der Raum und sein Minispiel. Im Frettchenbaum ist die Ratsstube dazugekommen."],
+	"EPOCH_3": ["Stufe 3 schafft das Vierfache der ersten Stufe. Dafür brauchst du Eisenbarren: Eisenmine bauen, dann eine Schmelze.",
+		"Im Frettchenbaum gibt es jetzt den Kartenraum mit einem Modell eurer ganzen Kolonie."],
+	"EPOCH_4": ["Stufe 4 schafft das Achtfache. Dafür brauchst du Stahl aus dem Hochofen, und der braucht Kohle und Eisenbarren.",
+		"Im Baum fährt jetzt ein Aufzug. Im Maschinenraum dreht eine kleine Bahn ihre Runden."],
+	"EPOCH_5": ["Stufe 5 schafft das Sechzehnfache. Dafür brauchst du Maschinen aus der Maschinenfabrik.",
+		"Ganz oben im Baum wartet die Sternenkuppel mit Fernrohr und Chronik. Jetzt fehlt nur noch die goldene Krone!"]}
 var _queue: Array = []   # Array[String] Gebäude-IDs, noch anzuzeigen
 var _box: PanelContainer
 var _icon_lbl: Label
@@ -25,8 +35,15 @@ func _ready() -> void:
 	offset_left = -360; offset_right = -20
 	offset_top = -110; offset_bottom = 110
 	hide()
+	visibility_changed.connect(_platz)
 	_build_ui()
 	GameState.tech_unlocked.connect(_on_tech_unlocked)
+
+## Links neben die Spalte mit Uhr und Menü, sonst verdeckt die Karte dort die Knöpfe (v16.52)
+func _platz() -> void:
+	var spalte := get_node_or_null("../HUD/RightColumn") as Control
+	var rand: float = 20.0 + (spalte.size.x if spalte != null and spalte.is_visible_in_tree() else 0.0)
+	offset_left = -rand - 340.0; offset_right = -rand
 
 func _build_ui() -> void:
 	var sb := StyleBoxFlat.new()
@@ -90,6 +107,7 @@ func _on_tech_unlocked(id: String) -> void:
 	if ResourceSys.team != 0: return                             # ein Freund hat für seine eigene Kolonie geforscht
 	var new_buildings: Array = []
 	if TechTreeSys.EPOCHS.has(id):
+		if EPOCHE.has(id): _queue.append(id)                       # zuerst: Was ist an der neuen Epoche anders?
 		for bid in (TechTreeSys.EPOCHS[id] as Dictionary).get("unlocks", []):
 			new_buildings.append(str(bid))
 	elif TechTreeSys.NODES.has(id):
@@ -113,6 +131,11 @@ func _show_next() -> void:
 	if _queue.is_empty():
 		hide(); return
 	var bid: String = str(_queue[0])
+	_count_lbl.text = ("noch %d weitere" % (_queue.size() - 1)) if _queue.size() > 1 else ""
+	if EPOCHE.has(bid):
+		var e: Array = EPOCHE[bid]
+		_icon_lbl.text = "🌳"; _title_lbl.text = "Willkommen in der %s!" % BuildingData.zeitalter(int(bid.trim_prefix("EPOCH_"))).replace("Goldene ", "Goldenen ")
+		_summary_lbl.text = e[0]; _tip_lbl.text = "💡 " + str(e[1]); _tip_lbl.visible = true; show(); return
 	var bd: Dictionary = BuildingData.BUILDINGS.get(bid, {})
 	var ex: Dictionary = BuildingExplanations.get_explanation(bid)
 	_icon_lbl.text = str(bd.get("icon", "🏗️"))
@@ -121,7 +144,6 @@ func _show_next() -> void:
 	var tip: String = str(ex.get("tip", ""))
 	_tip_lbl.text = ("💡 " + tip) if tip != "" else ""
 	_tip_lbl.visible = tip != ""
-	_count_lbl.text = ("noch %d weitere" % (_queue.size() - 1)) if _queue.size() > 1 else ""
 	show()
 
 func _on_dismiss() -> void:

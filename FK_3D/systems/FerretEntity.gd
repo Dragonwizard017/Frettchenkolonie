@@ -637,7 +637,8 @@ func _find_construction_site(yard_pos: Vector2) -> BuildingEntity:
 		var d: float = yard_pos.distance_to(Vector2(float(be.tile_x), float(be.tile_y)))
 		if be.btype == "TOWN_HALL": baum = be
 		elif d <= BUILDER_SEARCH_RANGE and _kommt_voran(be): candidates.append(be)
-	if candidates.is_empty(): return baum if baum != null and _kommt_voran(baum) else null
+	if baum != null and (candidates.is_empty() or randi() % 4 == 0) and _kommt_voran(baum): return baum      # jeder vierte Gang gehört dem Baum
+	if candidates.is_empty(): return null
 	return candidates[randi() % candidates.size()]
 
 ## Kann hier gerade jemand etwas tun: bauen oder Material holen, das da ist?
@@ -647,7 +648,16 @@ static func _kommt_voran(site: BuildingEntity) -> bool:
 ## So viel darf für diese Baustelle aus dem Lager. Für den Baum bleibt immer ein Grundstock übrig, sonst stünde der Alltag still.
 static func _verfuegbar(site: BuildingEntity, res: String) -> float:
 	var da: float = float(ResourceSys.resources.get(res, 0.0))
-	return maxf(0.0, da - 30.0 * TechTreeSys.get_epoch()) if site.btype == "TOWN_HALL" else da
+	if site.btype != "TOWN_HALL": return da
+	# v16.52: von Barren, Stahl und Maschinen bleibt nur wenig zurück. Vorher blieben immer 90 Barren liegen, und der Baum bekam nie welche.
+	return maxf(0.0, da - baum_grundstock(res))
+
+## So viel lässt der Baum im Lager: genug für einen Ausbau in dieser Epoche. Sonst reichte es neben der goldenen Krone nie für die
+## Maschinenfabrik, und ohne Maschinen wird die Krone nicht fertig.
+static func baum_grundstock(res: String) -> float:
+	if res in ["IRON_BARS", "STEEL", "MACHINES"]: return 6.0
+	var ep: int = TechTreeSys.get_epoch(); var k: Dictionary = (BuildingData.AUSBAU.get(ep, {}) as Dictionary).get("costs", {})
+	return maxf(30.0 * ep, float(k.get(res, 0.0)))
 
 ## Feature (v11.0): entscheidet, ob ein Bau-Frettchen jetzt los soll, um
 ## fehlendes Material vom nächsten Lagerhaus zu holen, oder ob es lieber an
@@ -822,6 +832,7 @@ func _update_warehouse_work(dt: float, wh: BuildingEntity, wh_pos: Vector2) -> v
 ## nur innerhalb ihres Bezirks ab" (Nutzeranfrage), analog zu Timberborns
 ## getrennten Lager-Netzwerken pro Distrikt.
 func _find_site_needing_materials(from_pos: Vector2, wh: BuildingEntity) -> BuildingEntity:
+	var baum_zuerst: bool = randi() % 4 == 0               # jeder vierte Gang gehört dem Baum
 	var best: BuildingEntity = null
 	var best_d: float = INF
 	for b in BuildingSys.get_construction_sites():
@@ -829,7 +840,7 @@ func _find_site_needing_materials(from_pos: Vector2, wh: BuildingEntity) -> Buil
 		if be.is_fully_supplied() or not _kommt_voran(be): continue
 		if not DistrictSys.are_linked(wh.district_id, be.district_id): continue
 		var d: float = from_pos.distance_to(Vector2(float(be.tile_x), float(be.tile_y)))
-		if be.btype == "TOWN_HALL": d += 1000.0                # erst die anderen Baustellen
+		if be.btype == "TOWN_HALL": d += -1000.0 if baum_zuerst else 1000.0                # sonst erst die anderen Baustellen
 		elif d > get_warehouse_search_range(): continue
 		if d < best_d: best_d = d; best = be
 	return best
@@ -850,8 +861,10 @@ func _find_building_to_collect(from_pos: Vector2, wh: BuildingEntity) -> Buildin
 		if wh.storage_filter != "" and not be.local_storage.has(wh.storage_filter): continue
 		if not DistrictSys.are_linked(wh.district_id, be.district_id): continue
 		var d: float = from_pos.distance_to(Vector2(float(be.tile_x), float(be.tile_y)))
-		if d <= get_warehouse_search_range() and d < best_d:
-			best_d = d; best = be
+		if d > get_warehouse_search_range(): continue
+		for r in be.local_storage:                                       # v16.52: zuerst holen, was im Lager knapp ist
+			if float(be.local_storage[r]) >= 5.0 and float(ResourceSys.resources.get(r, 0.0)) < 25.0 * TechTreeSys.get_epoch(): d -= 1000.0; break
+		if d < best_d: best_d = d; best = be
 	return best
 
 func _node_still_valid(world: Array) -> bool:

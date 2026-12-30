@@ -61,6 +61,19 @@ func _ready() -> void:
 		for t in ["Ton", "Grafik", "Steuerung", "Spiel"]:
 			pm._show_tab(t); await snap("m_set_" + t)
 		GameState.toggle_pause(); GameState.dev_all_buildings = false
+	if on.call("auftraege"):                                              # Freddys Aufträge je Kapitel und die Karte zur neuen Epoche
+		for k in GoalSys.CHAPTERS.size():
+			GoalSys.finished = false; GoalSys.completed = {}; GoalSys.chapter = k; ui.get_node("GoalPanel").call("_refresh"); await snap("auftraege_%d" % (k + 1), 4)
+		TouchControlsSettings.enabled = true; ui.get_node("TouchOverlay").show(); await snap("auftraege_touch", 6)
+		TouchControlsSettings.enabled = false; ui.get_node("TouchOverlay").hide()
+		var karte: Control = null
+		for c in ui.get_children(): if c.get_script() != null and str(c.get_script().resource_path).ends_with("UnlockExplainer.gd"): karte = c
+		for e in ["EPOCH_2", "EPOCH_5"]: karte._queue = [e, "SAWMILL"]; karte._show_next(); await snap("karte_" + e, 4)
+		karte._queue = []; karte.hide()
+		var baum: BuildingEntity = BuildingSys.hauptbaum(); BuildingSys.ausbauen(baum)      # wächst gerade: Knopf, Auftrag und Infofenster nennen die Ware, die fehlt
+		for r in baum.costs: baum.delivered_resources[r] = float(baum.costs[r]) * (0.3 if r == baum.costs.keys()[-1] else 1.0)
+		gc.call("_select_tile", baum.tile_x, baum.tile_y); ui.get_node("BuildMenu").refresh(); ui.get_node("GoalPanel").call("_refresh"); await snap("baum_waechst", 6)
+		GameState.building_deselected.emit(); gc.renderer.selected_building = null
 	if on.call("info"):
 		for b in BuildingSys.buildings:
 			if b.id == "SMELTER": gc.call("_select_tile", b.tile_x, b.tile_y)
