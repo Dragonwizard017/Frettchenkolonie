@@ -15,9 +15,11 @@ import gen_gebaeude as G
 from gen_gebaeude import busch, dreh, fahne, fass, fenster, feuer, kegeldach, kiste, korb, laterne, mit, runde, schwing, stamm, zahnrad
 
 PAL.update({"M_Rinde": "8E6444", "M_Laub": "6FA04A", "M_Laub2": "84B357", "M_Laub3": "558A41", "M_Marmor": "F3EEE2", "M_Gold": "F0BE45",
-            "M_Kupfer": "6FB39B", "M_Tuch": "EAD7AE", "M_Schiefer": "5F6E7C", "M_Back": "B4583F", "M_Messing": "D9A441"})
+            "M_Kupfer": "6FB39B", "M_Tuch": "EAD7AE", "M_Schiefer": "5F6E7C", "M_Back": "B4583F", "M_Messing": "D9A441",
+            "M_Stroh": "E3C169", "M_Blech": "93A3AB", "M_Rohr": "C77B4A", "M_Mauer": "BBB09E", "M_Quader": "DDD3C0", "M_Dampf": "F4F1EA", "M_Rund": "A8744A"})
 STRUKTUR.update({"M_Rinde": ("holz", 0.7), "M_Laub": ("nadeln", 0.6), "M_Laub2": ("nadeln", 0.6), "M_Laub3": ("nadeln", 0.6), "M_Marmor": ("putz", 0.6),
-                 "M_Tuch": ("putz", 1.0), "M_Schiefer": ("dach", 1.3), "M_Back": ("stein", 1.3), "M_Kupfer": ("dach", 1.1)})
+                 "M_Tuch": ("putz", 1.0), "M_Schiefer": ("dach", 1.3), "M_Back": ("stein", 1.3), "M_Kupfer": ("dach", 1.1),
+                 "M_Stroh": ("dach", 1.7), "M_Mauer": ("stein", 1.05), "M_Quader": ("putz", 0.8), "M_Rund": ("holz", 0.9)})
 P = math.pi
 
 

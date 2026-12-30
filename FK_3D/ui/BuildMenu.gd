@@ -254,6 +254,7 @@ func _kosten(e: String) -> Dictionary:
 
 ## Auf welcher Stufe wird gerade gebaut? Höchstens so weit wie die Epoche.
 func _stufe() -> int: return clampi(GameState.baustufe, 1, TechTreeSys.get_epoch())
+func _stufe_von(e: String) -> int: return maxi(_stufe(), BuildingData.start_stufe(e))
 func _kennung(e: String) -> String: return BuildingData.kennung(e, _stufe())
 
 ## Karte ganz links: ein Klick wählt die nächste Stufe, nach der höchsten geht es wieder von vorn los.
@@ -363,7 +364,8 @@ func _karte(e: String) -> Button:
 	vb.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 4)
 	vb.add_theme_constant_override("separation", 0); btn.add_child(vb)
 	var pfad: String = "res://assets/build_icons/%s.png" % (e if werkzeug else BuildingData.aussehen(e, _stufe()))
-	if not werkzeug and not ResourceLoader.exists(pfad): pfad = "res://assets/build_icons/%s.png" % e
+	if not werkzeug and ResourceLoader.exists("res://assets/build_icons/%s_%d.png" % [e, _stufe_von(e)]): pfad = "res://assets/build_icons/%s_%d.png" % [e, _stufe_von(e)]
+	elif not werkzeug and not ResourceLoader.exists(pfad): pfad = "res://assets/build_icons/%s.png" % e
 	if not werkzeug and ResourceLoader.exists(pfad):
 		var bild := TextureRect.new(); bild.texture = load(pfad)
 		bild.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; bild.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED

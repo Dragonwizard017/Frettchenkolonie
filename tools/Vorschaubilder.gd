@@ -1,5 +1,7 @@
 extends Node
-## Rendert je Gebäude ein Vorschaubild für die Bauleiste (assets/build_icons/<ID>.png, durchsichtiger Grund).
+## Rendert je Gebäude ein Vorschaubild für die Bauleiste (assets/build_icons/<ID>.png, durchsichtiger Grund). HOUSE_4 = Stufe 4 aus assets/stufen/.
+func _init() -> void: RenderingServer.render_loop_enabled = false      # geht auch bei ausgeschaltetem Bildschirm
+
 ## Fenstermodus (nicht headless): godot --path . res://_t/Vorschaubilder.tscn -- /zielordner [ID ...]
 const GROESSE: int = 176
 
@@ -17,7 +19,8 @@ func _ready() -> void:
 	var kam := Camera3D.new(); kam.projection = Camera3D.PROJECTION_ORTHOGONAL; vp.add_child(kam)
 	kam.position = Vector3(6, 6.2, 9) * 2.0; kam.look_at_from_position(kam.position, Vector3.ZERO); kam.current = true
 	for id in ids:
-		var m: Node3D = (WorldRenderer3D.BUILDING_MODEL_OVERRIDES[id]["scene"] as PackedScene).instantiate(); vp.add_child(m)
+		var stufe: String = "res://assets/stufen/%s.glb" % id
+		var m: Node3D = StufenModelle.laden(stufe) if ResourceLoader.exists(stufe) else (load(WorldRenderer3D.BUILDING_MODEL_OVERRIDES[id]["scene"]) as PackedScene).instantiate(); vp.add_child(m)
 		# Modell in Kamerarichtung ausmessen, damit jedes Bild gleich gut gefüllt ist
 		var lo := Vector2.INF; var hi := -Vector2.INF
 		for mi in m.find_children("*", "MeshInstance3D", true, false):
@@ -28,8 +31,7 @@ func _ready() -> void:
 		var mitte: Vector2 = (lo + hi) * 0.5
 		m.position -= kam.global_basis.x * mitte.x + kam.global_basis.y * mitte.y
 		kam.size = maxf(hi.x - lo.x, hi.y - lo.y) * 1.02
-		for i in 3: await get_tree().process_frame
-		await RenderingServer.frame_post_draw
+		for i in 3: await get_tree().process_frame; RenderingServer.force_draw(false, 0.05)
 		var img: Image = vp.get_texture().get_image()
 		var rand: Rect2i = img.get_used_rect()      # auf den sichtbaren Teil zuschneiden, quadratisch, Modell unten
 		var k: int = maxi(rand.size.x, rand.size.y) + 4

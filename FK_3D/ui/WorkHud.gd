@@ -32,9 +32,10 @@ func _reihe(text: String) -> ProgressBar:
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; b.size_flags_vertical = Control.SIZE_SHRINK_CENTER; _balken.add_child(b)
 	return b
 
-func zeigen(spiel: WorkGame, ware: String) -> void:
+## wechsel: Es gibt noch andere Fassungen dieses Spiels ([G])
+func zeigen(spiel: WorkGame, ware: String, wechsel: bool = false) -> void:
 	_spiel = spiel
-	_titel.text = TouchControlsSettings.text("%s %s   ·   [H] %s   ·   [ESC] abbrechen" % [WorkRewards.zeichen(ware), WorkGame.TAETIGKEIT[ware], "selbst spielen" if spiel.vorfuehrung else "vormachen"])
+	_titel.text = TouchControlsSettings.text("%s %s   ·   [H] %s%s   ·   [ESC] abbrechen" % [WorkRewards.zeichen(ware), spiel.titel(), "selbst spielen" if spiel.vorfuehrung else "vormachen", "   ·   [G] andere Fassung" if wechsel else ""])
 	_balken.visible = true; _hilfe.visible = true
 	_meldung.add_theme_color_override("font_color", UITheme.C_TEXT)
 	stand(); show()

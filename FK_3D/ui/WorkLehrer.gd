@@ -37,8 +37,8 @@ func _ready() -> void:
 	_liste = VBoxContainer.new(); _liste.add_theme_constant_override("separation", 4); v.add_child(_liste)
 	_fuss = UITheme.lbl("", "Muted"); v.add_child(_fuss)
 
-func zeigen(ware: String, vormachen: bool) -> void:
-	_an = WorkAnleitung.ALLE[ware]; _z = Vector2.ZERO; _tempo = Vector2.ZERO; _druck = 0.0; _jetzt = false
+func zeigen(anleitung: Dictionary, vormachen: bool) -> void:
+	_an = anleitung; _z = Vector2.ZERO; _tempo = Vector2.ZERO; _druck = 0.0; _jetzt = false
 	for r in _reihen: (r[1] as Control).queue_free()
 	_reihen = []
 	for s in _an["s"]:

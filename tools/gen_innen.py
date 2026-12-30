@@ -19,7 +19,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gen_gebaeude as gb  # noqa: E402
 import klein  # noqa: E402
 from gen_gebaeude import bogen, busch, fass, fels, feuer, kiste, korb, laterne, runde, sack, schwing, zahnrad  # noqa: E402
-from gen_modelle import ball, box, ecken_schatten, finish, g, join_static, lathe, mesh, rod, roof, write  # noqa: E402
+from gen_modelle import PAL, STRUKTUR, ball, box, ecken_schatten, finish, g, join_static, lathe, mesh, rod, roof, write  # noqa: E402
 
 MASS = 2.2                       # wie DoorPortal.MASS im Spiel
 TUER_R, TUER_H = 0.23, 0.37      # Oeffnung draussen: halbe Breite und Hoehe bis zum Bogenansatz
@@ -69,6 +69,18 @@ def stange(r, l, pos, material, achse="y", seiten=8, bevel=0.0, rot=(0, 0, 0)):
     return lathe([(0, -l / 2), (r, -l / 2), (r, l / 2), (0, l / 2)], pos, material, seiten, bevel, rot=rot)
 
 
+def rolle(r, m):
+    """Material der Huelle mit seiner Aufgabe im Namen (w Wand, s Sockel, d Dach, b Balken, f Boden, r Fensterrahmen): Hw_M_Wand sieht aus wie M_Wand,
+    das Spiel darf es aber je Ausbaustufe gegen Stein, Backstein oder Marmor tauschen (rendering/InteriorStil.gd)."""
+    if m is None or m == "M_Scheibe" or m[0] == "H":
+        return m
+    n = "H%s_%s" % (r, m)
+    PAL[n] = PAL[m]
+    if m in STRUKTUR:
+        STRUKTUR[n] = STRUKTUR[m]
+    return n
+
+
 # ── Huelle ──────────────────────────────────────────────────────────────────
 
 def bogen_punkte(r, h, n=12):
@@ -107,14 +119,15 @@ def wand_mit_tuer(b, h, z, dicke, material, r=TUER_R * MASS + 0.05, ha=TUER_H * 
     for s in (-1, 1):
         kol((s * (b / 2 + r) / 2, h / 2, z + dicke / 2), (b / 2 - r, h, dicke))
     kol((0, (h + ha + r) / 2, z + dicke / 2), (2 * r, h - ha - r, dicke))
-    bogen_ring(TUER_R * MASS + 0.012, TUER_R * MASS + 0.20, ha, z - 0.10, z + 0.02, "M_Balken", 0.035)
+    bogen_ring(TUER_R * MASS + 0.012, TUER_R * MASS + 0.20, ha, z - 0.10, z + 0.02, rolle("b", "M_Balken"), 0.035)
     for s in (-1, 1):                                                   # Fachwerk verdeckt die Naht zwischen Sturz und Wand
-        box((0.15, h - ha - 0.05, 0.10), (s * r, (h + ha + 0.05) / 2, z - 0.02), "M_Balken", 0.03, 1, teilen=2)
-    box((2 * r, 0.14, 0.10), (0, ha + r + 0.32, z - 0.02), "M_Balken", 0.03, 1)
+        box((0.15, h - ha - 0.05, 0.10), (s * r, (h + ha + 0.05) / 2, z - 0.02), rolle("b", "M_Balken"), 0.03, 1, teilen=2)
+    box((2 * r, 0.14, 0.10), (0, ha + r + 0.32, z - 0.02), rolle("b", "M_Balken"), 0.03, 1)
     anker("Tuer", (0, 0, z))
 
 
 def boden(b, t, material="M_Diele", breite=0.46):
+    material = rolle("f", material)
     n = round(t / breite)
     for i in range(n):                                                  # Dielen laufen quer zur Blickrichtung, versetzt gestossen
         z = -t / 2 + t * (i + 0.5) / n
@@ -130,6 +143,7 @@ def boden(b, t, material="M_Diele", breite=0.46):
 
 
 def steinboden(b, t, material="M_Platte", s=0.9):
+    material = rolle("f", material)
     nx, nz = round(b / s), round(t / s)
     for i in range(nx):
         for k in range(nz):
@@ -153,6 +167,8 @@ def giebel(t, y0, y1, x, dicke, material):
 def huelle(b, t, h, first, wand="M_Wand", sockel="M_Holz", dach="M_Holz", sockelhoehe=0.95, binder=3):
     """Raum mit Satteldach (First entlang x): Waende, Sockel aus Brettern, Balken, offener Dachstuhl."""
     d = 0.3
+    wand, sockel, dach = rolle("w", wand), rolle("s", sockel), rolle("d", dach)
+    anker("Huelle", (0, h, 0), 0, (b, first, t))                       # Masse fuer den Schmuck der Ausbaustufen
     box((b + 2 * d, h, d), (0, h / 2, -t / 2 - d / 2), wand, 0, 1, teilen=4)
     kol((0, h / 2, -t / 2 - d / 2), (b + 2 * d, h, d))
     for s in (-1, 1):
@@ -174,12 +190,12 @@ def huelle(b, t, h, first, wand="M_Wand", sockel="M_Holz", dach="M_Holz", sockel
                 hh = sockelhoehe + random.uniform(-0.03, 0.03)
                 box((0.05, hh, t / n - 0.015), (s * (b / 2 - 0.03), hh / 2, -t / 2 + t * (i + 0.5) / n), sockel, 0.012, 1)
         for s in (-1, 1):
-            box((0.10, 0.09, t), (s * (b / 2 - 0.05), sockelhoehe + 0.04, 0), "M_Balken", 0.025, 1)
-        box((b, 0.09, 0.10), (0, sockelhoehe + 0.04, -t / 2 + 0.05), "M_Balken", 0.025, 1)
+            box((0.10, 0.09, t), (s * (b / 2 - 0.05), sockelhoehe + 0.04, 0), rolle("b", "M_Balken"), 0.025, 1)
+        box((b, 0.09, 0.10), (0, sockelhoehe + 0.04, -t / 2 + 0.05), rolle("b", "M_Balken"), 0.025, 1)
         for s in (-1, 1):
-            box((b / 2 - 0.75, 0.09, 0.10), (s * (b / 4 + 0.375), sockelhoehe + 0.04, t / 2 - 0.05), "M_Balken", 0.025, 1)
+            box((b / 2 - 0.75, 0.09, 0.10), (s * (b / 4 + 0.375), sockelhoehe + 0.04, t / 2 - 0.05), rolle("b", "M_Balken"), 0.025, 1)
     for s in (-1, 1):                                                   # Balken auf der Mauerkrone schliesst die Fuge zum Dach
-        box((b + 0.2, 0.30, 0.26), (0, h + 0.06, s * (t / 2 + 0.03)), "M_Balken", 0.04, 1, teilen=2)
+        box((b + 0.2, 0.30, 0.26), (0, h + 0.06, s * (t / 2 + 0.03)), rolle("b", "M_Balken"), 0.04, 1, teilen=2)
     # Dach von innen: Bretter unter dem Dach, Sparren, Binder mit Streben
     w = math.degrees(math.atan2(first - h, t / 2))
     lang = math.hypot(first - h, t / 2)
@@ -188,19 +204,19 @@ def huelle(b, t, h, first, wand="M_Wand", sockel="M_Holz", dach="M_Holz", sockel
         for i in range(n):
             q = (i + 0.5) / n
             box((b + 0.5, 0.06, lang / n + 0.01), (0, h + (first - h) * q + 0.10, s * t / 2 * (1 - q)), dach, 0.01, 1, rot=(s * w, 0, 0), teilen=2)
-    box((b + 0.3, 0.22, 0.20), (0, first - 0.05, 0), "M_Balken", 0.04)
+    box((b + 0.3, 0.22, 0.20), (0, first - 0.05, 0), rolle("b", "M_Balken"), 0.04)
     for i in range(binder):
         x = -b / 2 + b * (i + 0.5) / binder if binder > 1 else 0
         for s in (-1, 1):
-            box((0.18, 0.18, lang + 0.1), (x, (h + first) / 2 - 0.04, s * t / 4), "M_Balken", 0.035, rot=(s * w, 0, 0))
-            box((0.13, 0.13, (first - h) * 0.85), (x, h + (first - h) * 0.32, s * t * 0.13), "M_Balken", 0.03, rot=(-s * 48, 0, 0))
-        box((0.22, 0.24, t + 0.1), (x, h, 0), "M_Balken", 0.04)
-        box((0.16, first - h, 0.16), (x, (h + first) / 2, 0), "M_Balken", 0.035)
+            box((0.18, 0.18, lang + 0.1), (x, (h + first) / 2 - 0.04, s * t / 4), rolle("b", "M_Balken"), 0.035, rot=(s * w, 0, 0))
+            box((0.13, 0.13, (first - h) * 0.85), (x, h + (first - h) * 0.32, s * t * 0.13), rolle("b", "M_Balken"), 0.03, rot=(-s * 48, 0, 0))
+        box((0.22, 0.24, t + 0.1), (x, h, 0), rolle("b", "M_Balken"), 0.04)
+        box((0.16, first - h, 0.16), (x, (h + first) / 2, 0), rolle("b", "M_Balken"), 0.035)
         for s in (-1, 1):
-            box((0.20, h, 0.14), (x, h / 2, s * (t / 2 - 0.07)), "M_Balken", 0.035) if s < 0 or abs(x) > 1.0 else None
+            box((0.20, h, 0.14), (x, h / 2, s * (t / 2 - 0.07)), rolle("b", "M_Balken"), 0.035) if s < 0 or abs(x) > 1.0 else None
     for sx in (-1, 1):
         for sz in (-1, 1):
-            box((0.24, h, 0.24), (sx * (b / 2 - 0.10), h / 2, sz * (t / 2 - 0.10)), "M_Balken", 0.045)
+            box((0.24, h, 0.24), (sx * (b / 2 - 0.10), h / 2, sz * (t / 2 - 0.10)), rolle("b", "M_Balken"), 0.045)
 
 
 # ── Einrichtung ─────────────────────────────────────────────────────────────
@@ -212,10 +228,10 @@ def an_wand(seite, b, t, pos, f):
 
 
 def innenfenster(y=1.75, b=0.9, h=1.1, blumen=True):
-    box((b + 0.24, h + 0.24, 0.12), (0, y, 0.04), "M_Hellholz", 0.035)
+    box((b + 0.24, h + 0.24, 0.12), (0, y, 0.04), rolle("r", "M_Hellholz"), 0.035)
     box((b, h, 0.10), (0, y, 0.07), "M_Scheibe", 0.02, 1)
-    box((0.06, h, 0.05), (0, y, 0.13), "M_Hellholz", 0.012, 1)
-    box((b, 0.06, 0.05), (0, y + h * 0.12, 0.13), "M_Hellholz", 0.012, 1)
+    box((0.06, h, 0.05), (0, y, 0.13), rolle("r", "M_Hellholz"), 0.012, 1)
+    box((b, 0.06, 0.05), (0, y + h * 0.12, 0.13), rolle("r", "M_Hellholz"), 0.012, 1)
     box((b + 0.36, 0.08, 0.30), (0, y - h / 2 - 0.14, 0.13), "M_Holz", 0.025)
     if blumen:
         lathe([(0.07, 0), (0.10, 0.15), (0.115, 0.15), (0.115, 0.19), (0, 0.17)], (b * 0.28, y - h / 2 - 0.10, 0.15), "M_Ton", 9)
@@ -618,10 +634,10 @@ def kristall(x, y, z, r, m="M_Kristall", grad=0, neig=0):
 def stuetze(z, b=5.6, h=2.75):
     """Tuerstock im Stollen: zwei Pfosten, Balken, Streben."""
     for s in (-1, 1):
-        stange(0.15, h, (s * b / 2, h / 2, z), "M_Balken", "y", 10, 0.03, rot=(0, 0, s * 3))
-        stange(0.10, 1.1, (s * (b / 2 - 0.42), h - 0.40, z), "M_Balken", "y", 8, 0.02, rot=(0, 0, -s * 46))
+        stange(0.15, h, (s * b / 2, h / 2, z), rolle("b", "M_Balken"), "y", 10, 0.03, rot=(0, 0, s * 3))
+        stange(0.10, 1.1, (s * (b / 2 - 0.42), h - 0.40, z), rolle("b", "M_Balken"), "y", 8, 0.02, rot=(0, 0, -s * 46))
         lathe([(0.20, 0), (0.20, 0.12)], (s * b / 2, 0.0, z), "M_Stein", 10, 0.02)
-    rod(0.17, b + 0.9, (0, h + 0.08, z), "M_Balken", "x", 10, 0.03)
+    rod(0.17, b + 0.9, (0, h + 0.08, z), rolle("b", "M_Balken"), "x", 10, 0.03)
 
 
 def stollen(b, t, h, wand="M_FelsDunkel", brocken="M_Fels", weg="M_Erde"):
