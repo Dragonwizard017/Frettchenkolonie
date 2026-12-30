@@ -75,6 +75,8 @@ const STUFEN_KIT: String = "res://assets/innen/requisiten_stufen.glb"
 const ERNTE_KIT: String = "res://assets/innen/requisiten_ernte.glb"
 const METALL_KIT: String = "res://assets/innen/requisiten_metall.glb"
 const EISEN_KIT: String = "res://assets/innen/requisiten_eisen.glb"
+const FEST_KIT: String = "res://assets/innen/requisiten_fest.glb"
+const ALT_KIT: String = "res://assets/innen/requisiten_abschluss.glb"
 ## Gebäude -> [Datei, Teil, Größe, Drehung, Höhe]
 const ERINNERUNG: Dictionary = {
 	"LUMBERJACK": [STUFEN_KIT, "Holzaxt", 0.9, 0.7, -0.02],
@@ -89,6 +91,13 @@ const ERINNERUNG: Dictionary = {
 	"HUNTER_HUT": ["res://assets/innen/requisiten_dorf.glb", "Pfeil", 0.8, 0.5, 0.0],
 	"WATER_TOWER": ["res://assets/innen/requisiten.glb", "Eimer", 0.8, 0.1, 0.0],
 	"FOOD_STORE": ["res://assets/innen/requisiten.glb", "Laib", 0.75, 0.1, -0.03],
+	"HOUSE": [FEST_KIT, "Strumpf", 0.95, 0.15, 0.10],
+	"STORAGE": [FEST_KIT, "Packkiste", 0.85, 0.0, -0.05],
+	"TAVERN": ["res://assets/innen/requisiten.glb", "Schale", 1.1, 0.1, -0.03],
+	"BATHHOUSE": [ERNTE_KIT, "Blechente", 0.7, 0.0, -0.09],
+	"THEATER": [ALT_KIT, "Tanzpuppe_0", 0.45, 0.1, -0.10],
+	"NURSERY": [ALT_KIT, "Socke", 0.9, 0.2, 0.0],
+	"RESEARCH_HUT": ["res://assets/innen/requisiten.glb", "Kolben", 1.0, 0.1, -0.08],
 	"IRON_MINE": ["res://assets/innen/requisiten.glb", "Hacke", 0.7, 0.5, 0.0],
 	"COAL_MINE": [EISEN_KIT, "Kohlebrocken", 1.5, 0.2, 0.0],
 	"SMELTER": [EISEN_KIT, "Tiegel", 0.6, 0.1, 0.0],
@@ -138,6 +147,14 @@ const ANDENKEN: Dictionary = {
 	"WHEAT": [ERNTE_KIT, "Strohfrettchen", 0.85, 0.0, "Strohfrettchen"],
 	"MEAT": [ERNTE_KIT, "Goldscheibe", 0.95, 0.0, "Goldene Scheibe"],
 	"PUMP": [ERNTE_KIT, "Riesenradmodell", 0.85, 0.0, "Kleines Wasserriesenrad"],
+	"PACK": [FEST_KIT, "Goldkiste", 0.95, 0.0, "Goldene Kiste"],
+	"DANCE": [FEST_KIT, "Discotisch", 0.95, 0.0, "Kleine Discokugel"],
+	"BATH": [FEST_KIT, "Goldente", 0.95, 0.0, "Goldene Badeente"],
+	"HIDE": [FEST_KIT, "Goldsocke", 0.95, 0.0, "Goldene Socke"],
+	"SPOT": [FEST_KIT, "Schattenmaske", 0.95, 0.0, "Schattenbild"],
+	"CRADLE": [FEST_KIT, "Goldschaf", 0.95, 0.0, "Goldenes Schäfchen"],
+	"SCIENCE": [FEST_KIT, "Kreiselmodell", 0.95, 0.0, "Modell der Funkenmaschine"],
+	"STARS": [FEST_KIT, "Kometglas", 0.95, 0.0, "Kleiner Komet"],
 	"IRON": [METALL_KIT, "Leuchtdruse", 0.95, 0.0, "Leuchtende Kristalldruse"],
 	"COAL": [METALL_KIT, "Grubendiamant", 0.95, 0.0, "Grubendiamant"],
 	"IRON_BARS": [METALL_KIT, "Glockenstuhl", 0.9, 0.0, "Goldene Glocke"],

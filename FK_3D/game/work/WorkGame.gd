@@ -5,7 +5,7 @@ extends Node3D
 
 signal klang(name: String, hoehe: float)
 
-const REQUISITEN: Array = ["res://assets/innen/requisiten.glb", "res://assets/innen/requisiten_dorf.glb", "res://assets/innen/requisiten_eisen.glb", "res://assets/innen/requisiten_abschluss.glb", "res://assets/innen/requisiten_stufen.glb", "res://assets/innen/requisiten_ernte.glb", "res://assets/innen/requisiten_metall.glb"]
+const REQUISITEN: Array = ["res://assets/innen/requisiten.glb", "res://assets/innen/requisiten_dorf.glb", "res://assets/innen/requisiten_eisen.glb", "res://assets/innen/requisiten_abschluss.glb", "res://assets/innen/requisiten_stufen.glb", "res://assets/innen/requisiten_ernte.glb", "res://assets/innen/requisiten_metall.glb", "res://assets/innen/requisiten_fest.glb"]
 const SPIELE: Dictionary = {
 	"PLANKS": "res://game/work/SawGame.gd",
 	"STEW": "res://game/work/StewGame.gd",
@@ -65,6 +65,15 @@ const FASSUNGEN: Dictionary = {
 	"COOKED_MEAT": {4: "res://game/work/stufen/BratenLasur.gd"},
 	"WHEAT": {3: "res://game/work/stufen/WeizenMuehle.gd", 4: "res://game/work/stufen/WeizenDresch.gd", 5: "res://game/work/stufen/WeizenStroh.gd"},
 	"MEAT": {4: "res://game/work/stufen/JagdEnten.gd", 5: "res://game/work/stufen/JagdRinge.gd"},
+	"PACK": {3: "res://game/work/stufen/LagerWaage.gd", 5: "res://game/work/stufen/LagerPaare.gd"},
+	"DANCE": {4: "res://game/work/stufen/TanzStopp.gd", 5: "res://game/work/stufen/TanzDisco.gd"},
+	"BATH": {4: "res://game/work/stufen/BadBlasen.gd", 5: "res://game/work/stufen/BadRutsche.gd"},
+	"HIDE": {3: "res://game/work/stufen/SockenPaar.gd", 5: "res://game/work/stufen/SockenLampe.gd"},
+	"SPOT": {5: "res://game/work/stufen/BuehneSchatten.gd"},
+	"CRADLE": {5: "res://game/work/stufen/WiegeSchaf.gd"},
+	"SCIENCE": {2: "res://game/work/stufen/WissenFarben.gd", 3: "res://game/work/stufen/WissenSpiegel.gd", 4: "res://game/work/stufen/WissenMikro.gd", 5: "res://game/work/stufen/WissenKreisel.gd"},
+	"STARS": {5: "res://game/work/stufen/SterneKomet.gd"},
+	"RINGS": {3: "res://game/work/stufen/FestEierlauf.gd", 5: "res://game/work/stufen/FestLukas.gd"},
 	"IRON": {4: "res://game/work/stufen/ErzMaulwurf.gd", 5: "res://game/work/stufen/ErzSpiegel.gd"},
 	"COAL": {4: "res://game/work/stufen/KohleKorb.gd", 5: "res://game/work/stufen/KohleFahrt.gd"},
 	"IRON_BARS": {4: "res://game/work/stufen/BarrenKugel.gd", 5: "res://game/work/stufen/BarrenGlocke.gd"},

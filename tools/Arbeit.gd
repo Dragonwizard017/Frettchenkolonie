@@ -197,9 +197,7 @@ func _fassungen_im_raum() -> void:
 		if im.spiel.get("gesammelt") != null: im.spiel.set("gesammelt", 999)
 		if im.spiel.get("_mess") != null: im.spiel.set("_mess", 1.0)
 		im.spiel.fertig = true
-		for i in 600:
-			await get_tree().process_frame
-			if not im.arbeitet(): break
+		await _bis_ende(im)
 		ok(not im.arbeitet(), "%s: Spiel endet" % w)
 		if st < 5: im._wechseln(false); continue
 		if InteriorStil.ANDENKEN.has(w):
@@ -224,9 +222,7 @@ func _fassungen_am_haus(w: String) -> void:
 	for i in alle.size(): taste(KEY_G); await get_tree().process_frame; await get_tree().process_frame; weg.append(im.spiel.fassung)
 	ok(weg == alle + [alle[0]], "%s am Haus: G geht reihum %s" % [w, str(weg)])
 	im.spiel.fertig = true
-	for i in 600:
-		await get_tree().process_frame
-		if not im.arbeitet(): break
+	await _bis_ende(im)
 	ok(not im.arbeitet() and im._feld == null, "%s am Haus: Spiel endet und ist abgeräumt" % w)
 
 func _hin_und_los(id: String, w: String) -> void:
@@ -653,7 +649,7 @@ func _vorspielen(im: InteriorManager, w: String, datei: String = "") -> void:
 	if datei == "": datei = w
 	var vor: float = bestand(w); var fertig_: bool = false; var bilder: int = 0
 	get_viewport().disable_3d = not film
-	for i in 1400:
+	for i in 3000:
 		if im.spiel != null and im._gleiten >= 1.0 and im._nachlauf == 0.0:
 			var g: Array = gut(im.spiel, w)
 			im._zeiger = im._zeiger.lerp(g[0], 0.35) if w not in ["COOKED_MEAT", "WATER", "PUMP"] else g[0]; im._druck = bool(g[1])
@@ -669,3 +665,8 @@ func _vorspielen(im: InteriorManager, w: String, datei: String = "") -> void:
 				await bild("%s_9" % datei)
 		if not im.arbeitet(): break
 	ok(fertig_ and not im.arbeitet(), "%s: gespielt und beendet" % w)
+
+## Nach Zeit warten, nicht nach Bildern: Ohne Fenster laufen die Bilder viel schneller als die Uhr.
+func _bis_ende(im: InteriorManager) -> void:
+	var bis: int = Time.get_ticks_msec() + 15000
+	while im.arbeitet() and Time.get_ticks_msec() < bis: await get_tree().process_frame
