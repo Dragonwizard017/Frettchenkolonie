@@ -609,7 +609,8 @@ func _im_raum(id: String, w: String) -> void:
 		im._wechseln(true)
 	var k: Vector3 = (im.raum.anker["Kamera_" + w] as Transform3D).origin
 	var ziel: Vector3 = (im.raum.anker["Arbeit_" + w] as Transform3D).origin
-	p.global_position = im.raum.global_transform * Vector3(k.x, 0.02, k.z)
+	var boden: float = floorf(k.y / BaumRaum.HOCH) * BaumRaum.HOCH if im.raum is BaumRaum else 0.0      # die Ratsstube liegt im ersten Stock
+	p.global_position = im.raum.global_transform * Vector3(k.x, boden + 0.02, k.z)
 	p.rotation.y = atan2(-(ziel.x - k.x), -(ziel.z - k.z))
 	for i in 4: await get_tree().process_frame
 	ok(im.ziel_ware() == w, "%s: Arbeitsplatz gefunden (%s)" % [w, im.hinweis()])
