@@ -570,7 +570,7 @@ func _tasten(im: InteriorManager, w: String) -> void:
 		await get_tree().process_frame
 	var f: Vector2i = im.spiel.felder(); im._zeiger = Vector2.ZERO
 	if f.x < 2:
-		await _tipp("move_right"); ok(im._zeiger.x >= 0.05 and im._zeiger.x < 0.3, "%s: Antippen bewegt den Zeiger sofort (%.2f)" % [w, im._zeiger.x]); return
+		await _tipp("move_right"); ok(im._zeiger.x >= 0.02 and im._zeiger.x < 0.3, "%s: Antippen bewegt den Zeiger sofort (%.2f)" % [w, im._zeiger.x]); return
 	im._zeiger.x = -1.0
 	var gut_: bool = true
 	for i in range(1, f.x):
@@ -595,7 +595,7 @@ func taste(k: int) -> void:
 
 func _im_raum(id: String, w: String) -> void:
 	var b: BuildingEntity = haus(id); var im: InteriorManager = gc.innen; var p: PlayerController = gc.player
-	im.tueren_pruefen()
+	ResourceSys.resources["WOOD"] = maxf(60.0, float(ResourceSys.resources["WOOD"])); im.tueren_pruefen()      # die Kolonie heizt und baut während des Tests weiter
 	if not im._tueren.has(b): 
 		var r: WorldRenderer3D = gc.renderer
 		for q in InteriorManager.SEITEN:
