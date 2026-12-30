@@ -759,7 +759,7 @@ func _tasten(dt: float) -> void:
 			var weiter: bool = neu != 0 or (vor >= 0.32 and floorf((vor - 0.32) / 0.14) != floorf((vor + dt - 0.32) / 0.14))
 			if weiter: _zeiger[achse] = clampf(roundf((_zeiger[achse] + 1.0) * 0.5 * (n - 1)) + r, 0.0, n - 1.0) / (n - 1.0) * 2.0 - 1.0
 		else:
-			_zeiger[achse] = clampf(_zeiger[achse] + r * spiel.tasten_tempo * ((0.05 if neu != 0 else 0.0) + dt * lerpf(1.4, 2.6, minf(1.0, vor / 0.4))), -1.0, 1.0)
+			_zeiger[achse] += r * spiel.tasten_tempo * (spiel.fein() if achse == 0 else 1.0) * ((0.05 if neu != 0 else 0.0) + dt * lerpf(1.4, 2.6, minf(1.0, vor / 0.4))); _zeiger = spiel.einfangen(_zeiger)
 
 func _abrechnen() -> void:
 	if _lehrer != null: _lehrer.hide()
@@ -834,8 +834,8 @@ func eingabe(e: InputEvent) -> bool:
 		elif _tipp >= 0.0 and _tipp < 14.0: _druck = true; _tipp = -1.0
 		return false                                                      # der GameController zählt die Finger mit
 	if e is InputEventScreenDrag: _tipp += (e as InputEventScreenDrag).relative.length()
-	if e is InputEventMouseMotion: _zeiger += (e as InputEventMouseMotion).relative * Vector2(1, -1) * 0.0032
-	elif e is InputEventScreenDrag: _zeiger += (e as InputEventScreenDrag).relative * Vector2(1, -1) * 0.0045
+	if e is InputEventMouseMotion: _zeiger += (e as InputEventMouseMotion).relative * Vector2(spiel.fein(), -1) * 0.0032
+	elif e is InputEventScreenDrag: _zeiger += (e as InputEventScreenDrag).relative * Vector2(spiel.fein(), -1) * 0.0045
 	elif e is InputEventMouseButton:
 		if (e as InputEventMouseButton).pressed and (e as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT: _druck = true
 	elif e is InputEventKey:
@@ -848,7 +848,7 @@ func eingabe(e: InputEvent) -> bool:
 		elif k.keycode == KEY_G and _nachlauf == 0.0 and _gleiten >= 1.0: _fassung_wechseln()
 		elif k.keycode in [KEY_E, KEY_SPACE, KEY_ENTER]: _druck = true
 	else: return false
-	_zeiger = _zeiger.clamp(-Vector2.ONE, Vector2.ONE)
+	_zeiger = spiel.einfangen(_zeiger)
 	return true
 
 func _fp_anzeige(arbeit: bool) -> void:

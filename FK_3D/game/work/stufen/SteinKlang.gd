@@ -1,7 +1,8 @@
 extends Fassung
-## Stein ab Stufe 2: Klingende Steine. Der Helfer schlägt eine kleine Melodie, du antwortest im selben Takt. Der Block dahinter reißt dabei auf.
+## Stein ab Stufe 2: Dieselben vier Keile, jetzt zu zweit. Der Helfer schlägt eine kleine Melodie auf die Keile, du antwortest im selben Takt. Dabei reißt der Block auf.
 
 const TAKT: float = 0.56
+const OBEN: float = 0.44
 const TON: Array = [0.70, 0.84, 1.0, 1.26]
 const FARBEN: Array = ["7fb7d8", "8ccf8a", "f0c35a", "e58a7a"]
 const FENSTER: float = 0.24
@@ -17,24 +18,23 @@ var _haelften: Array = []
 var _staub: CPUParticles3D = null
 var _spalt: float = 0.0
 
-func titel() -> String: return "Klingende Steine"
+func titel() -> String: return "Singende Keile"
 func felder() -> Vector2i: return Vector2i(4, 0)
-func hilfe() -> String: return "Hör zu, dann bist du dran. Maus oder Pfeiltasten: Stein wählen. [E]: im selben Takt nachschlagen"
+func hilfe() -> String: return "Hör zu, dann bist du dran. Maus oder Pfeiltasten: Keil wählen. [E]: im selben Takt nachschlagen"
 func meldung() -> String: return _wort if _schluss >= 0.0 else ("Hör zu ..." if not _dran() else "Jetzt du!   (%d von %d)" % [mini(nr + 1, anzahl), anzahl])
 func anleitung() -> Dictionary: return {"x": true, "y": false, "e": true, "n": 3, "t": 16.0, "v": 9.0, "s": [
-	["s", "Dein Helfer schlägt auf drei Steine. Merk dir, welche leuchten und wie schnell."],
-	["m", "Dann bist du dran. Nach links und rechts: Wähle den nächsten Stein der Melodie."],
+	["s", "Neu: Du hast einen Helfer. Er schlägt auf drei Keile. Merk dir, welche leuchten und wie schnell."],
+	["m", "Dann bist du dran. Nach links und rechts: Wähle den nächsten Keil der Melodie."],
 	["e", "[E] drücken: Schlag im selben Takt. Die Lampen vorn zeigen dir jeden Schlag."]]}
 
 func aufbauen() -> void:
 	dauer = 60.0; blick(Vector3(0.0, 1.32, 1.45), Vector3(0.0, 0.42, -0.10))
-	teil("Klanggestell")
 	for i in 4:
-		var s: Node3D = teil("Klangstein"); s.position = Vector3(_x(i), 0.40, 0.0); s.scale = Vector3(1.0, 1.0, 1.18 - 0.14 * i); _steine.append(s)
-		_platten.append(quader(Vector3(0.10, 0.012, 0.10), Color(FARBEN[i]), Vector3(0.0, 0.082, 0.0), s, 0.15))
-	for i in 3: _lampen.append(kugel(0.028, Color("8a7a66"), Vector3(-0.09 + 0.09 * i, 0.44, 0.33), null, 0.1))
+		var s: Node3D = teil("Keil"); s.position = Vector3(_x(i), OBEN, 0.0); _steine.append(s)
+		_platten.append(ring(0.062, 0.014, Color(FARBEN[i]), Vector3(_x(i), 0.432, 0.0)))
+	for i in 3: _lampen.append(kugel(0.028, Color("8a7a66"), Vector3(-0.10 + 0.10 * i, 0.30, 0.40), null, 0.1))
 	for i in 2:
-		var h: Node3D = teil("Blockhaelfte"); h.scale = Vector3.ONE * 1.55; h.rotation.y = PI * 0.5 if i == 0 else -PI * 0.5; h.position = Vector3(0, 0, -0.95); _haelften.append(h)
+		var h: Node3D = teil("Blockhaelfte"); h.scale = Vector3(1.25, 1.0, 1.0); h.rotation.y = 0.0 if i == 0 else PI; _haelften.append(h)
 		_hammer.append(teil("Faeustel"))
 	helfer(Vector3(-1.12, 0.0, -0.15), 1.0, "Hammer", 9120)
 	_staub = splitter(Color("d8d0c4"), Vector3.ZERO, 14, 0.022)
@@ -51,22 +51,22 @@ func aufbauen() -> void:
 			t += tk * (0.35 if ich == 0 else 0.9)
 	anzahl = folge.size() / 2
 
-func _x(i: int) -> float: return (i - 1.5) * 0.29
+func _x(i: int) -> float: return (i - 1.5) * 0.27
 func _dran() -> bool: return stelle < folge.size() and bool(folge[stelle]["ich"])
 
 func _klingen(i: int, wer: int, laut: float = 1.0) -> void:
-	_hieb[wer] = 1.0; _wo[wer] = i; klang.emit("pick", TON[i]); platzen(_staub, Vector3(_x(i), 0.50, 0.0))
+	_hieb[wer] = 1.0; _wo[wer] = i; klang.emit("pick", TON[i]); platzen(_staub, Vector3(_x(i), 0.47, 0.0))
 	var p: MeshInstance3D = _platten[i]; farbe(p, Color(FARBEN[i]), 2.2 * laut); bewegung().tween_property(p.material_override, "emission_energy_multiplier", 0.15, 0.45)
-	var s: Node3D = _steine[i]; s.position.y = 0.375; bewegung().tween_property(s, "position:y", 0.40, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	(_steine[i] as Node3D).position.y = OBEN - 0.03 - 0.085 * float(stelle) / folge.size()      # jeder Schlag treibt ihn etwas tiefer
 
 func schritt(dt: float) -> void:
 	_pause -= dt
 	for k in 2:
 		_hieb[k] = move_toward(_hieb[k], 0.0, dt * 4.5); var i: int = feld(4) if k == 1 else int(_wo[0]); var h: Node3D = _hammer[k]; var s: float = sin(float(_hieb[k]) * PI)
 		h.visible = (k == 1) == _dran() or s > 0.0
-		h.position = h.position.lerp(Vector3(_x(i) + 0.02, 0.86 - 0.27 * s, 0.03 if k == 1 else -0.12), minf(1.0, dt * 18.0)); h.rotation = Vector3(0, -0.5 if k == 1 else 2.6, 0.45 - 0.45 * s)
+		h.position = h.position.lerp(Vector3(_x(i) + 0.02, OBEN + 0.42 - 0.27 * s, 0.03 if k == 1 else -0.12), minf(1.0, dt * 18.0)); h.rotation = Vector3(0, -0.5 if k == 1 else 2.6, 0.45 - 0.45 * s)
 	_spalt = lerpf(_spalt, 0.42 if _schluss >= 0.0 else 0.08 * _punkte / anzahl, minf(1.0, dt * 4.0))
-	for i in 2: (_haelften[i] as Node3D).position.x = (_spalt if i == 0 else -_spalt)
+	for i in 2: (_haelften[i] as Node3D).position.z = (_spalt if i == 0 else -_spalt)
 	if abschluss(dt, 1.4): return
 	if stelle >= folge.size(): _schluss = 0.0; _wort = "Der große Block ist offen!"; klang.emit("chop", 0.6); return
 	var f: Dictionary = folge[stelle]; var bis: float = float(f["t"]) - zeit

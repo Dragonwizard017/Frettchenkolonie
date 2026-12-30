@@ -196,11 +196,11 @@ func _fassungen_im_raum() -> void:
 		for f in alle: InteriorManager.gewaehlt[w] = f; namen.append(im._titel(w))
 		InteriorManager.gewaehlt.erase(w)
 		ok(namen.size() == alle.size() and not namen.has("") and namen[-1] == WorkGame.TAETIGKEIT[w], "%s: jede gewählte Fassung hat ihren Namen %s" % [w, str(namen)])
-		var vor: int = int(b.andenken.get(w, 0)); im.spiel.set("_punkte", 999.0)
-		if im.spiel.get("lang") != null: im.spiel.set("weg", im.spiel.get("lang"))
-		if im.spiel.get("gesammelt") != null: im.spiel.set("gesammelt", 999)
-		if im.spiel.get("_mess") != null: im.spiel.set("_mess", 1.0)
-		im.spiel.fertig = true
+		var vor: int = int(b.andenken.get(w, 0)); var g: WorkGame = im.spiel       # wirklich gut spielen: nur so steht fest, dass das Andenken erreichbar ist
+		for i in 1800:
+			if g.fertig: break
+			var q: Array = gut(g, w); g.spielen(1.0 / 30.0, q[0], q[1])
+		ok(g.fertig, "%s: Könner werden fertig (%.2f)" % [w, g.guete()])
 		await _bis_ende(im)
 		ok(not im.arbeitet(), "%s: Spiel endet" % w)
 		if st < 5: im._wechseln(false); continue

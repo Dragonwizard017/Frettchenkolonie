@@ -54,8 +54,12 @@ func schritt(dt: float) -> void:
 	if gedrueckt and _pause <= 0.0:
 		_pause = 0.2; var q: float = clampf(1.0 - (absf(p - soll) - 0.09 * leicht) / 0.24, 0.0, 1.0)
 		if q <= 0.0: strafe(0.2); _wort = "Noch nicht oben"; klang.emit("rustle", 0.8); return
-		_punkte += q; nr += 1; var i: int = 1 if soll > 0 else 0; _kipp[i] = 1.0; platzen(_guss, (_eimer[i] as Node3D).position + Vector3(0, 0, 0.14)); klang.emit("splash", 1.1)
-		_wort = ("Randvoll! " if q > 0.9 else "Ein Schluck fehlt. ") + ("Jetzt links" if soll > 0 else "Jetzt rechts"); soll = -soll
-		if nr >= anzahl: fertig = true
+		var i: int = 1 if soll > 0 else 0; _kipp[i] = 1.0; platzen(_guss, (_eimer[i] as Node3D).position + Vector3(0, 0, 0.14)); klang.emit("splash", 1.1); _ausgiessen(q); _weiter()
+
+func _ausgiessen(q: float) -> void: _punkte += q; _wort = ("Randvoll! " if q > 0.9 else "Ein Schluck fehlt. ") + ("Jetzt links" if soll > 0 else "Jetzt rechts")
+
+func _weiter() -> void:
+	nr += 1; soll = -soll
+	if nr >= anzahl: fertig = true
 
 func zug() -> Array: return [Vector2(clampf((soll - p) * 4.0, -1.0, 1.0), 0), absf(p - soll) < 0.06 and _pause <= 0.0]

@@ -141,7 +141,7 @@ const ANDENKEN: Dictionary = {
 	"PLANKS": [STUFEN_KIT, "Laubsaegebild", 1.0, 0.0, "Laubsägebild"],
 	"TOOLS": [STUFEN_KIT, "Goldhammer", 0.85, 0.22, "Goldener Hammer"],
 	"PLAN": [STUFEN_KIT, "Turmmodell", 0.72, 0.0, "Turmmodell mit Wetterfrettchen"],
-	"SEED": [STUFEN_KIT, "Goldbaum", 0.95, 0.0, "Kleiner Sonnenbaum"],
+	"SEED": [STUFEN_KIT, "Goldbaum", 0.95, 0.0, "Kleiner Goldbaum"],
 	"BERRIES": [ERNTE_KIT, "Goldbeere", 1.0, 0.13, "Goldene Beere"],
 	"BREAD": [ERNTE_KIT, "Festtorte", 0.95, 0.0, "Festtagstorte"],
 	"WHEAT": [ERNTE_KIT, "Strohfrettchen", 0.85, 0.0, "Strohfrettchen"],
@@ -158,7 +158,7 @@ const ANDENKEN: Dictionary = {
 	"IRON": [METALL_KIT, "Leuchtdruse", 0.95, 0.0, "Leuchtende Kristalldruse"],
 	"COAL": [METALL_KIT, "Grubendiamant", 0.95, 0.0, "Grubendiamant"],
 	"IRON_BARS": [METALL_KIT, "Glockenstuhl", 0.9, 0.0, "Goldene Glocke"],
-	"STEEL": [METALL_KIT, "Drahtfrettchen", 0.95, 0.0, "Drahtfrettchen"],
+	"STEEL": [METALL_KIT, "Drahtfrettchen", 0.95, 0.0, "Stahlfrettchen"],
 	"DYNAMITE": [METALL_KIT, "Goldrakete", 0.9, 0.0, "Goldene Rakete"],
 	"BEETE": [ERNTE_KIT, "Heckenfrettchen", 0.95, 0.0, "Heckenfrettchen"],
 }

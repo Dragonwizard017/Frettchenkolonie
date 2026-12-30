@@ -1,5 +1,5 @@
 extends WorkGame
-## Bauen: Balken einpassen. Der Balken hängt am Kran und pendelt. Ablassen, wenn er genau über der Lücke hängt.
+## Bauen: Balken einpassen. BauNageln (2) und BauWind (4) bauen darauf auf. Der Balken hängt am Kran und pendelt. Ablassen, wenn er genau über der Lücke hängt.
 
 const BREIT: float = 0.46                       # Länge eines Balkens
 const REIHE: float = 0.115

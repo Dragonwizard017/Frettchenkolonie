@@ -52,35 +52,35 @@ const FASSUNGEN: Dictionary = {
 	"STONE": {2: "res://game/work/stufen/SteinKlang.gd", 3: "res://game/work/stufen/SteinKristall.gd", 4: "res://game/work/stufen/SteinDampf.gd", 5: "res://game/work/stufen/SteinStatue.gd"},
 	"PLANKS": {3: "res://game/work/stufen/SaegeNagel.gd", 4: "res://game/work/stufen/SaegeDoppel.gd", 5: "res://game/work/stufen/SaegeLaub.gd"},
 	"TOOLS": {2: "res://game/work/stufen/SchmiedeWechsel.gd", 3: "res://game/work/stufen/SchmiedeForm.gd", 4: "res://game/work/stufen/SchmiedeDampf.gd", 5: "res://game/work/stufen/SchmiedeGold.gd"},
-	"BUILD": {2: "res://game/work/stufen/BauHeben.gd", 4: "res://game/work/stufen/BauWind.gd"},
-	"PLAN": {3: "res://game/work/stufen/PlanBogen.gd", 5: "res://game/work/stufen/PlanTurm.gd"},
-	"SEED": {3: "res://game/work/stufen/SamenMaus.gd", 5: "res://game/work/stufen/SamenRanke.gd"},
+	"BUILD": {2: "res://game/work/stufen/BauNageln.gd", 4: "res://game/work/stufen/BauWind.gd"},
+	"PLAN": {3: "res://game/work/stufen/PlanRost.gd", 5: "res://game/work/stufen/PlanTurm.gd"},
+	"SEED": {3: "res://game/work/stufen/SamenTropfen.gd", 5: "res://game/work/stufen/SamenGeblaese.gd"},
 	"WATER": {2: "res://game/work/stufen/WasserDoppel.gd", 3: "res://game/work/stufen/WasserFund.gd", 4: "res://game/work/stufen/WasserKette.gd", 5: "res://game/work/stufen/WasserKugel.gd"},
 	"PUMP": {4: "res://game/work/stufen/PumpeLeck.gd", 5: "res://game/work/stufen/PumpeRad.gd"},
 	"SLUICE": {3: "res://game/work/stufen/SchleuseBoot.gd", 5: "res://game/work/stufen/SchleuseRegatta.gd"},
-	"BERRIES": {2: "res://game/work/stufen/BeerenWeiche.gd", 3: "res://game/work/stufen/BeerenSpritze.gd", 4: "res://game/work/stufen/BeerenSauger.gd", 5: "res://game/work/stufen/BeerenTrampolin.gd"},
+	"BERRIES": {2: "res://game/work/stufen/BeerenWeiche.gd", 3: "res://game/work/stufen/BeerenSpritze.gd", 4: "res://game/work/stufen/BeerenSauger.gd", 5: "res://game/work/stufen/BeerenSortierer.gd"},
 	"STEW": {3: "res://game/work/stufen/EintopfWuerze.gd"},
 	"FOOD": {3: "res://game/work/stufen/SchalenMerken.gd", 4: "res://game/work/stufen/SchalenBahn.gd"},
 	"BREAD": {5: "res://game/work/stufen/BrotTorte.gd"},
 	"COOKED_MEAT": {4: "res://game/work/stufen/BratenLasur.gd"},
 	"WHEAT": {3: "res://game/work/stufen/WeizenMuehle.gd", 4: "res://game/work/stufen/WeizenDresch.gd", 5: "res://game/work/stufen/WeizenStroh.gd"},
-	"MEAT": {4: "res://game/work/stufen/JagdEnten.gd", 5: "res://game/work/stufen/JagdRinge.gd"},
-	"STAMP": {3: "res://game/work/stufen/RatPost.gd", 4: "res://game/work/stufen/RatRohrpost.gd", 5: "res://game/work/stufen/RatFoto.gd"},
-	"PACK": {3: "res://game/work/stufen/LagerWaage.gd", 5: "res://game/work/stufen/LagerPaare.gd"},
-	"DANCE": {4: "res://game/work/stufen/TanzStopp.gd", 5: "res://game/work/stufen/TanzDisco.gd"},
-	"BATH": {4: "res://game/work/stufen/BadBlasen.gd", 5: "res://game/work/stufen/BadRutsche.gd"},
-	"HIDE": {3: "res://game/work/stufen/SockenPaar.gd", 5: "res://game/work/stufen/SockenLampe.gd"},
+	"MEAT": {4: "res://game/work/stufen/JagdEnten.gd", 5: "res://game/work/stufen/JagdGold.gd"},
+	"STAMP": {3: "res://game/work/stufen/RatZwei.gd", 4: "res://game/work/stufen/RatDampf.gd", 5: "res://game/work/stufen/RatFoto.gd"},
+	"PACK": {3: "res://game/work/stufen/LagerBand.gd", 5: "res://game/work/stufen/LagerKran.gd"},
+	"DANCE": {4: "res://game/work/stufen/TanzKlatsch.gd", 5: "res://game/work/stufen/TanzDisco.gd"},
+	"BATH": {4: "res://game/work/stufen/BadSchaum.gd", 5: "res://game/work/stufen/BadRutsche.gd"},
+	"HIDE": {3: "res://game/work/stufen/SockenZwei.gd", 5: "res://game/work/stufen/SockenLampe.gd"},
 	"SPOT": {5: "res://game/work/stufen/BuehneSchatten.gd"},
-	"CRADLE": {5: "res://game/work/stufen/WiegeSchaf.gd"},
-	"SCIENCE": {2: "res://game/work/stufen/WissenFarben.gd", 3: "res://game/work/stufen/WissenSpiegel.gd", 4: "res://game/work/stufen/WissenMikro.gd", 5: "res://game/work/stufen/WissenKreisel.gd"},
+	"CRADLE": {5: "res://game/work/stufen/WiegeZwillinge.gd"},
+	"SCIENCE": {2: "res://game/work/stufen/WissenFarben.gd", 3: "res://game/work/stufen/WissenErhitzen.gd", 4: "res://game/work/stufen/WissenKarussell.gd", 5: "res://game/work/stufen/WissenKreisel.gd"},
 	"STARS": {5: "res://game/work/stufen/SterneKomet.gd"},
-	"RINGS": {3: "res://game/work/stufen/FestEierlauf.gd", 5: "res://game/work/stufen/FestLukas.gd"},
-	"IRON": {4: "res://game/work/stufen/ErzMaulwurf.gd", 5: "res://game/work/stufen/ErzSpiegel.gd"},
-	"COAL": {4: "res://game/work/stufen/KohleKorb.gd", 5: "res://game/work/stufen/KohleFahrt.gd"},
-	"IRON_BARS": {4: "res://game/work/stufen/BarrenKugel.gd", 5: "res://game/work/stufen/BarrenGlocke.gd"},
-	"STEEL": {5: "res://game/work/stufen/StahlDraht.gd"},
+	"RINGS": {3: "res://game/work/stufen/FestWandern.gd", 5: "res://game/work/stufen/FestKarussell.gd"},
+	"IRON": {4: "res://game/work/stufen/ErzMaulwurf.gd", 5: "res://game/work/stufen/ErzKristall.gd"},
+	"COAL": {4: "res://game/work/stufen/KohleKorb.gd", 5: "res://game/work/stufen/KohleKipper.gd"},
+	"IRON_BARS": {4: "res://game/work/stufen/BarrenLoeschen.gd", 5: "res://game/work/stufen/BarrenGlocke.gd"},
+	"STEEL": {5: "res://game/work/stufen/StahlAbstich.gd"},
 	"DYNAMITE": {4: "res://game/work/stufen/PulverSchnur.gd", 5: "res://game/work/stufen/PulverRakete.gd"},
-	"BEETE": {3: "res://game/work/stufen/BeetBienen.gd", 5: "res://game/work/stufen/BeetHecke.gd"},
+	"BEETE": {3: "res://game/work/stufen/BeetBienen.gd", 5: "res://game/work/stufen/BeetRegner.gd"},
 }
 const TAETIGKEIT: Dictionary = {"PLANKS": "Bretter sägen", "STEW": "Eintopf rühren", "BREAD": "Brot backen",
 	"COOKED_MEAT": "Braten drehen", "FOOD": "Bunte Schalen füllen", "IRON": "Erzader erlauschen",
@@ -99,6 +99,7 @@ var zeit: float = 0.0
 var fertig: bool = false
 var zeiger: Vector2 = Vector2.ZERO              # -1..1, x nach rechts, y nach oben
 var tempo: float = 0.0                          # wie schnell der Zeiger bewegt wird
+var drehsumme: float = 0.0                       # Spiele mit rund(): so weit wurde insgesamt gedreht, ohne Anschlag (Bogenmaß)
 var tasten_tempo: float = 1.0                   # < 1: der Zeiger gleitet mit den Tasten langsamer (Pulver tragen)
 var gedrueckt: bool = false                     # nur in dem Bild, in dem gedrückt wurde
 var leicht: float = 1.0                         # > 1 = großzügiger (Bandana)
@@ -162,8 +163,8 @@ func _exit_tree() -> void:
 
 func spielen(dt: float, z: Vector2, druck: bool) -> void:
 	if fertig: return
-	z = z.clamp(-Vector2.ONE, Vector2.ONE)
-	tempo = (z - zeiger).length() / maxf(dt, 0.001)
+	z = einfangen(z)
+	var weg: Vector2 = zum(z); tempo = weg.length() / maxf(dt, 0.001); drehsumme += weg.x * PI
 	zeiger = z; gedrueckt = druck; zeit += dt
 	schritt(dt)
 	if zeit >= dauer: fertig = true
@@ -175,6 +176,16 @@ func schritt(_dt: float) -> void: pass
 func guete() -> float: return 0.0               # Können bisher, 0..1
 ## Auswahlspiele: so viele Felder gibt es nebeneinander und übereinander. Ein Tastendruck springt genau ein Feld weiter. 0 = Zeiger gleitet.
 func felder() -> Vector2i: return Vector2i.ZERO
+## Hier wird etwas im Kreis gedreht: Links und rechts läuft der Zeiger ohne Anschlag herum, einmal ganz herum ist eine volle Drehung.
+func rund() -> bool: return false
+## So viel vom Weg der Maus und der Tasten kommt beim Drehen an
+func fein() -> float: return 0.6 if rund() else 1.0
+func einfangen(z: Vector2) -> Vector2:
+	return Vector2(wrapf(z.x, -1.0, 1.0) if rund() else clampf(z.x, -1.0, 1.0), clampf(z.y, -1.0, 1.0))
+## Kürzester Weg vom Zeiger dorthin
+func zum(z: Vector2) -> Vector2: return Vector2(wrapf(z.x - zeiger.x, -1.0, 1.0) if rund() else z.x - zeiger.x, z.y - zeiger.y)
+## Zeigerstelle, die noch um diesen Winkel weiterdreht (für zug)
+func dreh_ziel(rest: float, y: float = 0.0) -> Vector2: return Vector2(wrapf(zeiger.x + rest / PI, -1.0, 1.0), y)
 ## Runde vorbei oder abgebrochen: eigene Musik ausblenden
 func ausklingen() -> void: pass
 func verlauf() -> float: return clampf(zeit / dauer, 0.0, 1.0)      # 0 = Anfang, 1 = vorbei
@@ -241,9 +252,75 @@ func regung(n: Node3D, clip: String, tempo_: float = 1.0) -> void:
 func blick(auge: Vector3, hin: Vector3) -> void:
 	blickpunkt = hin; kamera = Transform3D(Basis(), auge).looking_at(hin, Vector3.UP)
 
+func _flugbahn(q: float, wer: WeakRef, a: Vector3, b: Vector3, hoch: float) -> void:
+	var n: Node3D = wer.get_ref() as Node3D                              # ist er schon weg (gespalten, gefangen), passiert nichts
+	if n != null: n.position = a.lerp(b, q) + Vector3.UP * hoch * 4.0 * q * (1.0 - q)
+
 ## Kleiner Hüpfer von a nach b (Bogen), danach Aufruf von ende.
 func werfen(n: Node3D, ziel: Vector3, hoch: float, sek: float, ende: Callable = Callable()) -> void:
 	var a: Vector3 = n.position
 	var tw: Tween = bewegung()
-	tw.tween_method(func(q: float): n.position = a.lerp(ziel, q) + Vector3.UP * hoch * 4.0 * q * (1.0 - q), 0.0, 1.0, sek)
+	tw.tween_method(_flugbahn.bind(weakref(n), a, ziel, hoch), 0.0, 1.0, sek)
 	if ende.is_valid(): tw.tween_callback(ende)
+
+# ── Bauhelfer für alle Fassungen (v16.48) ───────────────────────────────────
+
+func quader(gr: Vector3, c: Color, ort: Vector3, eltern: Node3D = null, leuchten: float = 0.0) -> MeshInstance3D:
+	var m := BoxMesh.new(); m.size = gr
+	return form(m, stoff(c, leuchten), ort, eltern)
+
+func walze(r: float, h: float, c: Color, ort: Vector3, eltern: Node3D = null, leuchten: float = 0.0, oben: float = -1.0) -> MeshInstance3D:
+	var m := CylinderMesh.new(); m.bottom_radius = r; m.top_radius = r if oben < 0.0 else oben; m.height = h; m.radial_segments = 20
+	return form(m, stoff(c, leuchten), ort, eltern)
+
+func kugel(r: float, c: Color, ort: Vector3, eltern: Node3D = null, leuchten: float = 0.0) -> MeshInstance3D:
+	var m := SphereMesh.new(); m.radius = r; m.height = r * 2.0; m.radial_segments = 16; m.rings = 8
+	return form(m, stoff(c, leuchten), ort, eltern)
+
+## Rundes Seil oder Rohr durch die Punkte
+func schlauch(pts: PackedVector3Array, r: float, c: Color, eltern: Node3D = null, leuchten: float = 0.0) -> MeshInstance3D:
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var k: int = 8; var n: int = pts.size()
+	for i in n:
+		var t: Vector3 = (pts[mini(i + 1, n - 1)] - pts[maxi(i - 1, 0)]).normalized()
+		var a: Vector3 = t.cross(Vector3(0.31, 0.12, 0.94)).normalized(); var b: Vector3 = t.cross(a)
+		for j in k: var d: Vector3 = a * cos(j * TAU / k) + b * sin(j * TAU / k); st.set_normal(d); st.add_vertex(pts[i] + d * r)
+	for i in n - 1:
+		for j in k:
+			var q: int = (j + 1) % k
+			for v in [i * k + j, (i + 1) * k + j, i * k + q, i * k + q, (i + 1) * k + j, (i + 1) * k + q]: st.add_index(v)
+	var m: StandardMaterial3D = stoff(c, leuchten); m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return form(st.commit(), m, Vector3.ZERO, eltern)
+
+func schrift(text: String, gr: float, c: Color, ort: Vector3, eltern: Node3D = null) -> Label3D:
+	var l := Label3D.new(); l.text = text; l.font = UITheme.font_icon(); l.font_size = 96; l.pixel_size = gr / 96.0; l.modulate = c; l.outline_size = 0; l.position = ort; l.layers = WorkGame._ebene_jetzt
+	(eltern if eltern != null else self).add_child(l)
+	return l
+
+func splitter(c: Color, ort: Vector3 = Vector3.ZERO, anzahl_: int = 20, gr: float = 0.025) -> CPUParticles3D:
+	var p: CPUParticles3D = funken(c, ort, anzahl_, gr); p.one_shot = true; p.explosiveness = 0.95
+	return p
+
+func platzen(p: CPUParticles3D, ort: Vector3) -> void: p.position = ort; p.restart()
+
+## Kurz größer werden und zurückfedern
+func huepfer(n: Node3D, um: float = 1.25, sek: float = 0.25) -> void:
+	var s: Vector3 = n.scale; var t: Tween = bewegung(); n.scale = s * um
+	t.tween_property(n, "scale", s, sek).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+func aufploppen(n: Node3D, sek: float = 0.3) -> void:
+	var s: Vector3 = n.scale; n.scale = s * 0.02
+	bewegung().tween_property(n, "scale", s, sek).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+func wegwerfen(n: Node3D, ziel: Vector3, hoch: float = 0.3, sek: float = 0.5) -> void: werfen(n, ziel, hoch, sek, n.queue_free)
+
+func menge(n: int, mindestens: int = 2) -> int: return maxi(mindestens, roundi(n * kurz))
+
+func feld(n: int) -> int: return clampi(roundi((zeiger.x + 1.0) * 0.5 * (n - 1)), 0, n - 1)
+
+static func feld_x(i: int, n: int) -> float: return i * 2.0 / maxf(1.0, n - 1.0) - 1.0
+
+## Farbe eines Bauteils ändern, leuchten < 0 lässt das Leuchten, wie es ist
+func toenen(n: MeshInstance3D, c: Color, leuchten: float = -1.0) -> void:
+	var m: StandardMaterial3D = n.material_override as StandardMaterial3D; m.albedo_color = c
+	if m.emission_enabled or leuchten > 0.0: m.emission_enabled = true; m.emission = c
+	if leuchten >= 0.0: m.emission_energy_multiplier = leuchten

@@ -1,5 +1,5 @@
 extends Fassung
-## Kohle ab Stufe 4: Der Förderkorb. Die Dampfwinde zieht den Aufzug. Unten Kohlesäcke einladen, oben abliefern, höchstens drei auf einmal.
+## Kohle ab Stufe 4: Der Förderkorb. KohleKipper (5) baut darauf auf. Die Dampfwinde zieht den Aufzug. Unten Kohlesäcke einladen, oben abliefern, höchstens drei auf einmal.
 
 const S: int = 4                                 # Sohlen, 0 unten, 3 = Tageslicht
 const UNTEN: float = 0.22
@@ -26,7 +26,7 @@ func _init() -> void: blickpunkt = Vector3(0.0, 0.70, 0.3)
 func titel() -> String: return "Der Förderkorb"
 func hilfe() -> String: return "Maus auf und ab oder Pfeiltasten: Aufzug fahren. An den Stockwerken ruhig halten, dann wird eingeladen. Oben abliefern"
 func anleitung() -> Dictionary: return {"x": false, "y": true, "e": false, "t": 16.0, "s": [
-	["m", "Hoch und runter fährt der Aufzug. Unten warten Säcke voller Kohle."],
+	["m", "Neu: Statt der Rutsche gibt es einen Aufzug mit Dampfwinde. Hoch und runter fährt er. Unten warten Säcke voller Kohle."],
 	["s", "Genau vor dem Gang anhalten, dann rutschen sie hinein. Drei passen auf einmal."],
 	["m", "Dann ganz nach oben ans Tageslicht. Wird ein Lämpchen rot, eilt es!"]]}
 
@@ -68,8 +68,13 @@ func _neu() -> void:
 	wartend.append({"n": n, "s": s, "t": GEDULD * leicht, "seite": seite, "licht": kugel(0.022, Color("ffd76a"), Vector3(0, 0.0, 0.09), n, 1.0)})
 
 func _laden() -> void:
-	if absf(hoch - sohle_y(S - 1)) < 0.055 and not korb.is_empty():
-		var n: Node3D = korb.pop_back(); nr += 1; _punkte += 1.0; _halt = 0.16; _wort = "Oben angekommen"; klang.emit("chop", 1.3); n.reparent(self); wegwerfen(n, Vector3(0.95, sohle_y(S - 1) - 0.1, 0.42), 0.14, 0.4); return
+	if absf(hoch - sohle_y(S - 1)) < 0.055 and not korb.is_empty(): _abliefern(); return
+	_einladen()
+
+func _abliefern() -> void:
+	var n: Node3D = korb.pop_back(); nr += 1; _punkte += 1.0; _halt = 0.16; _wort = "Oben angekommen"; klang.emit("chop", 1.3); n.reparent(self); wegwerfen(n, Vector3(0.95, sohle_y(S - 1) - 0.1, 0.42), 0.14, 0.4)
+
+func _einladen() -> void:
 	if korb.size() >= PLATZ: _wort = "Voll! Ab nach oben"; return
 	for w in wartend:
 		if absf(hoch - sohle_y(w["s"])) < 0.055:

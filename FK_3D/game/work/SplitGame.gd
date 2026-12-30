@@ -1,7 +1,6 @@
 extends WorkGame
 ## Holz: Faser lesen. Der Klotz hat einen tiefen Riss. Drehen, bis der Riss zur Axt zeigt, dann zuschlagen.
 
-const WEITE: float = 1.75                       # so weit dreht der Zeiger den Klotz (Bogenmaß)
 const OBEN: float = 0.34                        # Höhe der Schnittfläche
 var anzahl: int = 8
 var _nr: int = 0
@@ -21,6 +20,7 @@ func _init() -> void:
 	blickpunkt = Vector3(0.0, 0.24, 0.0); feld_kamera = Vector3(0.30, 1.12, 0.92); feld_hoehe = 0.28
 
 func hilfe() -> String: return "Maus oder Pfeiltasten: Klotz drehen, bis der dunkle Riss zwischen den Kerben liegt. [E]: zuschlagen"
+func rund() -> bool: return true
 func meldung() -> String: return "%s   (%d von %d)" % [_wort, mini(_nr + 1, anzahl), anzahl]
 func verlauf() -> float: return maxf(zeit / dauer, float(_nr) / anzahl)
 func guete() -> float: return clampf(_punkte / anzahl, 0.0, 1.0)
@@ -55,7 +55,7 @@ func _strich(w: float, lang: float, breit: float, c: Color) -> void:
 	form(b, stoff(c), Vector3(0.0, OBEN + 0.002, 0.0), _klotz).rotation.y = w
 
 func schritt(dt: float) -> void:
-	_dreh = lerpf(_dreh, zeiger.x * WEITE, minf(1.0, dt * 7.0))         # der Klotz ist schwer und folgt träge
+	_dreh = lerpf(_dreh, drehsumme, minf(1.0, dt * 7.0))         # der Klotz ist schwer und folgt träge
 	_pause -= dt; _hieb = move_toward(_hieb, 0.0, dt * 3.6)
 	if _klotz != null: _klotz.rotation.y = _dreh
 	var schlag: float = sin(_hieb * PI)

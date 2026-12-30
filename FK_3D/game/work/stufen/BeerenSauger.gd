@@ -1,10 +1,11 @@
 extends Fassung
-## Beeren ab Stufe 4: Der Dampfsauger. Das Rohr über reife Beeren halten, dann flutschen sie hinein. Unreife verstopfen es.
+## Beeren ab Stufe 4: Der Dampfsauger holt die Beeren direkt vom Strauch. Das Rohr über reife Beeren halten, dann flutschen sie hinein. Unreife verstopfen es.
 
 const S: int = 4
 const Z: int = 3
 const REIFEN: float = 2.1
 const GUT: float = 2.4
+const FARBE: Array = [Color("e2382c"), Color("3f5fc4")]
 var beeren: Array = []                          # je Platz {alter, n} oder {}
 var _los: int = 0
 var _naechste: float = 0.2
@@ -24,7 +25,7 @@ func titel() -> String: return "Der Beerensauger"
 func felder() -> Vector2i: return Vector2i(S, Z)
 func hilfe() -> String: return "Maus oder Pfeiltasten: Saugrohr über die reifen roten Beeren halten. Grüne verstopfen das Rohr"
 func anleitung() -> Dictionary: return {"x": true, "y": true, "e": false, "t": 13.0, "v": 8.0, "s": [
-	["s", "Am Strauch wachsen Beeren. Erst sind sie grün, dann werden sie rot und leuchten."],
+	["s", "Neu: Ein Dampfsauger pflückt für euch. Am Strauch wachsen Beeren. Erst sind sie grün, dann werden sie rot und leuchten."],
 	["m", "In alle Richtungen: Halt das Rohr auf eine rote Beere. Schwupp, ist sie drin. Grüne nicht!"]]}
 
 func ort(i: int) -> Vector3: return Vector3((i % S - 1.5) * 0.31, 0.24 + 0.27 * float(i / S), -0.08 + 0.03 * ((i * 5) % 3))
@@ -53,12 +54,12 @@ func schritt(dt: float) -> void:
 	if _los < anzahl and _naechste <= 0.0:
 		var i: int = zufall.randi_range(0, S * Z - 1)
 		if (beeren[i] as Dictionary).is_empty() and i != w:
-			_naechste = lerpf(1.05, 0.80, float(_los) / anzahl); _los += 1; var n: MeshInstance3D = kugel(0.050, Color("b9d94a"), ort(i) + Vector3(0, 0, 0.05), null, 0.05); beeren[i] = {"alter": 0.0, "n": n}
+			_naechste = lerpf(1.05, 0.80, float(_los) / anzahl); _los += 1; var n: MeshInstance3D = kugel(0.050, Color("b9d94a"), ort(i) + Vector3(0, 0, 0.05), null, 0.05); beeren[i] = {"alter": 0.0, "n": n, "farbe": _farbe()}
 	for i in S * Z:
 		var b: Dictionary = beeren[i]
 		if b.is_empty(): continue
 		b["alter"] = float(b["alter"]) + dt; var t: float = b["alter"]; var n: MeshInstance3D = b["n"]; var reif: bool = t > REIFEN
-		n.scale = Vector3.ONE * (lerpf(0.35, 1.0, minf(1.0, t / REIFEN)) * (1.0 + (0.08 * sin(zeit * 9.0) if reif else 0.0))); farbe(n, Color("b9d94a").lerp(Color("e2382c"), smoothstep(REIFEN - 0.35, REIFEN, t)), 0.5 if reif else 0.05)
+		n.scale = Vector3.ONE * (lerpf(0.35, 1.0, minf(1.0, t / REIFEN)) * (1.0 + (0.08 * sin(zeit * 9.0) if reif else 0.0))); farbe(n, Color("b9d94a").lerp(FARBE[b["farbe"]], smoothstep(REIFEN - 0.35, REIFEN, t)), 0.5 if reif else 0.05)
 		if t > REIFEN + GUT * leicht: _wort = "Die ist heruntergefallen"; wegwerfen(n, n.position + Vector3(0, -0.5, 0.2), 0.05, 0.4); beeren[i] = {}; nr += 1
 	if w != _alt: _alt = w; _sog = 0.0
 	if _duese.position.distance_to(z) < 0.07 and _zu <= 0.0 and not (beeren[w] as Dictionary).is_empty():
@@ -66,10 +67,16 @@ func schritt(dt: float) -> void:
 		if _sog > 0.20: _schlucken(w)
 	if nr >= anzahl: fertig = true
 
+func _farbe() -> int: return 0                   # die Stufe 5 mischt Blau dazu
+## Eine reife Beere kommt im Glas an
+func _einfuellen(n: Node3D, _b: Dictionary) -> void:
+	_punkte += 1.0; _wort = "Schwupp!"; klang.emit("bubble", 1.7); _ins_glas(n, _glas)
+func _ins_glas(n: Node3D, g: Node3D) -> void:
+	_drin += 1; n.reparent(g); n.scale = Vector3.ONE * 0.75; n.position = Vector3(0, 0.42, 0); werfen(n, Vector3(0.065 * cos(_drin * 2.4), 0.05 + 0.055 * float(_drin / 5), 0.065 * sin(_drin * 2.4)), 0.0, 0.3)
+
 func _schlucken(w: int) -> void:
 	_sog = 0.0; var b: Dictionary = beeren[w]; var n: MeshInstance3D = b["n"]; beeren[w] = {}; nr += 1
-	if float(b["alter"]) >= REIFEN:
-		_punkte += 1.0; _wort = "Schwupp!"; klang.emit("bubble", 1.7); _drin += 1; n.reparent(_glas); n.scale = Vector3.ONE * 0.75; n.position = Vector3(0, 0.42, 0); werfen(n, Vector3(0.065 * cos(_drin * 2.4), 0.05 + 0.055 * float(_drin / 5), 0.065 * sin(_drin * 2.4)), 0.0, 0.3)
+	if float(b["alter"]) >= REIFEN: _einfuellen(n, b)
 	else: strafe(0.35); _zu = 0.7; _wort = "Pfropf! Die war noch grün"; klang.emit("rustle", 0.6); wegwerfen(n, n.position + Vector3(0, -0.4, 0.4), 0.2, 0.5)
 
 func zug() -> Array:

@@ -5,23 +5,23 @@ func titel() -> String: return "Wohnen und Wissen wachsen mit"
 
 func neues() -> Array: return [
 	"Lager, Taverne, Badehaus, Theater, Kinderstube, Forschung, Observatorium, Bahnhof, Depot, Versammlungsplatz, Gedenkstätte und Statue haben je Stufe ein eigenes Aussehen.",
-	"Lager: der Lastkahn (3) und Kistenpaare (5). Taverne: Stopptanz (4) und Discoboden (5).",
-	"Badehaus: Riesenseifenblasen (4) und Wasserrutsche (5). Wohnhaus: Sockensalat (3) und dunkler Dachboden (5).",
-	"Forschung: Farben mischen (2), Schneekristall (3), Mikroskop (4) und das große Experiment (5).",
-	"Theater: Schattenspiel (5). Kinderstube: Schäfchen zählen (5). Observatorium: Kometenjagd (5).",
-	"Versammlungsplatz: Eierlauf (3) und Hau den Lukas (5).",
+	"Lager: volle Reihen fahren ab (3), dann packt der Dampfkran (5). Taverne: hüpfen und klatschen (4), Discoboden (5).",
+	"Badehaus: Schaum (4) und dazu eine Wasserrutsche (5). Wohnhaus: rote oder blaue Socke (3) und dunkler Dachboden (5).",
+	"Forschung: Farben mischen (2), Kristalle kochen (3), das Dampflabor (4) und das große Experiment (5).",
+	"Theater: Schattenspiel (5). Kinderstube: Zwillinge (5). Observatorium: Sternbilder und Kometen (5).",
+	"Versammlungsplatz: wandernde Pflöcke (3) und das Ringkarussell (5).",
 ]
 
 func liste() -> Array: return [
 	{"text": "Die Reihen ansehen: Erkennt man jede Stufe, und passt alles zusammen?", "wo": "T3"},
-	{"text": "Lager Stufe 3 und 5: Kahn beladen und Kistenpaare finden.", "wo": "L3", "frettchen": true},
-	{"text": "Taverne Stufe 4: Hört die Musik beim Stopptanz wirklich auf, auch nach dem Spiel?", "wo": "T4", "frettchen": true},
-	{"text": "Taverne Stufe 5: Schafft man die Sprünge auf dem Discoboden, auch mit Pfeiltasten?", "wo": "T5", "frettchen": true},
-	{"text": "Badehaus Stufe 4 und 5: Seifenblasen pusten und Rutsche freigeben.", "wo": "B5", "frettchen": true},
+	{"text": "Lager Stufe 3 und 5: volle Reihen abfahren lassen, dann mit dem Dampfkran packen.", "wo": "L3", "frettchen": true},
+	{"text": "Taverne Stufe 4: Klappt das Klatschen bei den goldenen Noten, und hört die Musik nach dem Spiel auf?", "wo": "T4", "frettchen": true},
+	{"text": "Taverne Stufe 5: Erkennt man auf dem Discoboden an der Farbe, wohin man hüpfen muss?", "wo": "T5", "frettchen": true},
+	{"text": "Badehaus Stufe 4 und 5: Temperatur und Schaum halten, dann mit Rutsche.", "wo": "B5", "frettchen": true},
 	{"text": "Forschung Stufe 2 bis 5: Welches Spiel macht am meisten Spaß, welches nervt?", "wo": "F4", "frettchen": true},
-	{"text": "Wohnhaus Stufe 3 und 5: Socken vergleichen und mit der Taschenlampe suchen.", "wo": "H5", "frettchen": true},
+	{"text": "Wohnhaus Stufe 3 und 5: beiden Socken folgen, dann mit der Lampe im Dunkeln.", "wo": "H5", "frettchen": true},
 	{"text": "Theater, Kinderstube und Observatorium auf Stufe 5 spielen.", "wo": "O5", "frettchen": true},
-	{"text": "Versammlungsplatz Stufe 3 und 5: Ist der Eierlauf zu schwer?", "wo": "V3", "frettchen": true},
+	{"text": "Versammlungsplatz Stufe 3 und 5: Trifft man die wandernden Pflöcke und das Karussell?", "wo": "V3", "frettchen": true},
 	{"text": "Ist der Ton angenehm, und läuft es flüssig, auch auf dem iPhone?"},
 ]
 

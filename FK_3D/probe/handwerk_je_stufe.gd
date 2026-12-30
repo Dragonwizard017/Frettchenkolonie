@@ -8,8 +8,8 @@ func neues() -> Array: return [
 	"Stein: klingende Steine (2), Kristalle freilegen (3), Dampfbohrer (4), eine Statue meißeln (5).",
 	"Bretter: um Nägel herum sägen (3), zwei Blätter (4), ein Frettchen aussägen (5).",
 	"Werkzeug: im Wechsel schmieden (2), nach Vorlage (3), Dampfhammer (4), der goldene Hammer mit Namen (5).",
-	"Bauen: gemeinsam heben (2), eine Brücke mauern (3), Dampfkran im Wind (4), Turm mit Wetterfrettchen (5).",
-	"Försterei: Wühlmäuse verscheuchen (3), den Sonnenbaum ziehen (5).",
+	"Bauen: einpassen und annageln (2), rostige Rohre (3), Dampfkran im Wind (4), Turm mit Wetterfrettchen (5).",
+	"Försterei: durch den Tautropfen (3), das Dampfgebläse (5).",
 	"Jedes Meisterstück der Stufe 5 steht danach als Andenken im Raum.",
 ]
 
@@ -20,8 +20,8 @@ func liste() -> Array: return [
 	{"text": "Sägewerk Stufe 3 bis 5: Lassen sich Brett und Säge gut führen, auch mit den Pfeiltasten?", "wo": "S4", "frettchen": true},
 	{"text": "Werkstatt Stufe 2: Trifft man gut zwischen die Schläge des Helfers?", "wo": "W2", "frettchen": true},
 	{"text": "Werkstatt Stufe 3 bis 5: Machen Vorlage, Dampfhammer und goldener Hammer Spaß?", "wo": "W5", "frettchen": true},
-	{"text": "Bauhof Stufe 2 bis 5: Heben, Brücke, Kran im Wind und Turm einmal spielen.", "wo": "B3", "frettchen": true},
-	{"text": "Försterei Stufe 3 und 5: Erkennt man Wühlmaus und Frettchenkind sofort? Lässt sich der Sonnenbaum gut lenken?", "wo": "F5", "frettchen": true},
+	{"text": "Bauhof Stufe 2 bis 5: Nageln, Rohre, Kran im Wind und Turm einmal spielen.", "wo": "B3", "frettchen": true},
+	{"text": "Försterei Stufe 3 und 5: Kommt der Samen durch die Tautropfen, und lässt er sich mit dem Dampfgebläse gut lenken?", "wo": "F5", "frettchen": true},
 	{"text": "Hören alle Töne auf, wenn das Spiel vorbei ist, und ist keiner zu laut?"},
 	{"text": "Läuft es in den Räumen flüssig, auch auf dem iPhone, und passt die Schrift dort?"},
 ]

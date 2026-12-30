@@ -1,5 +1,5 @@
 extends Fassung
-## Fleisch ab Stufe 4: Die Blechentenbude. Enten fahren auf zwei Schienen vorbei. Ein bisschen vor sie zielen, der Pfeil braucht seine Zeit.
+## Fleisch ab Stufe 4: Die Blechentenbude. Zielen mit dem Bogen wie bisher. Enten fahren auf zwei Schienen vorbei. Ein bisschen vor sie zielen, der Pfeil braucht seine Zeit.
 
 const WEIT: float = 1.15
 const REIHEN: Array = [0.70, 1.28]
@@ -13,6 +13,7 @@ var _bogen: Node3D = null
 var _im_bogen: Node3D = null
 var _punkt: MeshInstance3D = null
 var _funk: CPUParticles3D = null
+var _getroffen_: Dictionary = {}               # die zuletzt umgeklappte Ente
 
 func _init() -> void:
 	blickpunkt = Vector3(0.0, 1.05, 0.0); feld_kamera = Vector3(0.0, 1.15, 3.1)
@@ -21,7 +22,7 @@ func titel() -> String: return "Blechentenbude"
 func hilfe() -> String: return "Maus oder Pfeiltasten: zielen, etwas vor die Ente. [E]: schießen"
 func meldung() -> String: return "%s   Noch %d Pfeile" % [_wort, anzahl - geschossen]
 func anleitung() -> Dictionary: return {"x": true, "y": true, "e": true, "n": 3, "t": 14.0, "v": 4.0, "s": [
-	["s", "Blechenten fahren auf zwei Schienen vorbei. Eine Dampfmaschine zieht sie."],
+	["s", "Neu: Blechenten fahren auf zwei Schienen vorbei. Eine Dampfmaschine zieht sie."],
 	["m", "In alle Richtungen: Ziel ein kleines Stück vor eine Ente."],
 	["e", "[E] drücken: Der Pfeil fliegt, die Ente klappt um."]]}
 
@@ -53,19 +54,22 @@ func schritt(dt: float) -> void:
 		if float(_pfeil["t"]) >= 1.0: _treffer()
 	elif geschossen >= anzahl and _laden <= 0.0: fertig = true
 
+## Steht etwas im Weg? (ab Stufe 5: pendelnde Schilde)
+func verdeckt(_p: Vector2, _t: float) -> bool: return false
+
 func _treffer() -> void:
 	var p: Vector3 = _pfeil["nach"]; var n: Node3D = _pfeil["n"]; _pfeil = {}; _laden = 0.85; nr += 1
 	for e in enten:
 		var d: float = mitte(e, 0.0).distance_to(Vector2(p.x, p.y))
 		if d > 0.21 * lerpf(1.0, leicht, 0.5) or float(e["um"]) > 0.0: continue
-		_punkte += clampf(1.2 - 2.2 * d, 0.75, 1.0); e["um"] = 1.4; _wort = "Pling!"; klang.emit("anvil", 1.7); platzen(_funk, p); n.queue_free(); return
+		_punkte += clampf(1.2 - 2.2 * d, 0.75, 1.0); e["um"] = 1.4; _getroffen_ = e; _wort = "Pling!"; klang.emit("anvil", 1.7); platzen(_funk, p); n.queue_free(); return
 	_wort = "Daneben, ziel weiter vor sie"; klang.emit("pick", 0.7); wegwerfen(n, p + Vector3(0, -0.8, -0.3), 0.05, 0.6)
 
 func zug() -> Array:
 	var best: Dictionary = {}
 	for e in enten:
 		var x: float = mitte(e, FLUG).x
-		if float(e["um"]) > 0.0 or absf(x) > 0.95: continue
+		if float(e["um"]) > 0.0 or absf(x) > 0.95 or verdeckt(mitte(e, FLUG), FLUG * 0.8 + 0.1): continue
 		if best.is_empty() or absf(x - zeiger.x * WEIT) < absf(mitte(best, FLUG).x - zeiger.x * WEIT): best = e
 	if best.is_empty(): return [zeiger, false]
 	var m: Vector2 = mitte(best, FLUG); return [Vector2(m.x / WEIT, (m.y - 0.65) / 0.90 * 2.0 - 1.0), _laden <= 0.0 and _pfeil.is_empty() and m.distance_to(ziel()) < 0.06]

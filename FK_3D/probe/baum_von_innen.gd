@@ -10,7 +10,7 @@ func neues() -> Array: return [
 	"Modellbahn: Sie fährt die echten Bahnlinien der Kolonie nach. Gibt es noch keine, dreht sie ihre Runden.",
 	"Ganz oben: eine Kuppel mit Himmel und Sternen, ein Fernrohr über die Kolonie und die Chronik.",
 	"Die Chronik schreibt von selbst mit, was in der Kolonie Wichtiges passiert.",
-	"Drei neue Spiele in der Ratsstube: Posteingang (3), Rohrpost (4) und Familienfoto (5).",
+	"Drei neue Spiele in der Ratsstube: zwei Stempel (3), Rohrpost mit Eilbriefen (4) und Familienfoto (5).",
 ]
 
 func liste() -> Array: return [
@@ -21,7 +21,7 @@ func liste() -> Array: return [
 	{"text": "Modellbahn anschauen: Fährt sie die Linie der Kolonie nach? Mit [E] pfeifen, ist der Pfiff angenehm?"},
 	{"text": "Oben in der Kuppel den Himmel bei Tag und Nacht ansehen und durch das Fernrohr schauen."},
 	{"text": "Die Chronik lesen: Stimmt, was da steht?"},
-	{"text": "In der Ratsstube das Familienfoto spielen, mit [G] zu Rohrpost und Posteingang wechseln. Welches macht Spaß, welches nervt?", "wo": "baum", "frettchen": true},
+	{"text": "In der Ratsstube das Familienfoto spielen, mit [G] zu den älteren wechseln. Welches macht Spaß, welches nervt?", "wo": "baum", "frettchen": true},
 	{"text": "Läuft es im Baum flüssig, auch auf dem iPhone?"},
 	{"text": "Auf dem Handy: Passen Aufzugfenster, Fernrohr und Kartentisch zur Bedienung mit dem Finger?"},
 ]

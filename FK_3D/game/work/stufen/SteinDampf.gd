@@ -1,5 +1,5 @@
 extends Fassung
-## Stein ab Stufe 4: Dampfbohrer. Der schwere Wagen rollt auf Schienen über den Block und bremst nur langsam. Auf jede Marke gehört ein Loch.
+## Stein ab Stufe 4: Dampfbohrer statt Hammer. In jedem Block steckt wieder ein Kristall. Der schwere Wagen rollt auf Schienen über den Block und bremst nur langsam. Auf jede Marke gehört ein Loch.
 
 const MARKEN: int = 5
 var wagen: float = 0.0
@@ -7,6 +7,7 @@ var _v: float = 0.0
 var marken: Array = []                          # {x, zu}
 var _bohrt: float = 0.0
 var _block: Node3D = null
+var _kristall: Node3D = null
 var _maschine: Node3D = null
 var _bohrer: Node3D = null
 var _staub: CPUParticles3D = null
@@ -17,9 +18,9 @@ var _wechsel: float = 0.0
 func titel() -> String: return "Dampfbohrer fahren"
 func hilfe() -> String: return "Maus oder Pfeiltasten: Wagen rollen lassen, er bremst langsam. [E]: bohren, wenn er über einer Marke steht"
 func anleitung() -> Dictionary: return {"x": true, "y": false, "e": true, "n": 3, "t": 18.0, "v": 9.0, "s": [
-	["m", "Nach links und rechts: Der Wagen rollt los. In der Mitte bremst er ab, aber nur langsam."],
+	["m", "Neu: Ein Dampfbohrer. Nach links und rechts rollt der Wagen los. In der Mitte bremst er ab, aber nur langsam."],
 	["s", "Bring den Bohrer genau über eine helle Marke. Sie wird grün, wenn es passt."],
-	["e", "[E] drücken: Der Bohrer stößt zu. Sind alle Löcher gebohrt, springt der Block auf."]]}
+	["e", "[E] drücken: Der Bohrer stößt zu. Sind alle Löcher gebohrt, springt der Block auf und gibt seinen Kristall frei."]]}
 
 func aufbauen() -> void:
 	dauer = 37.0; anzahl = menge(3 * MARKEN, MARKEN); _wort = "Fahr zur ersten Marke"
@@ -39,6 +40,7 @@ func _neuer_block() -> void:
 	for i in MARKEN:
 		var x: float = -0.80 + 0.40 * i + zufall.randf_range(-0.11, 0.11)
 		marken.append({"x": x, "zu": false, "n": walze(0.045, 0.012, Color("ffe08a"), Vector3(x, 0.425, 0.0), _block, 0.8)})
+	var kr: Node3D = teil("Kristall_%d" % ((nr / MARKEN) % 3), _block); kr.position.y = 0.08; kr.scale = Vector3.ONE * 1.4; kr.visible = false; _kristall = kr
 	_block.position.z = -1.6; bewegung().tween_property(_block, "position:z", 0.0, 0.4).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT); _warten = 0.35
 
 func naechste() -> int:
@@ -72,7 +74,9 @@ func _bohren(i: int) -> void:
 	if naechste() >= 0: return
 	var alt: Node3D = _block; _block = null; _wort = "Der Block springt auf!"
 	var t: Tween = bewegung(); t.tween_interval(0.35); t.tween_callback(klang.emit.bind("chop", 0.55))
+	t.tween_callback(_kristall.show)
 	t.tween_property(alt.get_child(0), "position:z", 0.30, 0.25); t.parallel().tween_property(alt.get_child(1), "position:z", -0.30, 0.25)
+	t.tween_property(_kristall, "position:y", 0.45, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	t.tween_property(alt, "position:x", 2.9, 0.45); t.tween_callback(alt.queue_free)
 	_wechsel = 1.1
 
