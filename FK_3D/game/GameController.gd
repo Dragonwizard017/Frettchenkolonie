@@ -748,6 +748,7 @@ func _toggle_fp_mode() -> void:
 		GameState.notify("Fehler: Spieler-Komponenten nicht geladen", Color(0.8, 0.2, 0.1))
 		return
 	# Nur wenn Minigame läuft oder in Platzierungs-Modus: blockieren
+	if innen != null and innen.ausguck: innen._ausguck_ende()
 	if _is_minigame_active() or not GameState.placement_mode.is_empty():
 		GameState.notify("Das geht nicht, solange du arbeitest oder etwas platzierst.", Color(0.8, 0.6, 0.2))
 		return
@@ -1914,6 +1915,7 @@ func dev_remove_rails() -> String:
 
 ## v16.6: Kamera auf eine Kachel setzen (Weltkarte). Im Frettchenmodus passiert nichts.
 func focus_tile(tx: int, ty: int) -> void:
+	if _fp_mode and innen.fenster_offen(): _toggle_fp_mode()              # v16.51: Tipp auf der Karte am Kartentisch springt in die Kolonie-Ansicht
 	if renderer == null or _fp_mode: return
 	_cam_target = renderer.tile_to_world3d(tx, ty)
 	_apply_camera()

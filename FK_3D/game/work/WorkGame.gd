@@ -65,6 +65,7 @@ const FASSUNGEN: Dictionary = {
 	"COOKED_MEAT": {4: "res://game/work/stufen/BratenLasur.gd"},
 	"WHEAT": {3: "res://game/work/stufen/WeizenMuehle.gd", 4: "res://game/work/stufen/WeizenDresch.gd", 5: "res://game/work/stufen/WeizenStroh.gd"},
 	"MEAT": {4: "res://game/work/stufen/JagdEnten.gd", 5: "res://game/work/stufen/JagdRinge.gd"},
+	"STAMP": {3: "res://game/work/stufen/RatPost.gd", 4: "res://game/work/stufen/RatRohrpost.gd", 5: "res://game/work/stufen/RatFoto.gd"},
 	"PACK": {3: "res://game/work/stufen/LagerWaage.gd", 5: "res://game/work/stufen/LagerPaare.gd"},
 	"DANCE": {4: "res://game/work/stufen/TanzStopp.gd", 5: "res://game/work/stufen/TanzDisco.gd"},
 	"BATH": {4: "res://game/work/stufen/BadBlasen.gd", 5: "res://game/work/stufen/BadRutsche.gd"},

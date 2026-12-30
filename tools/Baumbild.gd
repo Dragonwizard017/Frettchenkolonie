@@ -1,43 +1,21 @@
-extends Node
-## Bilder aus dem Spiel rund um den Frettchenbaum: -- <ordner/>   (zeichnet selbst, geht auch bei ausgeschaltetem Bildschirm)
-func _init() -> void: RenderingServer.render_loop_enabled = false
-var gc: Node
-func snap(n: String, k: int = 8) -> void:
-	for i in k:
-		await get_tree().process_frame
-		if i >= k - 3: RenderingServer.force_draw(false, 0.05)
-	get_viewport().get_texture().get_image().save_jpg("%s/%s.jpg" % [OS.get_cmdline_user_args()[0], n], 0.9); print("[BILD] ", n)
-func lauf(s: float) -> void:
-	for i in int(s * 10.0):
-		gc.call("_process", 0.1)
-		if i % 20 == 0: await get_tree().process_frame
-func zu(b: BuildingEntity, zoom: float) -> void:
-	var o: Vector3 = (gc.renderer as WorldRenderer3D).tile_to_world3d(b.tile_x, b.tile_y); gc.set("_cam_target", Vector3(o.x, 0, o.z)); gc.set("_cam_zoom", zoom); gc.call("_apply_camera")
+extends "res://_t/Raumbild.gd"
+## Bilder aus dem Inneren des Frettchenbaums ohne Kolonie:  godot ... res://_t/Baumbild.tscn -- <ordner/> <Stufe> [Etagen, z. B. 135]
 func _ready() -> void:
-	GraphicsSettings.realistic = false; get_window().size = Vector2i(1600, 900)
-	var main = load("res://scenes/Main.tscn").instantiate(); add_child(main)
-	for i in 4: await get_tree().process_frame
-	if main.get("_intro") != null: main.get("_intro").skip()
-	gc = main.get("_game_ctrl")
-	gc.call("start_new_game", "SMALL", "qa-seed", "Bild"); var ui: Node = gc.get_node("GameUI/UIRoot"); (ui.get_node("Tutorial")).call("_finish")
-	GameState.current_state = GameState.State.PLAYING
-	var b: BuildingEntity = BuildingSys.hauptbaum(); await lauf(3.0); zu(b, 16.0); await snap("1_start")
-	var p: Probe = Probe.alle().filter(func(q): return q.id == "frettchenbaum")[0]
-	for s in p.schritte(gc): (s["fn"] as Callable).call()
-	(ui.get_node("Tutorial")).call("_finish"); GameState.current_state = GameState.State.PLAYING
-	b = BuildingSys.hauptbaum(); await lauf(3.0); zu(b, 18.0); await snap("2_eisenzeit")
-	gc.call("_select_tile", b.tile_x, b.tile_y); await snap("3_fenster")
-	Auftraege.tun("ausbauen", [b.tile_x, b.tile_y]); await lauf(60.0); await snap("4_material")
-	for i in 40:
-		if not b.is_rebuild: break
-		await lauf(20.0)
-		if b.is_fully_supplied(): b.construction_progress = maxf(b.construction_progress, b.construction_work_needed - 3.0)
-	print("Stufe ", b.level, " Rebuild ", b.is_rebuild, " ", b.delivered_resources)
-	GameState.building_deselected.emit(); await lauf(12.0); zu(b, 13.0)
-	for i in 30: await get_tree().process_frame
-	await snap("5_fest")
-	await lauf(45.0); zu(b, 13.0); await snap("6_danach")
-	gc.innen.hinlaufen(b)
-	for i in 30: await get_tree().process_frame
-	await snap("7_tuer", 20)
+	var a := OS.get_cmdline_user_args(); ordner = a[0]; var s: int = int(a[1]); var welche: String = a[2] if a.size() > 2 else "12345"
+	seed(5)
+	for i in 14: PopMgr.ferrets.append(FerretEntity.create_random())
+	var b := BuildingEntity.new(); b.id = "TOWN_HALL"; b.btype = "TOWN_HALL"; b.level = s; b.aussehen = BuildingData.aussehen("TOWN_HALL", s)
+	var r: BaumRaum = InteriorRoom.bauen(load(InteriorData.pfad("TOWN_HALL")), b) as BaumRaum; add_child(r)
+	var e := Environment.new(); e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	var cam := Camera3D.new(); cam.environment = InteriorRoom.umgebung(e); cam.fov = 78.0; add_child(cam); cam.current = true
+	var mitte := Vector3(0, 0, -7.09)
+	for k in range(1, r.etagen + 1):
+		if not str(k) in welche: continue
+		r.blick(Vector3(0, (k - 1) * BaumRaum.HOCH, 0), true); r.licht(float(a[3]) if a.size() > 3 else 1.0, 0.0, 0.1)
+		var y: float = (k - 1) * BaumRaum.HOCH
+		for i in 4:
+			var w: float = deg_to_rad([0.0, 90.0, 180.0, 270.0][i] + (8.0 if k > 1 else 0.0))
+			cam.position = mitte + Vector3(sin(w) * 5.0, y + 1.5, cos(w) * 5.0); cam.look_at(mitte + Vector3(-sin(w) * 2.0, y + 1.0, -cos(w) * 2.0))
+			for n in 4: await get_tree().process_frame
+			await bild("baum%d_%d_%d" % [s, k, i])
 	get_tree().quit()

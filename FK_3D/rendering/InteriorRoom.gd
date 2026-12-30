@@ -19,7 +19,7 @@ var _t: float = 0.0
 var raeder: Array = []                          # drehende Teile der Schaustücke (InteriorStil)
 
 static func bauen(szene: PackedScene, b: BuildingEntity) -> InteriorRoom:
-	var r := InteriorRoom.new(); r.name = "Innenraum"; r.gebaeude = b
+	var r: InteriorRoom = BaumRaum.new() if b != null and b.id == "TOWN_HALL" else InteriorRoom.new(); r.name = "Innenraum"; r.gebaeude = b
 	var modell: Node3D = szene.instantiate() as Node3D
 	r.add_child(modell)
 	var tuer: Node3D = modell.find_child("Tuer", true, false) as Node3D
@@ -34,6 +34,7 @@ static func bauen(szene: PackedScene, b: BuildingEntity) -> InteriorRoom:
 	r._himmel = DirectionalLight3D.new(); r._himmel.rotation_degrees = Vector3(-52.0, -38.0, 0.0)
 	r._himmel.light_cull_mask = EBENE; r._himmel.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY; r.add_child(r._himmel)
 	InteriorStil.anwenden(r, modell, b)
+	r._einrichten(modell)
 	r._ebene_setzen(r)
 	r._arbeiter_stellen()
 	return r
@@ -66,7 +67,8 @@ func _anker_lesen(modell: Node3D) -> void:
 		var n: Node3D = k as Node3D
 		if n == null or n is MeshInstance3D: continue
 		var t: Transform3D = modell.transform * n.transform
-		var name_: String = str(n.name)
+		var name_: String = _anker_name(str(n.name))
+		if name_ == "": continue
 		if name_.begins_with("Kol_"):
 			var form := BoxShape3D.new(); form.size = t.basis.get_scale().abs()
 			var cs := CollisionShape3D.new(); cs.shape = form
@@ -86,6 +88,13 @@ func _anker_lesen(modell: Node3D) -> void:
 			add_child(k2); _lampen.append([k2, 1.3, false])
 		else:
 			anker[name_] = t
+
+## Für Räume mit mehreren Etagen (BaumRaum): Name ohne Zusatz oder "", wenn es diesen Anker hier nicht gibt
+func _anker_name(n: String) -> String: return n
+func _einrichten(_modell: Node3D) -> void: pass
+func blick(_ort: Vector3, _sofort: bool = false) -> void: pass
+func ort_bei(_p: Vector3) -> String: return ""
+func faehrt() -> bool: return false
 
 func _scheiben_suchen(mi: MeshInstance3D) -> void:
 	for i in mi.mesh.get_surface_count():

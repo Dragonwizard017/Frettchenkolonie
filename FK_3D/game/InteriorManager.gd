@@ -144,6 +144,7 @@ func _process(dt: float) -> void:
 	if player == null: return
 	_klang_pruefen(dt)
 	if spiel != null: _arbeiten(dt)
+	_orte(dt)
 	_neu_t -= dt
 	if _neu_t <= 0.0:
 		_neu_t = 0.5; tueren_pruefen()
@@ -169,6 +170,7 @@ func _process(dt: float) -> void:
 		if vorher > 0.0 and portal.offen <= 0.0: _tuer_ton(false)
 	_ducken(d)
 	_licht(dt)
+	if ausguck: _ausguck_schritt(dt); return
 	if portal != null and raum != null:
 		portal.zeichnen(player.camera, drinnen, _welt_env(), _env_innen)
 
@@ -209,6 +211,7 @@ func _raum_oeffnen(s: PackedScene) -> void:
 
 func _raum_schliessen() -> void:
 	if spiel != null and _feld == null: abbrechen(true)
+	_orte_ende()
 	if drinnen: _hinausstellen()
 	_haus_ebene(1)
 	if portal != null: portal.trennen()
@@ -282,6 +285,7 @@ func _sicht_umstellen() -> void:
 
 ## Ohne Durchlaufen nach draußen vor die Tür (Gebäude verkauft, neue Welt, Laden).
 func _hinausstellen() -> void:
+	_orte_ende()
 	drinnen = false; player.drinnen = false; player.duck = 1.0
 	player.global_position = vor_der_tuer(); player.velocity = Vector3.ZERO
 	_sicht_umstellen(); gewechselt.emit(false)
@@ -317,6 +321,111 @@ func hinlaufen(b: BuildingEntity) -> void:
 	player.teleport_to(t.global_transform * Vector3(0.0, -1.2 if t._treppe != null else 0.0, 2.3), t.rotation.y)
 	player.global_position.y -= 1.0
 	if not bool(gc.get("_fp_mode")): gc.call("_toggle_fp_mode")
+
+# ── Orte im Frettchenbaum: Aufzug, Kartentisch, Modellbahn, Fernrohr, Chronik ──
+
+const ORT_SATZ: Dictionary = {"AUFZUG": "[E] 🛗 Aufzug: Etage wählen", "KARTE": "[E] 🧭 Kartentisch: Karte öffnen und hinspringen",
+	"BAHN": "[E] 🚂 Modellbahn: pfeifen und schneller fahren", "AUSSICHT": "[E] 🔭 Fernrohr: über die Kolonie schauen", "CHRONIK": "[E] 📖 Chronik der Kolonie lesen"}
+const AUSGUCK_SATZ: String = "Umsehen: Maus oder wischen  ·  Fernrohr: Mausrad oder ⬆ ⬇  ·  [E] zurück"
+var ausguck: bool = false                       # Blick durch das Fernrohr über die echte Kolonie
+var _guck: Vector2 = Vector2.ZERO               # Drehung und Neigung
+var _guck_fov: float = 60.0
+var _fenster: Control = null                    # offenes Fenster (Karte, Chronik, Aufzug): solange steht das Frettchen, die Maus ist frei
+var _aufzug: AufzugPanel = null
+var _chronik: ChronikPanel = null
+
+func ziel_ort() -> String:
+	if not drinnen or raum == null or spiel != null or _fenster != null or raum.faehrt(): return ""
+	return raum.ort_bei(raum.to_local(player.global_position))
+
+func _ort_benutzen(ort: String) -> bool:
+	match ort:
+		"AUFZUG":
+			if _aufzug == null: _aufzug = AufzugPanel.new(); _aufzug.gewaehlt.connect(_aufzug_los); _ui().add_child(_aufzug)
+			_aufzug.zeigen((raum as BaumRaum).etagen, (raum as BaumRaum).jetzt); _fenster_auf(_aufzug)
+		"KARTE":
+			var k: Control = _ui().get_node_or_null("WorldMapPanel") as Control
+			if k == null: return false
+			k.call("open"); _fenster_auf(k)
+		"CHRONIK":
+			if _chronik == null: _chronik = ChronikPanel.new(); _ui().add_child(_chronik)
+			_chronik.zeigen(); _fenster_auf(_chronik)
+		"BAHN": (raum as BaumRaum).bahn.schneller(); _klang("dook", 1.7)
+		"AUSSICHT": _ausguck_an()
+		_: return false
+	return true
+
+func _ui() -> Node:
+	var ui: Node = gc.get_node_or_null("GameUI/UIRoot")
+	return ui if ui != null else self
+
+func fenster_offen() -> bool: return _fenster != null
+
+func _fenster_auf(c: Control) -> void:
+	_fenster = c; player.movement_enabled = false; player.velocity = Vector3.ZERO; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+func _orte(_dt: float) -> void:
+	if _fenster == null or _fenster.visible: return
+	_fenster = null
+	if bool(gc.get("_fp_mode")):
+		if not GameState.is_playing(): return
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED; player.movement_enabled = raum == null or not raum.faehrt()
+
+func _aufzug_los(etage: int) -> void:
+	if raum == null or not raum is BaumRaum: return
+	var b: BaumRaum = raum as BaumRaum
+	b.fahren(player, etage); _tuer_ton(false)
+	if not b.angekommen.is_connected(_aufzug_da): b.angekommen.connect(_aufzug_da)
+
+func _aufzug_da() -> void:
+	_tuer_ton(true); player.movement_enabled = bool(gc.get("_fp_mode")) and _fenster == null
+
+## Alles beenden, was den Spieler festhält (Baum verlassen, neue Welt, Laden)
+func _orte_ende() -> void:
+	if ausguck: _ausguck_ende()
+	if _fenster != null: _fenster.hide(); _orte(0.0)
+	if raum != null and raum.faehrt(): player.movement_enabled = bool(gc.get("_fp_mode"))
+
+func _ausguck_an() -> void:
+	ausguck = true; _guck = Vector2(player.rotation.y, -0.35); _guck_fov = 60.0
+	player.movement_enabled = false; player.velocity = Vector3.ZERO
+	player.camera.cull_mask = 0xFFFFF & ~InteriorRoom.EBENE; player.camera.environment = null
+
+func _ausguck_schritt(dt: float) -> void:
+	_aussen_an(true)
+	_guck_fov = clampf(_guck_fov - Input.get_axis("move_down", "move_up") * dt * 35.0, 12.0, 70.0)
+	_guck.x -= Input.get_axis("move_left", "move_right") * dt * 1.4 * _guck_fov / 60.0
+	var r: WorldRenderer3D = gc.get("renderer") as WorldRenderer3D
+	var o: Vector3 = r.tile_to_world3d(gebaeude.tile_x, gebaeude.tile_y) + Vector3.UP * (float(WorldRenderer3D.BAUM_HOEHE[4]) + 1.6)
+	player.camera.fov = _guck_fov
+	player.camera.global_transform = Transform3D(Basis.from_euler(Vector3(_guck.y, _guck.x, 0.0)), o)
+
+func _ausguck_ende() -> void:
+	ausguck = false; player.camera.fov = PlayerController.FOV
+	player.camera.transform = Transform3D(Basis(Vector3.RIGHT, player._pitch), Vector3(0.0, PlayerController.EYE_HEIGHT * player.duck, 0.0))
+	_sicht_umstellen(); player.movement_enabled = bool(gc.get("_fp_mode"))
+
+## Maus, Finger und Tasten am offenen Fenster oder am Fernrohr. true = verbraucht.
+func _ort_eingabe(e: InputEvent) -> bool:
+	if _fenster != null:
+		var t: InputEventKey = e as InputEventKey
+		if t != null and t.pressed and not t.echo:
+			if t.keycode in [KEY_ESCAPE, KEY_E]: _fenster.hide()
+			elif _fenster == _aufzug and t.keycode >= KEY_1 and t.keycode <= KEY_5: _aufzug.waehlen(t.keycode - KEY_1 + 1)
+		return true
+	if not ausguck: return raum != null and raum.faehrt() and drinnen and not e is InputEventMouse
+	if e is InputEventMouse and e.device == InputEvent.DEVICE_ID_EMULATION: return true
+	var zug := Vector2.ZERO
+	if e is InputEventMouseMotion: zug = (e as InputEventMouseMotion).relative
+	elif e is InputEventScreenDrag: zug = (e as InputEventScreenDrag).relative * 1.6
+	elif e is InputEventMouseButton and (e as InputEventMouseButton).pressed:
+		match (e as InputEventMouseButton).button_index:
+			MOUSE_BUTTON_WHEEL_UP: _guck_fov = maxf(12.0, _guck_fov - 5.0)
+			MOUSE_BUTTON_WHEEL_DOWN: _guck_fov = minf(70.0, _guck_fov + 5.0)
+	elif e is InputEventKey and (e as InputEventKey).pressed and not (e as InputEventKey).echo and (e as InputEventKey).keycode in [KEY_E, KEY_ESCAPE, KEY_SPACE]: _ausguck_ende()
+	_guck -= zug * 0.0028 * _guck_fov / 60.0
+	_guck.y = clampf(_guck.y, -1.35, 0.6)
+	return true
 
 # ── Arbeiten ────────────────────────────────────────────────────────────────
 
@@ -356,6 +465,7 @@ func ziel_ware() -> String:
 	for w in InteriorData.WAREN.get(gebaeude.aussehen, []):
 		var a: Transform3D = raum.global_transform * (raum.anker.get("Arbeit_" + str(w), Transform3D()) as Transform3D)
 		var k: Transform3D = raum.global_transform * (raum.anker.get("Kamera_" + str(w), Transform3D()) as Transform3D)
+		if absf(a.origin.y - 0.6 - player.global_position.y) > 2.2: continue      # andere Etage
 		var p: Vector2 = Vector2(player.global_position.x, player.global_position.z)
 		var d: float = minf(p.distance_to(Vector2(a.origin.x, a.origin.z)), p.distance_to(Vector2(k.origin.x, k.origin.z)))
 		if d < best_d: best_d = d; best = str(w)
@@ -363,8 +473,9 @@ func ziel_ware() -> String:
 
 ## Hinweis unterm Fadenkreuz
 func hinweis() -> String:
+	if ausguck: return AUSGUCK_SATZ
 	var w: String = ziel_ware()
-	if w == "": return ""
+	if w == "": return ORT_SATZ.get(ziel_ort(), "")
 	var m: Dictionary = WorkRewards.moeglich(gebaeude, w)
 	var icon: String = WorkRewards.zeichen(w)
 	if not (m["fehlt"] as Array).is_empty(): return "%s %s: Es fehlt %s" % [icon, _titel(w), " und ".join(m["fehlt"])]
@@ -412,8 +523,9 @@ func _fassung_wechseln() -> void:
 	if Vormacher.noetig(spiel.merkname()): _von_vorn(true)
 
 func arbeit_starten() -> bool:
+	if ausguck: _ausguck_ende(); return false
 	var w: String = ziel_ware()
-	if w == "": return false
+	if w == "": return _ort_benutzen(ziel_ort())
 	var m: Dictionary = WorkRewards.moeglich(gebaeude, w)
 	if not (m["fehlt"] as Array).is_empty():
 		GameState.notify("Dafür fehlt %s" % " und ".join(m["fehlt"]), Color(0.8, 0.6, 0.2)); return false
@@ -714,7 +826,7 @@ func _arbeit_ende() -> void:
 var _tipp: float = -1.0                         # Weg des Fingers seit dem Aufsetzen, -1 = keiner da
 ## Maus, Finger und Tasten während der Arbeit. true = verbraucht.
 func eingabe(e: InputEvent) -> bool:
-	if spiel == null: return false
+	if spiel == null: return _ort_eingabe(e)
 	if e is InputEventMouse and e.device == InputEvent.DEVICE_ID_EMULATION: return true      # kommt vom Finger, zählt unten als Wischen oder Tippen
 	if e is InputEventScreenTouch:                                        # kurz tippen = [E]. Wischen darf nichts auslösen, deshalb zählt erst das Loslassen
 		if (e as InputEventScreenTouch).pressed: _tipp = 0.0
@@ -775,6 +887,7 @@ func _licht(dt: float) -> void:
 	if raum == null: return
 	var pct: float = DayNight.time / maxf(0.01, DayNight.day_length)
 	var nacht: float = float(gc.get("_nacht_jetzt"))
+	raum.blick(raum.to_local(player.global_position) if drinnen else Vector3.ZERO)
 	raum.licht(1.0 - nacht, smoothstep(0.44, 0.66, pct) * (1.0 - nacht), dt)
 	# Bildbearbeitung (Realismus-Modus) wie draußen, damit an der Schwelle nichts umspringt
 	var w: Environment = _welt_env()

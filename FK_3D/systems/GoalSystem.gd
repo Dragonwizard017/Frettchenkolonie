@@ -85,20 +85,23 @@ func _ready() -> void:
 	_timer.timeout.connect(func(): _check_all(); _fuer_andere(_check_all))
 	GameState.state_changed.connect(_on_state_changed)
 	GameState.season_changed.connect(_on_season_changed)
-	GameState.drought_ended.connect(func(): droughts_survived += 1; _check_all(); _fuer_andere(func(): droughts_survived += 1))
+	GameState.drought_ended.connect(func(): droughts_survived += 1; merken("🌧️", "Die Dürre ist vorbei"); _check_all(); _fuer_andere(func(): droughts_survived += 1))
+	GameState.baum_gewachsen.connect(_baum_merken)
+	GameState.ferret_born.connect(func(_f): _zahl_merken())
+	GameState.ferret_became_legendary.connect(func(f): merken("⭐", "%s ist legendär geworden" % f.ferret_name))
 	if GameState.current_state == GameState.State.PLAYING:
 		_timer.start()
 
 ## Mehrspieler, Stufe 4: Jedes Team hat seine eigenen Aufträge. Die Felder oben sind immer der Stand von `team`: beim Gastgeber
 ## seiner, beim Gast der seiner Kolonie. Die anderen liegen in _staende.
-const FELDER: Array = ["completed", "chapter", "finished", "winters_survived", "droughts_survived"]
+const FELDER: Array = ["completed", "chapter", "finished", "winters_survived", "droughts_survived", "chronik"]
 var team: int = 0
 var _staende: Dictionary = {}
 
 func use_team(t: int) -> void:
 	if t == team: return
 	_staende[team] = _stand(); team = t
-	var s: Dictionary = _staende.get(t, {"completed": {}, "chapter": 0, "finished": false, "winters_survived": 0, "droughts_survived": 0})
+	var s: Dictionary = _staende.get(t, {"completed": {}, "chapter": 0, "finished": false, "winters_survived": 0, "droughts_survived": 0, "chronik": []})
 	for f in FELDER: set(f, s[f])
 
 func _stand() -> Dictionary:
@@ -125,6 +128,7 @@ func init() -> void:
 	_catch_up_pending = false
 	winters_survived = 0
 	droughts_survived = 0
+	chronik = []
 	_season_seen = 0
 
 func _on_state_changed(state: GameState.State) -> void:
@@ -136,7 +140,7 @@ func _on_state_changed(state: GameState.State) -> void:
 func _on_season_changed(_name: String) -> void:
 	# Winter -> Frühling heißt: überstanden.
 	if _season_seen == SeasonSys.WINTER and SeasonSys.current_season == 0 and not PopMgr.ferrets.is_empty():
-		winters_survived += 1; _fuer_andere(func(): winters_survived += 1)
+		winters_survived += 1; merken("❄️", "Den Winter überstanden"); _fuer_andere(func(): winters_survived += 1)
 	_season_seen = SeasonSys.current_season
 	_check_all()
 
@@ -204,13 +208,35 @@ func _check_all(silent: bool = false) -> void:
 		if not all_done: return
 		if chapter == CHAPTERS.size() - 1:
 			if silent: return      # das Finale soll man erleben, nicht verpassen
-			finished = true
+			finished = true; merken("🎉", "Das große Frettchenfest")
 			if team == 0: finale_reached.emit()
 			else: GameState.notify("🎉 Alle Aufträge geschafft! Ab jetzt baust du, was dir Spaß macht.", Color(0.9, 0.66, 0.25))
 			return
-		if not silent: _give_reward(CHAPTERS[chapter] as Dictionary)
+		if not silent: _give_reward(CHAPTERS[chapter] as Dictionary); merken("📜", "Kapitel „%s“ geschafft" % str((CHAPTERS[chapter] as Dictionary)["title"]))
 		chapter += 1
 		if not silent and team == 0: chapter_started.emit(chapter)
+
+## Chronik der Kolonie (v16.51): [Tag, Zeichen, Satz], zu lesen in der Sternenkuppel des Frettchenbaums
+const CHRONIK_MAX: int = 200
+var chronik: Array = []
+func merken(zeichen: String, satz: String) -> void:
+	if GameState.gast: return
+	chronik.append([DayNight.day_count + 1, zeichen, satz])
+	if chronik.size() > CHRONIK_MAX: chronik.remove_at(1)                # die Gründung bleibt stehen
+
+func _baum_merken(b: BuildingEntity) -> void:
+	if b.colony_id in ColonySys.team_ids(team): merken("🌳", "Der Frettchenbaum ist gewachsen: %s" % (BuildingData.zeitalter(b.level) if b.level <= BuildingData.STUFE_MAX else "goldene Krone"))
+
+func _zahl_merken() -> void:
+	for n in [10, 25, 50, 75, 100, 150, 200]:
+		var satz: String = "%d Frettchen leben hier" % n
+		if PopMgr.get_count() == n and not chronik.any(func(e): return e[2] == satz): merken("🐾", satz)
+
+func _chronik_lesen(d: Dictionary) -> Array:
+	var aus: Array = []
+	for e in (d.get("chronik", []) as Array):
+		if e is Array and (e as Array).size() == 3: aus.append([int(e[0]), str(e[1]), str(e[2])])
+	return aus
 
 func _give_reward(ch: Dictionary) -> void:
 	var parts: PackedStringArray = []
@@ -280,7 +306,7 @@ func serialize() -> Dictionary:
 	for t in _staende:
 		var s: Dictionary = _staende[t]
 		var d: Dictionary = {"completed": (s["completed"] as Dictionary).duplicate(), "chapter": s["chapter"], "finished": s["finished"],
-			"winters": s["winters_survived"], "droughts": s["droughts_survived"]}
+			"winters": s["winters_survived"], "droughts": s["droughts_survived"], "chronik": (s["chronik"] as Array).duplicate(true)}
 		if t == 0: aus.merge(d)
 		else: andere[str(t)] = d
 	aus["teams"] = andere
@@ -296,12 +322,13 @@ func deserialize(data) -> void:
 	for t in (d.get("teams", {}) as Dictionary):
 		var s: Dictionary = d["teams"][t]
 		_staende[int(t)] = {"completed": (s.get("completed", {}) as Dictionary).duplicate(), "chapter": clampi(int(s.get("chapter", 0)), 0, CHAPTERS.size() - 1),
-			"finished": bool(s.get("finished", false)), "winters_survived": int(s.get("winters", 0)), "droughts_survived": int(s.get("droughts", 0))}
+			"finished": bool(s.get("finished", false)), "winters_survived": int(s.get("winters", 0)), "droughts_survived": int(s.get("droughts", 0)), "chronik": _chronik_lesen(s)}
 	if int(d.get("version", 1)) >= 2:
 		chapter = clampi(int(d.get("chapter", 0)), 0, CHAPTERS.size() - 1)
 		finished = bool(d.get("finished", false))
 		winters_survived = int(d.get("winters", 0))
 		droughts_survived = int(d.get("droughts", 0))
+		chronik = _chronik_lesen(d)
 	else:
 		# Stände vor v16.22 haben Winter und Dürren nicht gezählt -> aus dem Tag ableiten.
 		winters_survived = 1 if DayNight.day_count >= SeasonSys.year_days() else 0

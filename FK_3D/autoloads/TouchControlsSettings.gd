@@ -31,6 +31,7 @@ const WORTE: Array = [
 	["Maus oder Pfeiltasten nach rechts: gießen, nach links: aufhören", "Nach rechts wischen: gießen, nach links: aufhören"],
 	["Maus auf und ab oder Pfeiltasten im Wechsel", "Auf und ab wischen"], ["Maus auf und ab oder Pfeiltasten", "Auf und ab wischen"],
 	["Maus hoch oder Pfeil nach oben", "Nach oben wischen"], ["mit Maus oder Pfeiltasten", "mit Wischen"],
+	["Umsehen: Maus oder wischen", "Umsehen: wischen"], ["Mausrad oder ⬆ ⬇", "⬆ ⬇"],
 	["Maus oder Pfeiltasten", "Wischen"], ["Maus oder Pfeile", "Wischen"], ["Pfeiltasten", "Wischen"],
 	["[E] drücken", "E-Knopf drücken"], ["[E] = ", "E-Knopf = "], ["[H]", "?"], ["[G]", "🔄"],
 	["[E] für", "E-Knopf für"], ["mit [E]", "mit dem E-Knopf"], ["dann [E]", "dann E-Knopf drücken"], ["[E], wenn", "E-Knopf drücken, wenn"],
