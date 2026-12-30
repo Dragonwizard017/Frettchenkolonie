@@ -19,6 +19,13 @@ Hinweise weiter unten zu ZIP-Packen, Lock oder Push sind veraltet, wenn sie `AGE
   - `b.id` bleibt immer gleich (Spielregeln), `b.aussehen` wechselt mit der Stufe (Modell, Innenraum, Tür, Geräusch, Arbeitsbewegung).
   - Ausbau = Baustelle auf einem fertigen Gebäude (`is_under_construction` und `is_rebuild`): `BuildingSys.ausbauen()`, `ausbau_abbrechen()`. Lager, Wohnhaus und Bauhof laufen weiter, deshalb `b.laeuft()` fragen statt `is_under_construction`.
   - Tragkraft der Frettchen wächst mit der Epoche. Es gibt keine Höchstzahl je Gebäude.
+- **Frettchenbaum (v16.45):** Gebäude `TOWN_HALL` (früher "Rathaus", die Kennung blieb wegen der Spielstände). Seine Stufe ist die Epoche, 6 ist die goldene Krone.
+  - Preise und Arbeit: `BuildingData.BAUM`. Aufstieg = Ausbau des ersten Baums eines Teams (`BuildingSys.hauptbaum()`), Bedingung nur Forschung (`ausbau_hindernis()`). Wissen kostet er nicht.
+  - Wer `TechTreeSys.unlocked_epochs` direkt ändert, ruft danach `BuildingSys.baeume_angleichen()`. Fertig gewachsen: `GameController._baum_gewachsen()`, Signal `GameState.baum_gewachsen`, Fest über `PopMgr.fest_feiern(…, tanz)`.
+  - Bauleute und Lagerarbeiter versorgen erst andere Baustellen (`FerretEntity._find_construction_site()`), für den Baum bleibt ein Grundstock im Lager (`_verfuegbar()`).
+  - Der Platz (3 × 3 Kacheln, `ColonySys.ist_platz()`) bleibt frei: Wer etwas auf Kacheln setzt, fragt das ab.
+  - Modelle: `tools/gen_baum.py` ➡ `assets/baum/`, eines je Epoche, geladen wird nur das gebrauchte. Knoten `Platz_x_z` (einzeln ausblendbar), `Ring`, `Gekroent`. Bilder: `tools/Modellbild.tscn`, `tools/Baumbild.tscn`.
+- **Lager:** `ResourceSys.platz_fuer(ware)` statt `get_free_space()`: Keine Ware belegt mehr als 40 %, und jede hat immer etwas Platz.
 - **Roter Faden:** `GoalSys.CHAPTERS` (5 Kapitel, Finale), Anzeige `ui/GoalPanel.gd` und `ui/StoryPanel.gd`.
 - **Durst:** Werte und Regeln in `FerretEntity` (`THIRST_*`). Unter 35 Wasser langsamer und kein Nachwuchs, bis Gesundheit 30 schwächer, nie tödlich. Wasserholer bremst Durst nicht. Getrunken wird erst schnell, dann gemächlich (`PopMgr.DRINK_*`), damit sich der Tank füllt.
 - **Vorrat:** Reicht das Essen für `PopMgr.PLENTY_FOOD_DAYS`, pausieren Beerensammler und Gärten (`has_plenty_food()`).
@@ -338,7 +345,7 @@ sind aber gültiges GDScript (von Godot selbst korrekt geparst):
 Leitidee: eine Karte, mehrere Kolonien; spaeter Logistik (Zuege) zwischen ihnen.
 - `ColonySys` (`systems/ColonySystem.gd`): `colonies` (id -> name, color, hall_x/y,
   radius), `active_id` (die Kolonie, die der Spieler ansieht und fuer die er baut),
-  `colony_of_tile(tx,ty)` (naechstes Rathaus im Radius, sonst -1), `can_found_at()`,
+  `colony_of_tile(tx,ty)` (naechster Frettchenbaum im Radius, sonst -1), `can_found_at()`,
   `register_colony()`, `set_active()`. Konstanten: Radius 16, Mindestabstand 20,
   mind. 5 Frettchen, 3 Siedler.
 - **Pool-Kontext (WICHTIG fuer neuen Code):** `ResourceSys.resources/water/...` sind
@@ -352,7 +359,7 @@ Leitidee: eine Karte, mehrere Kolonien; spaeter Logistik (Zuege) zwischen ihnen.
 - `colony_id` steckt in Gebaeuden, Frettchen, Bezirken (`DistrictSys.district_colony()`),
   Expeditionen und im Save (v7). `DistrictSys.are_linked()` ist ueber Kolonien hinweg
   immer false. Fehlt `colony_id` (alter Save), gilt 0.
-- Rathaus-Platzierung laeuft NICHT ueber `BuildingSys.build`, sondern
+- Frettchenbaum-Platzierung laeuft NICHT ueber `BuildingSys.build`, sondern
   `GameController._found_colony()`; Gebiets-Check in `_place_building()`.
 - Migration alter Saves: `GameController.migrate_colonies_after_load()` (von
   `SaveSystem._lg_restore` aufgerufen).

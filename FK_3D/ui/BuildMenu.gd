@@ -192,41 +192,40 @@ func _lade_zuletzt() -> void:
 ## Versucht, die nächste Epoche freizuschalten.
 func _on_epoch_btn_pressed() -> void:
 	var next_id: String = TechTreeSys.get_next_epoch_id()
-	if next_id == "":
-		return
+	var baum: BuildingEntity = BuildingSys.hauptbaum()
+	if baum == null: return
+	if next_id == "" or baum.is_rebuild:                      # schon dabei oder nur noch die Krone übrig: zum Baum springen, dort steht alles
+		GameState.building_selected.emit(baum); return
+	if not TechTreeSys.epoch_requirement_met(next_id): GameState.notify(BuildingSys.ausbau_hindernis(baum)); return
 	Auftraege.tun("epoche", [next_id])
 	refresh()
 
-## Aktualisiert Text/Status des Epochen-Buttons im Header (zeigt aktuelle
-## Epoche; falls eine nächste Epoche verfügbar ist, deren Namen + Kosten;
-## der Button ist deaktiviert, solange die Kosten nicht gedeckt sind).
+## Text des Epochen-Knopfs: was als Nächstes ansteht (forschen, Baum wachsen lassen, Material, Bau)
 func _update_epoch_btn() -> void:
 	if _epoch_btn == null: return
 	var cur: int = TechTreeSys.get_epoch()
 	var next_id: String = TechTreeSys.get_next_epoch_id()
 	if next_id == "":
-		_epoch_btn.text = "Epoche %d (Max)" % cur
-		_epoch_btn.disabled = true
+		var alt: BuildingEntity = BuildingSys.hauptbaum()
+		_epoch_btn.text = "Goldene Zeit" if alt == null or alt.level > BuildingData.STUFE_MAX else ("👑 Goldene Krone\n%s" % (alt.stand_text() if alt.is_rebuild else "Baum ansehen"))
+		_epoch_btn.disabled = alt == null
 		_epoch_btn.theme_type_variation = ""
 		return
-	# Bugfix: TechTreeSys.nodes gab es nie (die Konstante heisst NODES und
-	# enthält ohnehin nur Tech-Knoten, keine Epochen) - Epochen-Daten stehen
-	# in TechTreeSys.EPOCHS, ihre Kosten sind ein einzelner Wissenspunkte-Betrag
-	# ("cost"), kein Ressourcen-Dictionary ("costs"). Freischaltbar ist eine
-	# Epoche zudem erst, wenn zusätzlich ~80% der Knoten der aktuellen Epoche
-	# erforscht sind (siehe TechTreeSys.can_unlock_epoch()).
-	var ed: Dictionary = TechTreeSys.EPOCHS.get(next_id, {}) as Dictionary
-	var cost: float = float(ed.get("cost", 0.0))
-	var can: bool = TechTreeSys.can_unlock_epoch(next_id)
-	var req_met: bool = TechTreeSys.epoch_requirement_met(next_id)
-	if not req_met:
-		var cur_count: int = TechTreeSys.get_epoch_unlocked_count(cur)
-		var cur_total: int = TechTreeSys.get_node_ids_for_epoch(cur).size()
-		_epoch_btn.text = "➡ %s\nForschung: %d/%d" % [str(ed.get("name", next_id)), cur_count, cur_total]
+	# Der Aufstieg ist der Ausbau des Frettchenbaums: erst forschen, dann Material sammeln, dann bauen.
+	var baum: BuildingEntity = BuildingSys.hauptbaum(); var ziel: String = BuildingData.zeitalter(cur + 1)
+	var kann: bool = false
+	if baum != null and baum.is_rebuild:
+		_epoch_btn.text = "🌳 ➡ %s\n%s" % [ziel, baum.stand_text()]
+	elif not TechTreeSys.epoch_requirement_met(next_id):
+		_epoch_btn.text = "➡ %s\nForschung: %d/%d" % [ziel, TechTreeSys.get_epoch_unlocked_count(cur), TechTreeSys.get_epoch_unlock_requirement(cur)]
 	else:
-		_epoch_btn.text = "➡ %s\n🔬 %d" % [str(ed.get("name", next_id)), int(cost)]
-	_epoch_btn.disabled = not can
-	_epoch_btn.theme_type_variation = "PrimaryButton" if can else ""
+		_epoch_btn.text = "🌳 Baum\nwachsen lassen"; kann = true
+	_epoch_btn.tooltip_text = "Der Frettchenbaum wächst in die %s. Er braucht: %s" % [ziel, _preis_text(BuildingData.ausbau_kosten("TOWN_HALL", cur + 1))]
+	_epoch_btn.disabled = false
+	_epoch_btn.theme_type_variation = "PrimaryButton" if kann else ""
+
+static func _preis_text(k: Dictionary) -> String:
+	return ", ".join(k.keys().map(func(r): return "%d %s" % [int(k[r]), BuildingData.res_name(str(r))]))
 
 # ── Welche Einträge? ─────────────────────────────────────────────────────────
 ## Freigeschaltet und auf dieser Karte sinnvoll?

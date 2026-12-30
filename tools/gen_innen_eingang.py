@@ -527,6 +527,22 @@ def eingang_forester():
             lathe([(0.085 - 0.018 * i, 0), (0, 0.10)], (s * 0.49, 0.10 + 0.06 * i, 0.08), "M_Busch", 8)
 
 
+def eingang_baum():
+    """Tuer im Frettchenbaum: ein Hoehleneingang zwischen Wurzeln, oben Moos."""
+    from gen_baum import rohr                                           # bringt auch die Farben des Baums mit
+    front(BR - 0.05, HOCH - 0.04, -0.12, -0.05, "M_Rinde")
+    for k, (z, q) in enumerate(((-0.05, 0.085), (-0.22, 0.10), (-0.40, 0.11), (-0.58, 0.12), (-0.76, 0.12))):
+        w = [math.pi * i / 10 for i in range(11)]
+        b, h = BR - 0.04 + 0.02 * k, HOCH - TUER_R - 0.02 + 0.03 * k
+        rohr([(b + 0.09, -0.04, z + 0.06)] + [(b * math.cos(a), h * 0.62 + (h * 0.62) * math.sin(a), z) for a in w] + [(-b - 0.09, -0.04, z + 0.06)], [q * 1.15] + [q] * 11 + [q * 1.15], "M_Rinde", 9)
+    stock()
+    for x, y, q in ((-0.20, 0.70, 0.10), (0.02, 0.76, 0.12), (0.22, 0.69, 0.09)):
+        ball(q, (x, y, -0.16), "M_Busch", 0.55, 9)
+    for x, m in ((-0.27, "M_Bluete"), (0.12, "M_Gelb"), (0.29, "M_Creme")):
+        ball(0.022, (x, 0.755, -0.10), m, n=7)
+    lampe(0.36, 0.34, 0.05)
+
+
 def eingang_station():
     vorbau("M_Wand", V)
     rod(0.088, 0.03, (0, 0.90, 0.005), "M_Dunkel", "z", 18, 0.006)      # Bahnhofsuhr

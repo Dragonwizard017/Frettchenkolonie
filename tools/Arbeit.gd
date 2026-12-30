@@ -190,7 +190,7 @@ func _ertrag() -> void:
 	ok(WorkRewards.moeglich(s, "PLANKS")["fehlt"] == ["Holz"], "Ohne Holz: sagt vorher, was fehlt")
 	ResourceSys.resources["WOOD"] = 10.0
 	ok(absf(float(WorkRewards.moeglich(s, "PLANKS")["menge"]) - 10.0) < 0.1, "Mit 10 Holz sind 10 Bretter drin")
-	ResourceSys.resources["WOOD"] = 200.0
+	ResourceSys.resources["WOOD"] = 200.0; for r in ResourceSys.resources: ResourceSys.resources[r] = maxf(200.0, float(ResourceSys.resources[r]))      # über dem Platz, den jede Ware immer hat
 	ResourceSys.storage_capacity = ResourceSys.get_total_stored() + 4.0
 	var vor2: float = ResourceSys.resources["PLANKS"]
 	var e3: Dictionary = WorkRewards.abrechnen(s, "PLANKS", 1.0, 30.0)
@@ -287,7 +287,7 @@ func _aufgaben() -> void:
 	var m3: float = float(WorkRewards.moeglich(lager, "PACK")["menge"])
 	WorkRewards.abrechnen(lager, "PACK", 1.0, m3)
 	ok(absf(m3 - 25.0) < 0.1 and absf(float(ResourceSys.resources["PLANKS"]) - 25.0) < 0.1 and saege.get_local_storage_total() < 0.1, "PACK: 25 Bretter aus dem Sägewerk geholt, nichts verdoppelt")
-	saege.local_storage = {"PLANKS": 25.0}; ResourceSys.storage_capacity = ResourceSys.get_total_stored() + 5.0
+	saege.local_storage = {"PLANKS": 25.0}; ResourceSys.resources["PLANKS"] = 200.0; ResourceSys.storage_capacity = ResourceSys.get_total_stored() + 5.0; for r in ["WOOD", "STONE", "BERRIES", "FOOD"]: ResourceSys.resources[r] = 200.0; ResourceSys.storage_capacity = ResourceSys.get_total_stored() + 5.0
 	var e3: Dictionary = WorkRewards.abrechnen(lager, "PACK", 1.0, 25.0)
 	ok(bool(e3["voll"]) and absf(saege.get_local_storage_total() - 20.0) < 0.1, "PACK: volles Lager, der Rest bleibt im Sägewerk")
 	saege.local_storage = {}; ResourceSys.storage_capacity = 30000.0
@@ -376,6 +376,7 @@ func _draussen_regeln() -> void:
 	var e: Dictionary = WorkRewards.abrechnen_draussen("WOOD", 1.0, WorkRewards.draussen("WOOD", knoten), knoten)
 	ok(absf(float(ResourceSys.resources["WOOD"]) - float(e["menge"])) < 0.01 and float(e["menge"]) >= 9.0 and bool(e["leer"]) and bool(knoten["depleted"]), "Kleiner Baum: gibt nur her, was da ist, und ist dann leer")
 	knoten = {"type": "WOOD", "amount": 50.0, "max_amount": 50.0, "depleted": false}
+	for r in ["WOOD", "STONE", "BERRIES"]: ResourceSys.resources[r] = 300.0
 	ResourceSys.storage_capacity = ResourceSys.get_total_stored() + 4.0
 	e = WorkRewards.abrechnen_draussen("WOOD", 1.0, 20.0, knoten)
 	ok(absf(float(e["menge"]) - 4.0) < 0.1 and bool(e["voll"]) and float(knoten["amount"]) > 45.0, "Fast volles Lager: der Baum behält den Rest (%.0f)" % knoten["amount"])

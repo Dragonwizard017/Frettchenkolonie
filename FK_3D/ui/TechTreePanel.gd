@@ -453,16 +453,16 @@ func _build_epoch_summary_row() -> Control:
 		var spacer := Control.new(); spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(spacer)
 		if req_met:
-			var btn := Button.new()
-			btn.text = "Epoche freischalten: %s (🔬%d)" % [str(ed2.get("name", next_id)), int(ed2.get("cost", 0.0))]
-			btn.disabled = not TechTreeSys.can_unlock_epoch(next_id)
+			var baum: BuildingEntity = BuildingSys.hauptbaum()
+			var btn := UITheme.btn("🌳 %s" % baum.stand_text() if baum != null and baum.is_rebuild else "🌳 Baum wachsen lassen: %s" % str(ed2.get("name", next_id)), "PrimaryButton")
+			btn.disabled = baum == null or baum.is_under_construction
 			btn.pressed.connect(func(): Auftraege.tun("epoche", [next_id]); _refresh())
 			row.add_child(btn)
 		else:
 			var req_lbl := Label.new()
 			var cur_done: int = TechTreeSys.get_epoch_unlocked_count(cur)
 			var required: int = TechTreeSys.get_epoch_unlock_requirement(cur)
-			req_lbl.text = "Noch %d Knoten in Epoche %d für Aufstieg" % [maxi(0, required - cur_done), cur]
+			req_lbl.text = "Noch %d erforschen, dann kann der Baum wachsen" % maxi(0, required - cur_done)
 			req_lbl.add_theme_font_size_override("font_size", 12)
 			req_lbl.add_theme_color_override("font_color", UITheme.C_ACCENT)
 			row.add_child(req_lbl)

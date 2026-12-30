@@ -1207,6 +1207,7 @@ func _haeuser_anwenden(d: Dictionary, r: WorldRenderer3D) -> void:
 			var stufe: int = alt.level
 			for k in b.serialize(): alt.set(k, b.get(k))
 			if alt.level != stufe or bauen: alt.werte_anwenden(); alt.costs = b.costs; alt.construction_work_needed = b.construction_work_needed
+			if alt.btype == "TOWN_HALL" and alt.level > stufe: r.add_building(alt); r.baum_fest(alt, 40.0); bauen = false      # beim Gastgeber wird gerade gefeiert
 		alt.max_workers = clampi(int(n.get("max_workers", alt.max_workers)), 0, 100); alt.production_speed = float(n.get("production_speed", alt.production_speed))
 		alt.is_active = bool(n.get("is_active", false)); alt.needs_input = bool(n.get("needs_input", false))
 		alt.residents = []; alt.residents.resize(clampi(int(n.get("bewohner", 0)), 0, 50))

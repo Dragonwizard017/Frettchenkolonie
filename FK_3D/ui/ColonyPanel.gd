@@ -1,7 +1,7 @@
 ## ColonyPanel.gd
 ## Feature (v16.0, Kolonie-Fundament / Phase 1): Übersicht aller Kolonien - Farbe,
 ## umbenennbar, Bevölkerung, Lager, Wasser; per Knopf zur Kolonie wechseln
-## (Kamera springt zu ihrem Rathaus). Baut seine UI dynamisch in _refresh() selbst
+## (Kamera springt zu ihrem Frettchenbaum). Baut seine UI dynamisch in _refresh() selbst
 ## auf, analog zu DistrictPanel.gd.
 extends PanelContainer
 
@@ -89,7 +89,7 @@ func _refresh() -> void:
 		var ha := UITheme.btn("🤝 Handeln", "", Vector2(0, 40)); ha.name = "Handel%d" % fid; ha.pressed.connect(func(): get_tree().call_group("handel", "oeffnen", fid)); z.add_child(ha)
 
 	var hint := Label.new()
-	hint.text = "Neue Kolonie gründen: Bauleiste ➡ Wohnen ➡ Rathaus (ab Epoche 2). Es braucht mindestens %d Kacheln Abstand zu jedem Rathaus, die Gründerkolonie mind. %d Frettchen; %d ziehen als Siedler mit. Das Gründungspaket (Baukosten) wird zum Startbestand der neuen Kolonie, dazu gibt es Bauhof und Lager gratis. Jede Kolonie hat eigene Lager, eigenes Wasser und eigene Bevölkerung - gebaut wird nur im Gebiet der aktiven Kolonie. Forschung gilt für alle deine Kolonien." % [int(ColonySys.MIN_HALL_DISTANCE), ColonySys.MIN_FERRETS_TO_FOUND, ColonySys.SETTLERS]
+	hint.text = "Neue Kolonie gründen: Bauleiste ➡ Wohnen ➡ Frettchenbaum (ab Epoche 2). Es braucht mindestens %d Kacheln Abstand zu jedem Frettchenbaum, die Gründerkolonie mind. %d Frettchen; %d ziehen als Siedler mit. Das Gründungspaket (Baukosten) wird zum Startbestand der neuen Kolonie, dazu gibt es Bauhof und Lager gratis. Jede Kolonie hat eigene Lager, eigenes Wasser und eigene Bevölkerung - gebaut wird nur im Gebiet der aktiven Kolonie. Forschung gilt für alle deine Kolonien." % [int(ColonySys.MIN_HALL_DISTANCE), ColonySys.MIN_FERRETS_TO_FOUND, ColonySys.SETTLERS]
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.add_theme_font_size_override("font_size", 12)
 	hint.add_theme_color_override("font_color", UITheme.C_TEXT_MUTED)

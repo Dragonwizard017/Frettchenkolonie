@@ -1,7 +1,7 @@
 extends Node
 ## Testspieler: gründet eine frische Kolonie und spielt nach Freddys Aufträgen, nur mit echten Spielregeln.  -- <Größe> <Saat> <Tage> [arbeit]
 var gc: Node; var t: float = 0.0; var melde: Dictionary = {}; var tot: Array = []; var start_ms: int
-var arbeit: bool = false; var letzte_arbeit: float = 0.0; var ertrag: Dictionary = {}
+var baum_seit: float = 0.0; var arbeit: bool = false; var letzte_arbeit: float = 0.0; var ertrag: Dictionary = {}
 func n(id: String, bau: bool = true) -> int:
 	return BuildingSys.buildings.filter(func(b): return b.id == id and b.colony_id == 0 and (bau or not b.is_under_construction)).size()
 func _ready() -> void:
@@ -18,6 +18,7 @@ func _ready() -> void:
 		if melde[k] == 1: print("   [%s] %s" % [zeit(), str(m).left(150)]))
 	GoalSys.goal_completed.connect(func(id): print("*** %s ZIEL %s" % [zeit(), id]))
 	GameState.game_over_triggered.connect(func(m): print("!!! GAME OVER ", m))
+	GameState.baum_gewachsen.connect(func(b): print("+++ %s BAUM ist auf %d, Bauzeit %d min" % [zeit(), b.level, int((t - baum_seit) / 60.0)]))
 	var tag: int = -1; var k: int = 0; gc.set_process(false)
 	while DayNight.day_count < int(a[2]) and not PopMgr.ferrets.is_empty():
 		GameState.current_state = GameState.State.PLAYING; GameState.game_speed = 1.0
@@ -32,11 +33,21 @@ func bericht() -> void:
 	var r: Dictionary = ResourceSys.resources; var arbeitslos: int = PopMgr.ferrets.filter(func(f): return f.assigned_building == null).size()
 	print("%s %s E%d K%d Frett %d (frei %d) Betten %d Laune %d Essen %.1f T Wasser %d Wissen %d Lager %d/%d | Holz %d Stein %d Beeren %d Bretter %d Werkz %d Eisen %d Kohle %d Barren %d Stahl %d Masch %d | Bau %d" % [zeit(), SeasonSys.get_season_name(), TechTreeSys.get_epoch(), GoalSys.chapter + 1, PopMgr.ferrets.size(), arbeitslos, BuildingSys.get_total_beds(0), PopMgr.total_happiness, PopMgr.food_days(0), ResourceSys.water, ResourceSys.science,
 		ResourceSys.get_total_stored(), ResourceSys.storage_capacity, r["WOOD"], r["STONE"], r["BERRIES"], r["PLANKS"], r["TOOLS"], r["IRON"], r["COAL"], r["IRON_BARS"], r["STEEL"], r["MACHINES"], BuildingSys.get_construction_sites().size()])
+	if DayNight.day_count % 5 == 0: print("    >> ", betriebe())
+## Wie gut läuft jede Sorte Betrieb? Besetzt/Plätze, davon gerade produzierend, und was auf Abholung wartet
+func betriebe() -> String:
+	var d: Dictionary = {}
+	for b: BuildingEntity in BuildingSys.buildings:
+		if b.colony_id != 0 or b.max_workers == 0 or b.is_under_construction: continue
+		var e: Array = d.get(b.id, [0, 0, 0, 0, 0]); e[0] += 1; e[1] += b.assigned_workers.size(); e[2] += b.max_workers; e[3] += b.get_active_worker_count(); e[4] += int(b.get_local_storage_total()); d[b.id] = e
+	return " ".join(d.keys().map(func(k): return "%s×%d %d/%d(%d)L%d" % [k.left(9), d[k][0], d[k][1], d[k][2], d[k][3], d[k][4]]))
 func planen() -> void:
 	# Forschen: billigster Knoten, Epoche sobald es geht
 	var e: String = TechTreeSys.get_next_epoch_id()
-	if e != "" and TechTreeSys.epoch_requirement_met(e): TechTreeSys.unlock_epoch(e)
-	else:
+	var baum: BuildingEntity = BuildingSys.hauptbaum()
+	if baum != null and not baum.is_under_construction and baum.naechste_stufe() > 0 and BuildingSys.ausbau_hindernis(baum) == "" and BuildingSys.ausbauen(baum) == "":
+		baum_seit = t; print("+++ %s BAUM wächst auf %d" % [zeit(), baum.ziel_stufe])
+	if true:
 		var best: String = ""; var preis: float = 1e9
 		for tid in TechTreeSys.NODES:
 			var nd: Dictionary = TechTreeSys.NODES[tid]
@@ -46,10 +57,10 @@ func planen() -> void:
 			if float(nd["cost"]) < preis: preis = float(nd["cost"]); best = tid
 		if best != "": TechTreeSys.unlock_node(best)
 	if arbeit and t - letzte_arbeit > 90.0: mitarbeiten()
-	if BuildingSys.get_construction_sites().size() >= 2: return
+	if BuildingSys.get_construction_sites().filter(func(b): return b.btype != "TOWN_HALL").size() >= 2: return
 	var w: String = wunsch()
 	# Abwechselnd ausbauen und neu bauen, wie es jemand macht, der beides will
-	if not BuildingSys.buildings.any(func(b): return b.is_rebuild and b.colony_id == 0) and (w == "" or dran): 
+	if not BuildingSys.buildings.any(func(b): return b.is_rebuild and b.colony_id == 0 and b.btype != "TOWN_HALL") and (w == "" or dran): 
 		if ausbauen(): dran = false; return
 	# Lager voll: erst die vorhandenen ausbauen, ein neues gleich auf der höchsten Stufe, die man bezahlen kann
 	if w == "STORAGE" and n("STORAGE") > 1:
@@ -64,7 +75,7 @@ func ausbauen(nur: String = "") -> bool:
 	var beste: BuildingEntity = null; var wert: float = 1e9
 	for b: BuildingEntity in BuildingSys.buildings:
 		var auf: int = b.naechste_stufe()
-		if b.colony_id != 0 or auf == 0 or auf > TechTreeSys.get_epoch() or b.is_under_construction or (nur != "" and b.id != nur) or not ResourceSys.can_afford(BuildingData.ausbau_kosten(b.id, auf)): continue
+		if b.colony_id != 0 or auf == 0 or b.btype == "TOWN_HALL" or auf > TechTreeSys.get_epoch() or b.is_under_construction or (nur != "" and b.id != nur) or not ResourceSys.can_afford(BuildingData.ausbau_kosten(b.id, auf)): continue
 		var preis: float = 0.0; var k: Dictionary = BuildingData.ausbau_kosten(b.id, auf)
 		for r in k: preis += float(k[r])
 		if b.id == "STORAGE" or b.id == "CONSTRUCTION_YARD_1": preis *= 0.3
@@ -80,7 +91,7 @@ func wunsch() -> String:
 	var plan: Array = [["LUMBERJACK", 1], ["BERRY_GATHERER", 1], ["WELL", 1], ["QUARRY", 1], ["HOUSE", 1], ["RESEARCH_HUT", 1], ["HOUSE", 2], ["RESEARCH_HUT", 1], ["GATHERING_PLACE", 1]]
 	if p >= 8: plan += [["BERRY_GATHERER", 2], ["LUMBERJACK", 2], ["WELL", 2], ["SAWMILL", 1], ["FORESTER", 1]]
 	if BuildingSys.get_total_beds(0) - p <= 1: plan.append(["HOUSE", n("HOUSE") + 1])
-	if ResourceSys.get_total_stored() > ResourceSys.storage_capacity * 0.8: plan.append(["STORAGE", n("STORAGE") + 1])
+	if ResourceSys.get_total_stored() > ResourceSys.storage_capacity * 0.8 and ResourceSys.storage_capacity < [0, 700, 1800, 5000, 9000, 14000][ep]: plan.append(["STORAGE", n("STORAGE") + 1])
 	# wie ein aufmerksamer Mensch: Wasser leer -> noch ein Brunnen oder eine Pumpe, solange es Leute dafür gibt
 	if ResourceSys.water < p * 2.0 and p >= 7:
 		var wo: String = "WATER_PUMP" if "WATER_PUMP" in frei else "WELL"
@@ -104,7 +115,7 @@ func setzen(id: String) -> void:
 	for x in range(maxi(1, h.x - 16), mini(gc.world_gen.w - 1, h.x + 17)):
 		for y in range(maxi(1, h.y - 16), mini(gc.world_gen.h - 1, h.y + 17)):
 			var k: Dictionary = gc.world[x][y]
-			if k.get("building") != null or str(k["biome"]) == "WATER" or FarmSys.has_field(x, y) or ColonySys.colony_of_tile(x, y) != 0: continue
+			if k.get("building") != null or str(k["biome"]) == "WATER" or FarmSys.has_field(x, y) or ColonySys.ist_platz(x, y) or ColonySys.colony_of_tile(x, y) != 0: continue
 			if k.get("resource_node") != null and float(k["resource_node"]["amount"]) > 1.0: continue
 			var s: float = -Vector2(x, y).distance_to(Vector2(h))
 			if res != "" and res != "SCIENCE" and res != "WHEAT":

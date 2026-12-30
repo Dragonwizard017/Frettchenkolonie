@@ -48,6 +48,7 @@ signal placement_mode_changed(mode: String, sub: String)
 signal world_ready
 # Feature (v11.8, Achievement-System / Umbau-Tracking):
 signal building_rebuilt(building: RefCounted)
+signal baum_gewachsen(building: RefCounted)      # der Frettchenbaum ist eine Stufe weiter: Fest auf dem Platz
 signal achievement_unlocked(id: String)
 # Feature (v12.3, Tutorial-Überarbeitung): wird beim Betreten/Verlassen des
 # Frettchenmodus ausgelöst - u.a. für den interaktiven Tutorial-Schritt

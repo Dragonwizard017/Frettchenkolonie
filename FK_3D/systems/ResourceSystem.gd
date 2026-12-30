@@ -159,6 +159,13 @@ func get_total_stored() -> float:
 func get_free_space() -> float:
 	return maxf(0.0, storage_capacity - get_total_stored())
 
+## So viel passt von einer Ware noch hinein (v16.45). Keine Ware nimmt mehr als 40 % des Lagers ein, und für jede ist immer ein kleiner
+## Platz reserviert, auch wenn das Lager sonst voll ist. So können tausende Beeren weder Bretter noch den Frettchenbaum aufhalten.
+const ANTEIL_JE_WARE: float = 0.4
+func platz_fuer(res: String) -> float:
+	var da: float = float(resources.get(res, 0.0))
+	return maxf(minf(get_free_space(), maxf(120.0, storage_capacity * ANTEIL_JE_WARE) - da), maxf(0.0, 40.0 + 30.0 * TechTreeSys.get_epoch() - da))
+
 func update_capacity(buildings: Array) -> void:
 	var cap: float = BASE_STORAGE_CAPACITY
 	for b in buildings:
@@ -170,7 +177,7 @@ func update_capacity(buildings: Array) -> void:
 func add(res_type: String, amount: float) -> float:
 	if not resources.has(res_type):
 		return 0.0
-	var free: float = INF if GameState.dev_unlimited_storage else get_free_space()
+	var free: float = INF if GameState.dev_unlimited_storage else platz_fuer(res_type)
 	var to_add: float = minf(amount, free)
 	if to_add > 0.0:
 		resources[res_type] = float(resources[res_type]) + to_add

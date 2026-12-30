@@ -8,7 +8,7 @@ extends Control
 ## Feature (v16.5): drei Rundgänge statt einer linearen Liste -
 ##   "basic"     Grundlagen (Kamera, Bauen, Versorgung, Forschung, Frettchenmodus)
 ##   "systems"   Systeme (Bezirke, Wasser & Dürre, Jahreszeiten, Felder, Expeditionen, Animationen)
-##   "logistics" Kolonien & Schiene (Rathaus, Kolonien-Fenster, Gleise, Linien, Mitfahren)
+##   "logistics" Kolonien & Schiene (Frettchenbaum, Kolonien-Fenster, Gleise, Linien, Mitfahren)
 ## Gestartet werden sie über das Pause-Menü, den Dev-Modus oder (nur "basic", nur beim
 ## allerersten Spielstart) automatisch. Der Fortschritt steht in user://tutorial.cfg.
 ## wait_for-Varianten: "building_placed_at_marker", "fp_mode_entered", "panel:<Knotenname>"
@@ -49,7 +49,7 @@ const STEPS_BASIC: Array = [
 	 "text": "Die Forschungsstube produziert Wissenspunkte. Damit schaltest du im Tech-Baum (hier markiert) Verbesserungen für deine Gebäude frei.",
 	 "highlight_path": HUD_BTNS + "TechTreeBtn"},
 	{"title": "Epochen-Fortschritt",
-	 "text": "Links in der Bauleiste zeigt der Epochen-Knopf, was du brauchst, um in die nächste Epoche zu gehen. Jede neue Epoche schaltet viele neue Gebäude frei.",
+	 "text": "Hast du genug erforscht, kann der Frettchenbaum in der Mitte wachsen: Der Knopf links in der Bauleiste startet es, dann bringen alle Frettchen Material zum Platz. Ist der Baum fertig, beginnt die nächste Epoche. Sie schaltet viele neue Gebäude frei.",
 	 "highlight_path": "../BuildMenu/Outer/Header/EpochBtn"},
 	{"title": "Der Frettchenmodus",
 	 "text": "Drücke [F], um die Perspektive eines einzelnen Frettchens zu sehen! Du kannst dort herumlaufen, Bäume fällen und Beeren pflücken: Stell dich davor und drücke [E]. Probier's jetzt!",
@@ -101,15 +101,15 @@ const STEPS_SYSTEMS: Array = [
 const STEPS_LOGISTICS: Array = [
 	{"title": "Kolonien & Schiene",
 	 "text": "Im Spätspiel gründest du weitere Kolonien und verbindest sie mit Zügen. Diese Funktionen schaltest du über die Epochen frei - der Rundgang erklärt sie schon jetzt."},
-	{"title": "Das Rathaus",
-	 "text": "Das Rathaus ist das Herz einer Kolonie: Es legt ihr Gebiet fest (Radius 16 Kacheln). Gebaut wird nur im Gebiet der aktiven Kolonie. Deine Startkolonie hat ihr Rathaus von Anfang an."},
+	{"title": "Der Frettchenbaum",
+	 "text": "Der Frettchenbaum ist das Herz einer Kolonie: Er legt ihr Gebiet fest (Radius 16 Kacheln). Gebaut wird nur im Gebiet der aktiven Kolonie. Der Platz um ihn herum bleibt frei. Deine Startkolonie hat ihren Baum von Anfang an."},
 	{"title": "Das Kolonien-Fenster",
 	 "text": "Klicke jetzt auf 🏛️ (hier markiert), um alle Kolonien zu sehen.",
 	 "highlight_path": HUD_BTNS + "ColonyBtn", "wait_for": "panel:ColonyPanel"},
 	{"title": "Mehrere Kolonien",
-	 "text": "Jede Kolonie hat eigene Lager, eigenes Wasser und eine eigene Bevölkerung. Mit 'Anzeigen' wechselst du die Kolonie - die Kamera springt zum Rathaus. Forschung gilt für alle gemeinsam. Auch ein Klick auf ein Gebäude wechselt die Kolonie."},
+	 "text": "Jede Kolonie hat eigene Lager, eigenes Wasser und eine eigene Bevölkerung. Mit 'Anzeigen' wechselst du die Kolonie - die Kamera springt zum Frettchenbaum. Forschung gilt für alle gemeinsam. Auch ein Klick auf ein Gebäude wechselt die Kolonie."},
 	{"title": "Neue Kolonie gründen",
-	 "text": "Baue ab Epoche 2 in der Bauleiste unter 'Wohnen' ein weiteres Rathaus - mindestens 20 Kacheln von jedem anderen entfernt. Deine Kolonie braucht mindestens 5 Frettchen, 3 ziehen als Siedler mit. Die Baukosten sind das Gründungspaket: Sie werden zum Startbestand der neuen Kolonie, Bauhof und Lager gibt es gratis.",
+	 "text": "Baue ab Epoche 2 in der Bauleiste unter 'Wohnen' einen weiteren Frettchenbaum - mindestens 20 Kacheln von jedem anderen entfernt. Deine Kolonie braucht mindestens 5 Frettchen, 3 ziehen als Siedler mit. Die Baukosten sind das Gründungspaket: Sie werden zum Startbestand der neuen Kolonie, Bauhof und Lager gibt es gratis.",
 	 "highlight_path": "../BuildMenu"},
 	{"title": "Die Entdeckerkarte",
 	 "text": "Wählst du beim neuen Spiel 'Entdecker (120x120, Nebel)', kennst du anfangs nur dein Heimatland - der Rest liegt im Nebel. Im Nebel darf nichts gebaut werden. Dort liegt auch das Eisen, das du für Ausbau, Stahl und Züge brauchst."},

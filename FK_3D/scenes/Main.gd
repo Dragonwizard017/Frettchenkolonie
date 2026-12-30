@@ -1011,7 +1011,7 @@ func _build_pause_menu(root: Control) -> void:
 	tut_body.visible = false
 	tut_body.add_child(UITheme.lbl("TUTORIAL", "Subheading"))
 	var tut_row := HBoxContainer.new(); tut_row.name = "TutorialRow"; tut_row.add_theme_constant_override("separation", 4); tut_body.add_child(tut_row)
-	for tp in [["TutBasicBtn", "Basis", "Tutorial: Grundlagen (Kamera, Bauen, Versorgung, Forschung)"], ["TutSystemsBtn", "Systeme", "Tutorial: Systeme (Bezirke, Wasser, Dürre, Jahreszeiten, Expeditionen)"], ["TutLogisticsBtn", "Logistik", "Tutorial: Kolonien & Schiene (Rathaus, Gleise, Linien, Mitfahren)"]]:
+	for tp in [["TutBasicBtn", "Basis", "Tutorial: Grundlagen (Kamera, Bauen, Versorgung, Forschung)"], ["TutSystemsBtn", "Systeme", "Tutorial: Systeme (Bezirke, Wasser, Dürre, Jahreszeiten, Expeditionen)"], ["TutLogisticsBtn", "Logistik", "Tutorial: Kolonien & Schiene (Frettchenbaum, Gleise, Linien, Mitfahren)"]]:
 		var tbtn := Button.new(); tbtn.name = tp[0]; tbtn.text = tp[1]; tbtn.tooltip_text = tp[2]
 		tbtn.custom_minimum_size = Vector2(0, 32); tbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tbtn.clip_text = true

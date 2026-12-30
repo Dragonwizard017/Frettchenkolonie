@@ -52,7 +52,7 @@ func _build() -> void:
 	_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	vb.add_child(_info)
 	var legend := Label.new()
-	legend.text = "Farbige Ringe = Kolonie-Gebiete · weiß = Rathaus · gelb = Bahnhof · grau = Depot · türkis = Erkundungsstation · orange Linie = Gleis · roter Punkt = Zug · Klick = Kamera dorthin"
+	legend.text = "Farbige Ringe = Kolonie-Gebiete · weiß = Frettchenbaum · gelb = Bahnhof · grau = Depot · türkis = Erkundungsstation · orange Linie = Gleis · roter Punkt = Zug · Klick = Kamera dorthin"
 	legend.add_theme_font_size_override("font_size", 12)
 	legend.add_theme_color_override("font_color", UITheme.C_TEXT_MUTED)
 	legend.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

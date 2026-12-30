@@ -36,7 +36,7 @@ func waehlen(k: Vector2i) -> void:
 	_ort = k; var r: WorldRenderer3D = _netz.gc.get("renderer")
 	var warum: String = str(_netz.gc.call("platz_gruenden", k.x, k.y)) if k.x >= 0 else ""
 	_los.disabled = k.x < 0 or warum != ""
-	_text.text = "Tippe auf einen Platz für dein Rathaus" if k.x < 0 else (warum if warum != "" else "Soll dein Rathaus hier stehen?")
+	_text.text = "Tippe auf einen Platz für deinen Frettchenbaum" if k.x < 0 else (warum if warum != "" else "Soll dein Frettchenbaum hier stehen?")
 	if k.x >= 0: r.update_ghost(k.x, k.y, "TOWN_HALL")
 	else: r.clear_ghost()
 	reset_size(); _mitte()

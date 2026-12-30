@@ -187,6 +187,7 @@ func build(building_id: String, tx: int, ty: int, world: Array, free: bool = fal
 		b.colony_id = tile_colony if tile_colony >= 0 else ColonySys.active_id
 	if b.colony_id != 0: TechTreeSys.apply_building_bonuses(b)      # erst jetzt steht fest, wessen Forschung gilt
 	buildings.append(b)
+	if b.btype == "TOWN_HALL": ColonySys.platz_anlegen(world, tx, ty); baeume_angleichen()
 	# Feature (v11.11, Distrikt-System): Zuweisung NACH dem Anhängen an
 	# "buildings", da assign_district() bei Bauhof-Gebäuden die restliche
 	# Liste nach bereits vorhandenen Bauhöfen durchsucht.
@@ -208,10 +209,42 @@ func build_free(building_id: String, tx: int, ty: int, world: Array, colony_over
 func ausbau_hindernis(b: BuildingEntity) -> String:
 	if b == null or b.is_under_construction: return "Hier wird schon gebaut."
 	var auf: int = b.naechste_stufe()
+	if b.btype == "TOWN_HALL": return _baum_hindernis(b, auf)
 	if auf == 0: return "Dieses Gebäude ist schon ganz ausgebaut."
 	if auf > TechTreeSys.get_epoch() and not GameState.dev_all_buildings: return "Das geht erst in der Epoche %s." % BuildingData.ZEITALTER[auf - 1]
 	if not ResourceSys.can_afford(BuildingData.ausbau_kosten(b.id, auf)) and not GameState.dev_all_buildings: return "Dafür ist nicht genug im Lager."
 	return ""
+
+## Der erste Baum eines Teams. Nur er wird ausgebaut, die Bäume der anderen Kolonien wachsen mit.
+func hauptbaum(team: int = -1) -> BuildingEntity:
+	var ids: Array = ColonySys.team_ids(TechTreeSys.team if team < 0 else team)
+	for cid in ids:
+		for b in buildings:
+			if (b as BuildingEntity).btype == "TOWN_HALL" and (b as BuildingEntity).colony_id == int(cid): return b
+	return null
+
+func _baum_hindernis(b: BuildingEntity, auf: int) -> String:
+	if auf == 0: return "Der Baum trägt schon seine goldene Krone."
+	if GameState.dev_all_buildings: return ""
+	if b != hauptbaum(): return "Dieser Baum wächst mit, sobald euer erster Baum wächst."
+	var e: int = TechTreeSys.get_epoch()
+	var fehlt: int = TechTreeSys.get_epoch_unlock_requirement(e) - TechTreeSys.get_epoch_unlocked_count(e)
+	return "" if fehlt <= 0 else ("Erst noch 1 Sache aus der %s erforschen." % BuildingData.zeitalter(e) if fehlt == 1 else "Erst noch %d Dinge aus der %s erforschen." % [fehlt, BuildingData.zeitalter(e)])
+
+## Stufe des Baums = Epoche seines Teams. Nach Aufstieg, Laden und Gründung aufrufen; gibt die Bäume zurück, die sich geändert haben.
+func baeume_angleichen() -> Array:
+	var neu: Array = []; var vorher: int = ResourceSys.current_colony
+	for b: BuildingEntity in buildings:
+		if b.btype != "TOWN_HALL": continue
+		var soll: int = 2
+		if not ColonySys.is_npc(b.colony_id):
+			ResourceSys.use_colony(b.colony_id); soll = TechTreeSys.get_epoch()
+			if b.level > BuildingData.STUFE_MAX and soll == BuildingData.STUFE_MAX: continue      # gekrönt bleibt gekrönt
+		if b.is_rebuild and b.ziel_stufe <= soll: b.ausbau_abbrechen()
+		if b.level == soll: continue
+		b.level = soll; b.werte_anwenden(); neu.append(b)
+	ResourceSys.use_colony(vorher)
+	return neu
 
 func ausbauen(b: BuildingEntity) -> String:
 	var grund: String = ausbau_hindernis(b)
@@ -235,9 +268,9 @@ func ausbau_abbrechen(b: BuildingEntity) -> bool:
 
 func sell(b: BuildingEntity, world: Array) -> void:
 	if b == null: return
-	# Feature (v16.0): ein Rathaus hält die Kolonie zusammen - nicht verkaufbar.
+	# Feature (v16.0): der Baum hält die Kolonie zusammen - nicht verkaufbar.
 	if b.btype == "TOWN_HALL":
-		GameState.notify("Das Rathaus kann nicht verkauft werden.", Color(0.8, 0.3, 0.1))
+		GameState.notify("Der Frettchenbaum kann nicht verkauft werden.", Color(0.8, 0.3, 0.1))
 		return
 	if ColonySys.is_npc(b.colony_id) or ColonySys.fremd(b.colony_id):
 		GameState.notify("Das gehört einer fremden Kolonie.", Color(0.8, 0.3, 0.1))

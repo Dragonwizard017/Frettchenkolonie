@@ -144,7 +144,6 @@ const BUILDING_MODEL_OVERRIDES: Dictionary = {
 	"STORAGE_ADV":	{"scene": preload("res://assets/storage_adv.glb"), "raw_h": 2.875, "bottom_off": 0.000},
 	"TAVERN":	{"scene": preload("res://assets/tavern.glb"), "raw_h": 3.220, "bottom_off": 0.000},
 	"THEATER":	{"scene": preload("res://assets/theater.glb"), "raw_h": 4.025, "bottom_off": 0.000},
-	"TOWN_HALL":	{"scene": preload("res://assets/town_hall.glb"), "raw_h": 3.910, "bottom_off": 0.000},
 	"WAREHOUSE":	{"scene": preload("res://assets/warehouse.glb"), "raw_h": 3.450, "bottom_off": 0.000},
 	"WATERWHEEL":	{"scene": preload("res://assets/waterwheel.glb"), "raw_h": 2.875, "bottom_off": 0.000},
 	"WATER_PUMP":	{"scene": preload("res://assets/water_pump.glb"), "raw_h": 2.530, "bottom_off": 0.000},
@@ -269,7 +268,7 @@ const BUILDING_VISUALS: Dictionary = {
 	"WATERWHEEL":          {"color": Color(0.55,0.42,0.22), "h": 2.5},
 	"DAM":                 {"color": Color(0.52,0.48,0.42), "h": 1.6},
 	"STATUE":              {"color": Color(0.85,0.82,0.72), "h": 4.0},
-	"TOWN_HALL":           {"color": Color(0.92,0.80,0.45), "h": 3.4},
+	"TOWN_HALL":           {"color": Color(0.92,0.80,0.45), "h": 4.6},      # Frettchenbaum, siehe BAUM_HOEHE
 	"STATION":             {"color": Color(0.88,0.70,0.50), "h": 1.5},
 	"OBSERVATORY":         {"color": Color(0.70,0.78,0.92), "h": 3.0},
 	"DEPOT":               {"color": Color(0.60,0.55,0.62), "h": 1.8},
@@ -1374,6 +1373,69 @@ func _collect_local_aabbs(n: Node, xf: Transform3D, out: Array, is_root: bool) -
 		out.append(t * (n as MeshInstance3D).mesh.get_aabb())
 	for c in n.get_children(): _collect_local_aabbs(c, t, out, false)
 
+# ── Frettchenbaum (v16.45) ──────────────────────────────────────────────────
+## Fünf Modelle aus tools/gen_baum.py in echten Maßen, eines je Epoche. Geladen wird nur, was in der Welt steht.
+const BAUM_HOEHE: Array = [4.6, 5.7, 6.8, 7.9, 9.0]
+const BAUM_ORDNER: String = "res://assets/baum/"
+
+func _baum_bauen(root: Node3D, b: BuildingEntity) -> void:
+	var m: Node3D = (load(BAUM_ORDNER + "baum_%d.glb" % clampi(b.level, 1, 5)) as PackedScene).instantiate() as Node3D
+	root.add_child(m); root.set_meta("baum", m)
+	var krone: Node3D = m.find_child("Gekroent", true, false) as Node3D
+	if krone != null: krone.visible = b.level > BuildingData.STUFE_MAX
+	if b.is_rebuild:
+		var gr: Node3D = (load(BAUM_ORDNER + "baum_geruest.glb") as PackedScene).instantiate() as Node3D
+		root.add_child(gr); root.set_meta("geruest", gr)
+	_start_building_work_anim(root, m, b)
+	_baum_stand(root, b)
+
+## Welche Platzfelder sind zu sehen, und wie hoch steht das Gerüst? Läuft mit refresh_status_labels() mit.
+func _baum_stand(root: Node, b: BuildingEntity) -> void:
+	var m: Node3D = root.get_meta("baum") as Node3D; var alle: bool = true; var h0: float = tile_to_world3d(b.tile_x, b.tile_y).y
+	for dx in range(-1, 2):
+		for dy in range(-1, 2):
+			if dx == 0 and dy == 0: continue
+			var f: Node3D = m.find_child("Platz_%d_%d" % [dx, dy], true, false) as Node3D
+			var x: int = b.tile_x + dx; var y: int = b.tile_y + dy
+			var frei: bool = x >= 0 and y >= 0 and x < world_w and y < world_h
+			if frei:
+				var k: Dictionary = (world[x] as Array)[y]; var nd: Variant = k.get("resource_node")
+				frei = k.get("building") == null and k.get("path") == null and str(k.get("biome", "")) != "WATER" and not FarmSys.has_field(x, y) and not RailSys.has_rail(x, y) \
+					and absf(tile_to_world3d(x, y).y - h0) < 0.1 and not (nd is Dictionary and float((nd as Dictionary).get("amount", 0.0)) > 0.0)
+			if f != null: f.visible = frei
+			alle = alle and frei
+	for n in ["Ring", "PIV_BAUM_4_Zug"]:                      # die kleine Bahn fährt nur, wenn der ganze Platz frei ist
+		var r: Node3D = m.find_child(n, true, false) as Node3D
+		if r != null: r.visible = alle
+	if root.has_meta("geruest"):
+		var fertig: float = 0.5 * b.material_anteil() + 0.5 * b.construction_progress / maxf(1.0, b.construction_work_needed)
+		for i in 3:
+			var st: Node3D = (root.get_meta("geruest") as Node3D).find_child("Stufe%d" % (i + 1), true, false) as Node3D
+			if st != null: st.visible = fertig >= [0.0, 0.34, 0.67][i]
+
+## Fest: Der neue Baum federt hoch, dazu bunte Schnipsel und Musik auf dem Platz.
+func baum_fest(b: BuildingEntity, dauer: float) -> void:
+	var root: Node3D = _building_nodes.get("%d,%d" % [b.tile_x, b.tile_y]) as Node3D
+	if root == null or not root.has_meta("baum"): return
+	var m: Node3D = root.get_meta("baum")
+	m.scale = Vector3(0.82, 0.70, 0.82)
+	create_tween().tween_property(m, "scale", Vector3.ONE, 1.6).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+	var fest := Node3D.new(); fest.name = "Fest"; fest.position = root.position; add_child(fest)
+	for i in 4:
+		var p := CPUParticles3D.new(); fest.add_child(p)
+		p.position = Vector3(0, float(BAUM_HOEHE[clampi(b.level, 1, 5) - 1]) + 0.6, 0); p.amount = 45; p.lifetime = 5.0; p.preprocess = 0.6
+		p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE; p.emission_sphere_radius = 2.6
+		p.direction = Vector3.UP; p.spread = 70.0; p.initial_velocity_min = 0.5; p.initial_velocity_max = 2.2; p.gravity = Vector3(0, -1.5, 0)
+		p.angular_velocity_min = -260.0; p.angular_velocity_max = 260.0
+		var q := QuadMesh.new(); q.size = Vector2(0.13, 0.08); p.mesh = q
+		var mat := StandardMaterial3D.new(); mat.albedo_color = [Color("e2574c"), Color("f2c14b"), Color("5aa7d6"), Color("7dbb5b")][i]
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED; mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; q.material = mat
+	var ton := AudioStreamPlayer3D.new(); ton.stream = load("res://assets/sfx/tanz_polka.wav") as AudioStream; ton.unit_size = 14.0; ton.volume_db = -9.0; ton.bus = "SFX" if AudioServer.get_bus_index("SFX") >= 0 else "Master"
+	fest.add_child(ton); ton.play(); ton.finished.connect(ton.play)
+	var t := fest.create_tween(); t.tween_interval(maxf(1.0, dauer - 6.0))
+	t.tween_callback(func(): for p in fest.get_children(): if p is CPUParticles3D: (p as CPUParticles3D).emitting = false)
+	t.tween_property(ton, "volume_db", -60.0, 4.0); t.tween_callback(fest.queue_free)
+
 func _spawn_building(b: BuildingEntity) -> void:
 	var key: String = "%d,%d" % [b.tile_x, b.tile_y]
 	var wp:  Vector3 = tile_to_world3d(b.tile_x, b.tile_y)
@@ -1381,6 +1443,7 @@ func _spawn_building(b: BuildingEntity) -> void:
 		b.aussehen, {"color": Color(0.65, 0.65, 0.65), "h": 2.0}
 	) as Dictionary
 	var bh:  float = float(vis.get("h",  2.0)) * (1.0 + float(b.level - BuildingData.start_stufe(b.id)) * 0.04)      # höhere Stufen sind etwas größer, passen aber auf ihre Kachel
+	if b.btype == "TOWN_HALL": bh = float(BAUM_HOEHE[clampi(b.level, 1, 5) - 1])
 	var col: Color = vis.get("color", Color(0.65, 0.65, 0.65)) as Color
 
 	# ── Root ──
@@ -1410,7 +1473,9 @@ func _spawn_building(b: BuildingEntity) -> void:
 	# wenn beide dasselbe Modell nutzen.
 	var use_building_model: bool = not b.is_under_construction
 
-	if use_building_model:
+	if b.btype == "TOWN_HALL":
+		_baum_bauen(root, b)
+	elif use_building_model:
 		# v12.8: eigenes Modell verwenden, falls für diesen Gebäudetyp
 		# eins hinterlegt ist (aktuell WELL/STORAGE), sonst generisches
 		# building.glb wie bisher.
@@ -1578,6 +1643,7 @@ func refresh_status_labels(buildings: Array) -> void:
 		var root: Node = _building_nodes[key]
 		if not is_instance_valid(root) or not root.has_meta("icon_lbl"): continue
 		if root.has_meta("site"): _update_site(root, be)
+		if root.has_meta("baum"): _baum_stand(root, be)
 		var sel: bool = be == selected_building
 		var prob: Dictionary = {} if ColonySys.is_npc(be.colony_id) else be.get_problem()
 		var lbl: Label3D = root.get_meta("icon_lbl")
@@ -1924,6 +1990,8 @@ func set_selection(tx: int, ty: int) -> void:
 		return
 	var wp := tile_to_world3d(tx, ty)
 	_highlight_node.position = Vector3(wp.x, wp.y + 0.07, wp.z)
+	var baum: BuildingEntity = (world[tx] as Array)[ty].get("building") as BuildingEntity
+	_highlight_node.scale = Vector3(3.12, 1, 3.12) if baum != null and baum.btype == "TOWN_HALL" else Vector3.ONE      # beim Frettchenbaum ein Rahmen um den Platz
 	_highlight_node.visible  = true
 
 func clear_selection() -> void:
@@ -1950,10 +2018,10 @@ func update_ghost(tx: int, ty: int, building_id: String) -> void:
 
 	# Feature (v14.0): Reichweiten-Ring bei Sammelgebäuden mit collection_radius.
 	var bdata: Dictionary = BuildingData.get_building(building_id)
-	# v16.0: das Rathaus zeigt seinen Gebietsradius (territory_radius) als Ring.
+	# v16.0: der Frettchenbaum zeigt seinen Gebietsradius (territory_radius) als Ring.
 	if bdata.has("collection_radius") or bdata.has("territory_radius"):
 		var r: float = float(bdata.get("collection_radius", bdata.get("territory_radius", 0))) * TILE_SIZE
-		# Gebietsring des Rathauses (sehr groß) deutlich dicker, damit man ihn aus der Ferne sieht.
+		# Gebietsring des Frettchenbaums (sehr groß) deutlich dicker, damit man ihn aus der Ferne sieht.
 		var half_w: float = 0.12 if bdata.has("collection_radius") else 0.45
 		var ring := TorusMesh.new()
 		ring.inner_radius = maxf(0.05, r - half_w)

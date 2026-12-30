@@ -254,6 +254,8 @@ func update(dt: float, world: Array = [], is_day: bool = true) -> void:
 	elif avg > 45.0:
 		health = minf(100.0, health + dt * (0.7 + regen_bonus))
 
+	if PopMgr.fest_tanz(colony_id) > 0.0:                      # auch nachts: Schlafen kann man nach dem Fest
+		is_sleeping = false; sleep_anim_t = 0.0; _feiern(dt); return
 	if not is_day:
 		stop_playing()
 		_update_sleep(dt, world)
@@ -293,7 +295,7 @@ func update(dt: float, world: Array = [], is_day: bool = true) -> void:
 
 ## Nachts: zum zugewiesenen Haus laufen und dort schlafen, oder - falls kein
 ## Haus zugewiesen ist - einfach an der aktuellen Position liegen bleiben.
-## v16.24: Wer kein Bett hat, kuschelt sich mit den anderen am Rathaus zu einem Schlafhaufen zusammen
+## v16.24: Wer kein Bett hat, kuschelt sich mit den anderen am Frettchenbaum zu einem Schlafhaufen zusammen
 ## (statt einzeln irgendwo zu liegen). Das tröstet: weniger Glücksverlust als allein auf dem Boden.
 const PILE_COMFORT: float = 0.4
 static var _pile_spots: Dictionary = {}     # colony_id -> Kachelmitte
@@ -352,6 +354,17 @@ static func _walkable(world: Array, p: Vector2) -> bool:
 	if x < 0 or y < 0 or x >= world.size() or y >= (world[x] as Array).size(): return false
 	var t: Dictionary = (world[x] as Array)[y] as Dictionary
 	return str(t.get("biome", "")) != "WATER" and t.get("building") == null and ExploreSys.is_revealed(x, y)
+
+## Fest auf dem Platz (v16.45): Alle laufen zum Frettchenbaum und tanzen im Kreis darum. Arbeit und Ladung bleiben, wie sie sind.
+const FEST_CLIPS: Array = ["Dance", "Jump_Joy", "Dance", "Pet"]
+func _feiern(dt: float) -> void:
+	stop_playing(); harvest_anim_t = 0.0; work_anim_t = 0.0
+	var h: Vector2i = ColonySys.get_hall_tile(colony_id); var i: int = absi(hash(ferret_name + str(look_seed)))
+	var w: float = float(i % 628) / 100.0; var mitte := Vector2(h) + Vector2(0.5, 0.5)
+	if not _move_toward(mitte + Vector2(cos(w), sin(w)) * (1.02 + 0.09 * float(i % 5)), dt * 1.4): return
+	target_pos = mitte
+	var jetzt: float = Time.get_ticks_msec() / 1000.0
+	if react_until < jetzt: react_clip = str(FEST_CLIPS[(int(jetzt / 1.6) + i) % FEST_CLIPS.size()]); react_until = jetzt + 1.6
 
 func stop_playing() -> void:
 	play_state = ""; dig_depth = 0.0
@@ -597,7 +610,7 @@ func _update_builder_work(dt: float, yard_pos: Vector2) -> void:
 				_deliver_inventory_to_site(site3)
 				work_state = "TO_SITE"
 		"BUILDING":
-			if construction_site == null or not is_instance_valid(construction_site) or not (construction_site as BuildingEntity).is_under_construction:
+			if construction_site == null or not is_instance_valid(construction_site) or not (construction_site as BuildingEntity).is_under_construction or not (construction_site as BuildingEntity).is_fully_supplied():      # auch wenn derselbe Ausbau abgebrochen und neu begonnen wurde
 				construction_site = null
 				work_state = "WORKING"
 			else:
@@ -616,16 +629,25 @@ func _update_builder_work(dt: float, yard_pos: Vector2) -> void:
 ## Sucht eine zufällige, aktuell im Bau befindliche Baustelle im Umkreis von
 ## BUILDER_SEARCH_RANGE Tiles um den Bauhof.
 func _find_construction_site(yard_pos: Vector2) -> BuildingEntity:
-	var candidates: Array = []
+	var candidates: Array = []; var baum: BuildingEntity = null
 	for b in BuildingSys.buildings:
 		var be: BuildingEntity = b
 		if not be.is_under_construction: continue
 		if be.colony_id != colony_id: continue
 		var d: float = yard_pos.distance_to(Vector2(float(be.tile_x), float(be.tile_y)))
-		if d <= BUILDER_SEARCH_RANGE:
-			candidates.append(be)
-	if candidates.is_empty(): return null
+		if be.btype == "TOWN_HALL": baum = be
+		elif d <= BUILDER_SEARCH_RANGE and _kommt_voran(be): candidates.append(be)
+	if candidates.is_empty(): return baum if baum != null and _kommt_voran(baum) else null
 	return candidates[randi() % candidates.size()]
+
+## Kann hier gerade jemand etwas tun: bauen oder Material holen, das da ist?
+static func _kommt_voran(site: BuildingEntity) -> bool:
+	return site.is_fully_supplied() or _pick_missing_resource(site) != ""
+
+## So viel darf für diese Baustelle aus dem Lager. Für den Baum bleibt immer ein Grundstock übrig, sonst stünde der Alltag still.
+static func _verfuegbar(site: BuildingEntity, res: String) -> float:
+	var da: float = float(ResourceSys.resources.get(res, 0.0))
+	return maxf(0.0, da - 30.0 * TechTreeSys.get_epoch()) if site.btype == "TOWN_HALL" else da
 
 ## Feature (v11.0): entscheidet, ob ein Bau-Frettchen jetzt los soll, um
 ## fehlendes Material vom nächsten Lagerhaus zu holen, oder ob es lieber an
@@ -634,12 +656,8 @@ func _find_construction_site(yard_pos: Vector2) -> BuildingEntity:
 ## Herlaufen wäre sonst die Folge).
 func _try_start_material_fetch(dt: float, site: BuildingEntity, site_target: Vector2) -> void:
 	var res: String = _pick_missing_resource(site)
-	if res == "":
-		_move_toward(site_target, dt)
-		return
-	var avail: float = float(ResourceSys.resources.get(res, 0.0))
-	if avail <= 0.01:
-		_move_toward(site_target, dt)
+	if res == "":                                           # nichts zu holen: neu umsehen, vielleicht geht es woanders weiter
+		construction_site = null; work_state = "WORKING"
 		return
 	var wh: BuildingEntity = _find_nearest_storage_building(site_target, res, site)
 	if wh == null:
@@ -648,10 +666,10 @@ func _try_start_material_fetch(dt: float, site: BuildingEntity, site_target: Vec
 	haul_target = wh
 	work_state = "FETCH_TO_WAREHOUSE"
 
-## Erstes noch fehlendes Material einer Baustelle (Reihenfolge der costs-Keys).
-func _pick_missing_resource(site: BuildingEntity) -> String:
+## Erstes Material, das noch fehlt und im Lager liegt (Reihenfolge der costs-Keys).
+static func _pick_missing_resource(site: BuildingEntity) -> String:
 	for res in site.costs:
-		if site.get_missing_amount(str(res)) > 0.01:
+		if site.get_missing_amount(str(res)) > 0.01 and _verfuegbar(site, str(res)) > 0.01:
 			return str(res)
 	return ""
 
@@ -660,7 +678,7 @@ func _pickup_resource_for_site(wh: BuildingEntity, site: BuildingEntity) -> void
 	var res: String = _pick_missing_resource(site)
 	if res == "": return
 	var need: float = site.get_missing_amount(res)
-	var avail: float = float(ResourceSys.resources.get(res, 0.0))
+	var avail: float = _verfuegbar(site, res)
 	var take: float = minf(get_carry_capacity(), minf(need, avail))
 	if take > 0.0:
 		ResourceSys.remove(res, take)
@@ -785,7 +803,7 @@ func _update_warehouse_work(dt: float, wh: BuildingEntity, wh_pos: Vector2) -> v
 				# noch die Ressource, auf die es spezialisiert ist.
 				if res != "" and wh.accepts_resource(res):
 					var need: float = site_needs.get_missing_amount(res)
-					var avail: float = float(ResourceSys.resources.get(res, 0.0))
+					var avail: float = _verfuegbar(site_needs, res)
 					var take: float = minf(get_carry_capacity(), minf(need, avail))
 					if take > 0.0:
 						ResourceSys.remove(res, take)
@@ -808,11 +826,12 @@ func _find_site_needing_materials(from_pos: Vector2, wh: BuildingEntity) -> Buil
 	var best_d: float = INF
 	for b in BuildingSys.get_construction_sites():
 		var be: BuildingEntity = b
-		if be.is_fully_supplied(): continue
+		if be.is_fully_supplied() or not _kommt_voran(be): continue
 		if not DistrictSys.are_linked(wh.district_id, be.district_id): continue
 		var d: float = from_pos.distance_to(Vector2(float(be.tile_x), float(be.tile_y)))
-		if d <= get_warehouse_search_range() and d < best_d:
-			best_d = d; best = be
+		if be.btype == "TOWN_HALL": d += 1000.0                # erst die anderen Baustellen
+		elif d > get_warehouse_search_range(): continue
+		if d < best_d: best_d = d; best = be
 	return best
 
 ## Feature (v11.1, Logistik-Feinschliff): ist das Lagerhaus "wh" auf eine

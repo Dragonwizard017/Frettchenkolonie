@@ -140,7 +140,7 @@ static func abrechnen(b: BuildingEntity, ware: String, guete: float, grenze: flo
 	# Verbrauchte Rohstoffe machen Platz. Passt trotzdem nicht alles hinein, wird entsprechend weniger verarbeitet.
 	var platz: float = _frei(ware)
 	for r in k: platz += float(k[r])
-	if platz < INF and ware != "WATER": platz = maxf(0.0, platz - maxf(0.0, ResourceSys.get_total_stored() - ResourceSys.storage_capacity))   # überfülltes Lager
+	if platz < INF and ware != "WATER": platz = maxf(_frei(ware), platz - maxf(0.0, ResourceSys.get_total_stored() - ResourceSys.storage_capacity))   # überfülltes Lager
 	var voll: bool = bonus > platz
 	if voll and bonus > 0.0:
 		var teil: float = platz / bonus; bonus = platz
@@ -164,7 +164,7 @@ static func _mit_bonus(menge: float) -> float:
 
 static func _frei(ware: String) -> float:
 	if ware == "SCIENCE" or (ware != "WATER" and GameState.dev_unlimited_storage): return INF
-	return maxf(0.0, ResourceSys.water_capacity - ResourceSys.water) if ware == "WATER" else ResourceSys.get_free_space()
+	return maxf(0.0, ResourceSys.water_capacity - ResourceSys.water) if ware == "WATER" else ResourceSys.platz_fuer(ware)
 
 ## In die gerade aktive Kolonie buchen, gibt die wirklich eingelagerte Menge zurück.
 static func _einlagern(ware: String, menge: float) -> float:

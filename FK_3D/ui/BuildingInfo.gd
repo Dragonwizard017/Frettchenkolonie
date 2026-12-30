@@ -89,7 +89,7 @@ func _refresh() -> void:
 			_geh_btn.disabled = not am_haus and not _innen().hat_tuer(_building)
 			_geh_btn.text = "Kein Platz für eine Tür" if _geh_btn.disabled else ("🐾 Hinlaufen und mitarbeiten" if am_haus else "🚪 Hinlaufen und reingehen")
 			_geh_btn.tooltip_text = "Mindestens eine Seite muss frei sein: kein Gebäude, kein Wasser, kein höherer Boden." if _geh_btn.disabled else ""
-	if _title_lbl: _title_lbl.text = "%s %s%s" % [_building.icon, _building.name, " · Stufe %d" % _building.level if BuildingData.GROESSE.has(_building.id) else ""]
+	if _title_lbl: _title_lbl.text = "%s %s%s" % [_building.icon, _building.name, " · %s" % BuildingData.zeitalter(_building.level) if _building.btype == "TOWN_HALL" else (" · Stufe %d" % _building.level if BuildingData.GROESSE.has(_building.id) else "")]
 	if _status_lbl:
 		if _building.is_under_construction:
 			# Feature (v11.0): solange noch Baumaterial fehlt, gibt es noch
@@ -98,7 +98,7 @@ func _refresh() -> void:
 			# klar an, statt einfach bei 0% zu verharren.
 			var verb: String = "Ausbau auf Stufe %d" % _building.ziel_stufe if _building.is_rebuild else "Im Bau"
 			if not _building.is_fully_supplied():
-				_status_lbl.text = "Wartet auf Material: %s" % _missing_str(_building)
+				_status_lbl.text = _baum_text() if _building.btype == "TOWN_HALL" else "Wartet auf Material: %s" % _missing_str(_building)
 			else:
 				_status_lbl.text = "%s... %d%%" % [verb, int(_building.construction_progress / maxf(1.0, _building.construction_work_needed) * 100.0)]
 		elif _building.btype == "FARMHOUSE":
@@ -174,11 +174,12 @@ func _refresh() -> void:
 	if _upgrade_btn:
 		var auf: int = _building.naechste_stufe()
 		_upgrade_btn.visible = BuildingData.hat_stufen(_building.id) and not _building.is_under_construction
-		if auf == 0: _upgrade_btn.text = "Ganz ausgebaut"
+		if auf == 0: _upgrade_btn.text = "Ganz ausgebaut" if _building.btype != "TOWN_HALL" else "Goldene Krone 👑"
+		elif _building.btype == "TOWN_HALL": _upgrade_btn.text = "Wachsen lassen\n%s" % _costs_str(BuildingData.ausbau_kosten(_building.id, auf))
 		elif auf > TechTreeSys.get_epoch() and not GameState.dev_all_buildings: _upgrade_btn.text = "Stufe %d erst in der\n%s" % [auf, BuildingData.ZEITALTER[auf - 1]]
 		else: _upgrade_btn.text = "Ausbauen auf Stufe %d\n%s" % [auf, _costs_str(BuildingData.ausbau_kosten(_building.id, auf))]
 		_upgrade_btn.disabled = BuildingSys.ausbau_hindernis(_building) != ""
-		_upgrade_btn.tooltip_text = "" if auf == 0 else "Stufe %d: %s\n%s" % [auf, BuildingData.ausbau_text(_building.id, auf), _costs_str(BuildingData.ausbau_kosten(_building.id, auf))]
+		_upgrade_btn.tooltip_text = "" if auf == 0 else BuildingSys.ausbau_hindernis(_building) if _upgrade_btn.disabled and _building.btype == "TOWN_HALL" else "Stufe %d: %s\n%s" % [auf, BuildingData.ausbau_text(_building.id, auf), _costs_str(BuildingData.ausbau_kosten(_building.id, auf))]
 	if _sell_btn:
 		# Feature (v11.0): Erstattung basiert jetzt auf tatsächlich
 		# angeliefertem Material (delivered_resources), nicht mehr auf den
@@ -208,7 +209,8 @@ func _refresh() -> void:
 	if _desc_label:
 		var desc: String = BuildingTooltip.description(_building.id)
 		var weiter: int = _building.naechste_stufe()
-		if weiter > 0: desc += "\n\nNächste Stufe (%s): %s." % [BuildingData.ZEITALTER[weiter - 1], BuildingData.ausbau_text(_building.id, weiter)]
+		if weiter > 0: desc += "\n\nNächste Stufe (%s): %s." % [BuildingData.zeitalter(weiter), BuildingData.ausbau_text(_building.id, weiter)]
+		if _building.btype == "TOWN_HALL" and weiter > 0 and not _building.is_rebuild and BuildingSys.ausbau_hindernis(_building) != "": desc += "\n" + BuildingSys.ausbau_hindernis(_building)
 		_desc_label.text = desc; _desc_label.visible = desc != ""
 	# Feature (v11.11, Distrikt-System): zeigt den Bezirk dieses Gebäudes,
 	# eingefärbt in der jeweiligen Bezirksfarbe (siehe DistrictSystem.gd).
@@ -229,6 +231,14 @@ func _fremd_pruefen() -> void:
 	for k in [_upgrade_btn, _sell_btn, _worker_minus_btn, _worker_plus_btn, _priority_slider, _priority_label, _filter_row, _more_btn, _more]:
 		if k != null: (k as Control).visible = false
 	if _title_lbl: _title_lbl.text = "%s %s · %s" % [_building.icon, _building.name, ColonySys.get_name_of(_building.colony_id)]
+
+## Was der Frettchenbaum schon hat und was noch fehlt, je Ware eine Zeile
+func _baum_text() -> String:
+	var t: PackedStringArray = ["Alle bringen Material zum Baum:"]
+	for r in _building.costs:
+		var soll: int = int(_building.costs[r]); var da: int = mini(soll, int(_building.delivered_resources.get(r, 0.0)))
+		t.append("%s %s %d / %d%s" % [str(BuildingData.RESOURCE_ICONS.get(str(r), "")), BuildingData.res_name(str(r)), da, soll, " ✅" if da >= soll else ""])
+	return "\n".join(t)
 
 func _costs_str(costs: Dictionary) -> String:
 	var parts: Array = []
