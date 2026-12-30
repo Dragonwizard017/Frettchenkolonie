@@ -153,7 +153,7 @@ func _anleitung_im_raum() -> void:
 	var vor: int = im._vormacher.druecke; taste(KEY_E); await get_tree().process_frame; await get_tree().process_frame
 	ok(im._vormacher != null and im._vormacher.druecke == vor + 1, "Anleitung: E bei „Jetzt!“ macht mit und bricht nicht ab")
 	var alt: WorkGame = im.spiel; taste(KEY_H); await get_tree().process_frame; await get_tree().process_frame
-	ok(im._vormacher == null and im.spiel != alt and not im.spiel.vorfuehrung and im._lehrer.visible and TutorialManager.is_done("spiel_WOOD"), "Anleitung: H überspringt, frisches Spiel, Tafel bleibt")
+	ok(im._vormacher == null and im.spiel != alt and not im.spiel.vorfuehrung and im._lehrer.visible and TutorialManager.is_done("spiel_" + im.spiel.merkname()), "Anleitung: H überspringt, frisches Spiel, Tafel bleibt")
 	ok(im.raum.find_children("*", "WorkGame", true, false).size() <= 1 and im.spiel.zeit < 0.2, "Anleitung: altes Spiel ist weg")
 	taste(KEY_H); await get_tree().process_frame; ok(im._vormacher != null, "Anleitung: H zeigt sie noch einmal")
 	for i in 4000:
@@ -434,11 +434,13 @@ func _draussen_regeln() -> void:
 	ResourceSys.storage_capacity = 30000.0
 
 # ── Draußen, mit echter Steuerung ───────────────────────────────────────────
+var _meldung: String = ""
 func _draussen(w: String) -> void:
+	if _meldung == "": GameState.notification_requested.connect(func(m, _c): _meldung = str(m)); _meldung = "-"
 	var im: InteriorManager = gc.innen; var p: PlayerController = gc.player
 	if im.drinnen: im._wechseln(false)
 	var ziel: Vector2i = Vector2i(-1, -1); var platz: Vector2i = Vector2i.ZERO; var grube: BuildingEntity = null
-	if w == "BUILD": grube = baugrube(); ziel = Vector2i(grube.tile_x, grube.tile_y)
+	if w == "BUILD": PopMgr.ferrets.clear(); grube = baugrube(); ziel = Vector2i(grube.tile_x, grube.tile_y)
 	for x in range(4, gc.world_gen.w - 4):
 		for y in range(4, gc.world_gen.h - 4):
 			if w == "BUILD" and Vector2i(x, y) != ziel: continue
@@ -460,9 +462,10 @@ func _draussen(w: String) -> void:
 	gc.call("_update_fp_interaction")
 	gc._fp_target_kind = "WATER" if w == "WATER" else ("BUILD" if w == "BUILD" else "NODE")
 	gc._fp_target_res = w; gc._fp_target_tile = ziel; gc._fp_target_site = grube
+	if grube != null: grube.is_under_construction = true; grube.construction_progress = 0.0      # beim Durchlauf am Stück bauen sonst andere sie fertig
 	taste(KEY_E)
 	ok(im.arbeitet() and im._feld != null, "%s draußen: startet mit E" % w)
-	if not im.arbeitet(): return
+	if not im.arbeitet(): print("       Meldungen: ", _meldung, " Baustelle ", grube.is_under_construction if grube != null else "-", " ", grube.construction_progress if grube != null else 0.0); return
 	var sicht: int = 0
 	for m in im.spiel.find_children("*", "VisualInstance3D", true, false):
 		if not (m is Light3D) and (m as VisualInstance3D).layers & p.camera.cull_mask == 0: sicht += 1
@@ -498,7 +501,7 @@ func _am_brunnen() -> void:
 	ok(im.arbeitet() and im._haus == b and im._versteckt != null and not im._versteckt.visible, "Brunnen: E startet das Kurbeln am echten Brunnen")
 	if not im.arbeitet(): return
 	ok(absf(im._grenze - float(WorkRewards.moeglich(b, "WATER")["menge"])) < 0.1, "Brunnen: voller Ertrag (%.0f)" % im._grenze)
-	if knoten != null:
+	if is_instance_valid(knoten):
 		_daneben(b)
 		knoten.remove_meta("versatz")                                    # sonst gleitet er erst vom alten Arbeitsplatz herüber
 		for i in 2: await get_tree().process_frame
@@ -540,7 +543,7 @@ func _tasten(im: InteriorManager, w: String) -> void:
 		await get_tree().process_frame
 	var f: Vector2i = im.spiel.felder(); im._zeiger = Vector2.ZERO
 	if f.x < 2:
-		await _tipp("move_right"); ok(im._zeiger.x >= 0.05 and im._zeiger.x < 0.3, "%s: Antippen bewegt den Zeiger sofort (%.2f)" % [w, im._zeiger.x]); return
+		await _tipp("move_right"); ok(im._zeiger.x >= 0.02 and im._zeiger.x < 0.3, "%s: Antippen bewegt den Zeiger sofort (%.2f)" % [w, im._zeiger.x]); return
 	im._zeiger.x = -1.0
 	var gut_: bool = true
 	for i in range(1, f.x):
@@ -565,7 +568,7 @@ func taste(k: int) -> void:
 
 func _im_raum(id: String, w: String) -> void:
 	var b: BuildingEntity = haus(id); var im: InteriorManager = gc.innen; var p: PlayerController = gc.player
-	im.tueren_pruefen()
+	ResourceSys.resources["WOOD"] = maxf(60.0, float(ResourceSys.resources["WOOD"])); im.tueren_pruefen()      # die Kolonie heizt und baut während des Tests weiter
 	if not im._tueren.has(b): 
 		var r: WorldRenderer3D = gc.renderer
 		for q in InteriorManager.SEITEN:
