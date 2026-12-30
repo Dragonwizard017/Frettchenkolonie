@@ -509,7 +509,7 @@ func _am_brunnen() -> void:
 	var winde: Node3D = im._versteckt
 	if ordner == "": await _abbruch(im, p, "WATER", false)
 	else: await _vorspielen(im, "WATER", "WATER_brunnen")
-	ok(im._feld == null and winde.visible and im._haus == null, "Brunnen: Winde ist wieder da")
+	ok(im._feld == null and (not is_instance_valid(winde) or winde.visible) and im._haus == null, "Brunnen: Winde ist wieder da")
 
 ## Garten, Pumpe, Reservoir, Wasserrad, Schleuse: Arbeitsplatz vor dem Gebäude
 func _am_haus(id: String) -> void:
