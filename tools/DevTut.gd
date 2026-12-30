@@ -136,7 +136,9 @@ func _ready() -> void:
 	await frames(2)
 	GameState.dev_all_buildings = prev_dev
 	check(tut._step == 5 and tut._waiting_for == "", "Holzfäller auf Markierung -> nächster Schritt")
-	for i in 8: tut.call("_on_next")   # bis zum Frettchenmodus-Schritt
+	for i in 12:                                                     # bis zum Frettchenmodus-Schritt
+		if tut._waiting_for == "fp_mode_entered": break
+		tut.call("_on_next")
 	await frames(2)
 	check(tut._waiting_for == "fp_mode_entered", "Frettchenmodus-Schritt wartet (Schritt %d)" % (tut._step + 1))
 	GameState.fp_mode_changed.emit(true)

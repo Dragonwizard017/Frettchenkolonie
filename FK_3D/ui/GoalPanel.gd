@@ -3,7 +3,7 @@
 ## ausgeblendet; nach dem Finale verschwindet die Liste (freies Spiel).
 extends Control
 
-const WIDTH: float = 250.0
+const WIDTH: float = 290.0
 const MARGIN: float = 8.0
 
 var _box: PanelContainer = null
@@ -14,6 +14,7 @@ var _collapsed: bool = false
 var _built_for: String = ""         # Kapitel + Kartenart, für die die Zeilen gebaut sind
 var _fp: bool = false
 var _tick: float = 0.0
+var _karte: Control = null
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -65,7 +66,7 @@ func _build_rows() -> void:
 		tv.add_theme_constant_override("separation", 0)
 		row.add_child(tv)
 		var title := UITheme.lbl(str(gd.get("title", "")), "Chip"); tv.add_child(title)
-		var hint := UITheme.lbl("", "Small"); hint.clip_text = true; tv.add_child(hint)
+		var hint := UITheme.lbl("", "Small"); hint.clip_text = true; hint.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; tv.add_child(hint)
 		hint.tooltip_text = str(gd.get("hint", "")); hint.mouse_filter = Control.MOUSE_FILTER_PASS
 		var check := UITheme.lbl("⬜", "Chip")
 		check.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -115,6 +116,8 @@ func _place() -> void:
 func _process(dt: float) -> void:
 	var show_it: bool = GameState.current_state == GameState.State.PLAYING and Probe.aktiv == null and not GoalSys.finished \
 		and not GameState.tutorial_active and not _fp and not MenuManager.is_any_open()
+	if show_it and _karte == null: _karte = get_node_or_null("../UnlockExplainer") as Control
+	if _karte != null and _karte.visible: show_it = false                # die Karte zu neuen Gebäuden steht an derselben Stelle
 	if visible != show_it: visible = show_it
 	if not show_it: return
 	_tick += dt

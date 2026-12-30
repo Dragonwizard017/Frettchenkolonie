@@ -34,6 +34,8 @@ func bericht() -> void:
 	print("%s %s E%d K%d Frett %d (frei %d) Betten %d Laune %d Essen %.1f T Wasser %d Wissen %d Lager %d/%d | Holz %d Stein %d Beeren %d Bretter %d Werkz %d Eisen %d Kohle %d Barren %d Stahl %d Masch %d | Bau %d" % [zeit(), SeasonSys.get_season_name(), TechTreeSys.get_epoch(), GoalSys.chapter + 1, PopMgr.ferrets.size(), arbeitslos, BuildingSys.get_total_beds(0), PopMgr.total_happiness, PopMgr.food_days(0), ResourceSys.water, ResourceSys.science,
 		ResourceSys.get_total_stored(), ResourceSys.storage_capacity, r["WOOD"], r["STONE"], r["BERRIES"], r["PLANKS"], r["TOOLS"], r["IRON"], r["COAL"], r["IRON_BARS"], r["STEEL"], r["MACHINES"], BuildingSys.get_construction_sites().size()])
 	if DayNight.day_count % 5 == 0: print("    >> ", betriebe())
+	var baum: BuildingEntity = BuildingSys.hauptbaum()
+	if baum != null and baum.is_rebuild: print("    baum ", baum.stand_text())
 ## Wie gut läuft jede Sorte Betrieb? Besetzt/Plätze, davon gerade produzierend, und was auf Abholung wartet
 func betriebe() -> String:
 	var d: Dictionary = {}
@@ -63,11 +65,11 @@ func planen() -> void:
 	if not BuildingSys.buildings.any(func(b): return b.is_rebuild and b.colony_id == 0 and b.btype != "TOWN_HALL") and (w == "" or dran): 
 		if ausbauen(): dran = false; return
 	# Lager voll: erst die vorhandenen ausbauen, ein neues gleich auf der höchsten Stufe, die man bezahlen kann
-	if w == "STORAGE" and n("STORAGE") > 1:
+	if w != "" and BuildingData.GROESSE.has(w) and n(w) > 1 and w != "HOUSE":
 		var ep: int = TechTreeSys.get_epoch()
-		if ausbauen("STORAGE"): return
+		if ausbauen(w): return
 		for s in range(ep, 1, -1):
-			if BuildingSys.can_build("STORAGE@%d" % s): w = "STORAGE@%d" % s; break
+			if s > BuildingData.start_stufe(w) and BuildingSys.can_build("%s@%d" % [w, s]): w = "%s@%d" % [w, s]; break
 	if w != "" and BuildingSys.can_build(w): setzen(w); dran = true
 var ausbauten: Dictionary = {}; var dran: bool = true
 ## Baut wie ein Mensch aus: erst was klemmt (Lager, Betten), dann das Billigste, das zurückliegt.
@@ -98,6 +100,10 @@ func wunsch() -> String:
 		if n("WELL") + n("WATER_PUMP") * 2 < ceili(p / 4.0): plan.insert(6, [wo, n(wo) + 1])
 	if p >= 9:                                              # Engpass sehen und nachbauen
 		for q in [["STONE", "QUARRY", 7.0], ["WOOD", "LUMBERJACK", 7.0], ["PLANKS", "SAWMILL", 12.0]]:
+			if float(ResourceSys.resources[q[0]]) < 40.0 and n(q[1]) < ceili(p / float(q[2])) and n(q[1], false) == n(q[1]): plan.insert(0, [q[1], n(q[1]) + 1])
+	if ep >= 3 and n("SMELTER") > 0:
+		for q in [["IRON_BARS", "SMELTER", 25.0], ["IRON", "IRON_MINE", 30.0], ["STEEL", "BLAST_FURNACE", 45.0], ["MACHINES", "MACHINE_FACTORY", 60.0]]:
+			if not q[1] in frei: continue
 			if float(ResourceSys.resources[q[0]]) < 40.0 and n(q[1]) < ceili(p / float(q[2])) and n(q[1], false) == n(q[1]): plan.insert(0, [q[1], n(q[1]) + 1])
 	if ep >= 3: plan += [["IRON_MINE", 1], ["COAL_MINE", 1], ["SMELTER", 1]]
 	if p >= 11: plan += [["WORKSHOP", 1], ["RESEARCH_HUT", 2]]
@@ -148,3 +154,4 @@ func mitarbeiten() -> void:
 			if da < wenig and float(WorkRewards.moeglich(b, w)["menge"]) > 0.0: wenig = da; knapp = w; wo = b
 	if wo == null: return
 	var e: Dictionary = WorkRewards.abrechnen(wo, knapp, 0.7, float(WorkRewards.moeglich(wo, knapp)["menge"])); ertrag[knapp] = float(ertrag.get(knapp, 0.0)) + float(e["menge"])
+	AchievementSys.report_player_minigame(float(e["menge"]), false, false, knapp); AchievementSys.report_player_etage(BuildingSys.hauptbaum().level)

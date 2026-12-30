@@ -215,7 +215,7 @@ func _update_epoch_btn() -> void:
 	var baum: BuildingEntity = BuildingSys.hauptbaum(); var ziel: String = BuildingData.zeitalter(cur + 1)
 	var kann: bool = false
 	if baum != null and baum.is_rebuild:
-		_epoch_btn.text = "🌳 ➡ %s\n%s" % [ziel, baum.stand_text()]
+		_epoch_btn.text = "➡ %s\n%s" % [ziel, baum.stand_text()]
 	elif not TechTreeSys.epoch_requirement_met(next_id):
 		_epoch_btn.text = "➡ %s\nForschung: %d/%d" % [ziel, TechTreeSys.get_epoch_unlocked_count(cur), TechTreeSys.get_epoch_unlock_requirement(cur)]
 	else:

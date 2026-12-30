@@ -340,7 +340,77 @@ func _balance_staff(cid: int, cf: Array) -> void:
 		var ev: BuildingEntity = e
 		if supplied.has(ev.collects_resource): empty_other.append(ev); continue
 		if _move_worker_to(ev, cf, 1): supplied[ev.collects_resource] = true
+	var lager: BuildingEntity = _traeger_fehlt(cid, cf.size())
+	if lager != null: _move_worker_to(lager, cf, 1 if _stau.get(cid, 0) >= 4 and _traeger_zahl(cid) == 0 else 2)
 	for e2 in empty_other: _move_worker_to(e2 as BuildingEntity, cf, 2)
+	if empty_other.is_empty(): _ueberschuss_umsetzen(cid, cf)
+
+## v16.52: Was braucht die Kolonie? Ware -> Zuschlag beim Verteilen: 6 = dringend, 2 = knapp, -4 = reichlich da.
+## Wasser zählt nach dem Tank, Beeren nach den Tagen, die das Essen noch reicht (im Herbst mehr, wegen des Winters).
+func _bedarf(cid: int, zahl: int) -> Dictionary:
+	var aus: Dictionary = {}; var w: float = ResourceSys.water; var tage: float = food_days(cid); var herbst: float = 1.5 if SeasonSys.current_season == 2 else 0.0
+	if w < maxf(ResourceSys.water_capacity * 0.25, zahl * 3.0): aus["WATER"] = 6.0
+	elif w > ResourceSys.water_capacity * 0.6 and w > zahl * 6.0: aus["WATER"] = -4.0
+	if tage < 1.2 + herbst or zahl < 8: aus["BERRIES"] = 6.0
+	elif tage > 2.5 + herbst: aus["BERRIES"] = -4.0
+	for r in ["WOOD", "STONE", "PLANKS", "IRON", "COAL", "IRON_BARS", "STEEL", "MACHINES", "TOOLS"]:
+		var da: float = float(ResourceSys.resources.get(r, 0.0))
+		if da < 25.0 * TechTreeSys.get_epoch(): aus[r] = 2.0
+		elif da > maxf(300.0, ResourceSys.storage_capacity * 0.25): aus[r] = -3.0
+	return aus
+
+## Betriebe, deren Ware reichlich da ist (Pumpen, Gärten, Holzfäller …), geben Leute ab, wenn anderswo die halbe Belegschaft fehlt: alle paar Sekunden ein Frettchen
+var _umsetzen_in: Dictionary = {}
+func _ueberschuss_umsetzen(cid: int, cf: Array) -> void:
+	_umsetzen_in[cid] = int(_umsetzen_in.get(cid, 5)) - 1
+	if _umsetzen_in[cid] > 0: return
+	_umsetzen_in[cid] = 5
+	var satt: Dictionary = _bedarf(cid, cf.size())
+	for r in satt.keys(): if float(satt[r]) > 0.0: satt.erase(r)
+	if satt.is_empty(): return
+	var ziel: BuildingEntity = null; var wenig: float = 0.5; var je: Dictionary = {}
+	for b in BuildingSys.buildings:
+		var be: BuildingEntity = b
+		if be.colony_id != cid or not be.laeuft() or be.max_workers <= 0 or be.btype in NO_STAFF_TYPES: continue
+		if satt.has(be.collects_resource): je[be.collects_resource] = int(je.get(be.collects_resource, 0)) + be.assigned_workers.size(); continue
+		var voll: float = float(be.assigned_workers.size()) / maxf(1.0, be.get_effective_worker_cap())
+		if be.get_effective_worker_cap() > 0 and voll < wenig and be.get_problem().is_empty(): wenig = voll; ziel = be
+	if ziel == null: return
+	for f in cf:
+		var fe: FerretEntity = f
+		var von: BuildingEntity = fe.assigned_building
+		if von == null or not satt.has(von.collects_resource) or von.work_priority > ziel.work_priority or not fe.carry_inventory.is_empty(): continue
+		if int(je[von.collects_resource]) <= maxi(1, cf.size() / 12): continue                  # ein Grundstock arbeitet immer weiter
+		von.remove_worker(fe); fe.work_state = "IDLE"; ziel.assign_worker(fe); return
+
+## v16.52: Träger fürs Lager. Sonst liegt die Ware bei den Betrieben, und deren einziger Arbeiter läuft, statt zu arbeiten.
+## Gibt das Lager zurück, das den nächsten Träger bekommen soll, oder null. Je drei volle Betriebe einer, höchstens jedes achte Frettchen.
+var _stau: Dictionary = {}               # colony_id -> so viele Betriebe sind mehr als halb voll
+
+func _traeger_zahl(cid: int) -> int:
+	var n: int = 0
+	for b in BuildingSys.buildings:
+		if b.colony_id == cid and b.btype == "STORAGE": n += b.assigned_workers.size()
+	return n
+
+func _traeger_fehlt(cid: int, zahl: int) -> BuildingEntity:
+	var voll: Array = []; var lager: Array = []
+	for b in BuildingSys.buildings:
+		var be: BuildingEntity = b
+		if be.colony_id != cid or not be.laeuft(): continue
+		if be.btype == "STORAGE":
+			if be.storage_filter == "" and be.storage_capacity > 0.0 and be.assigned_workers.size() < be.get_effective_worker_cap(): lager.append(be)
+		elif be.local_storage_capacity > 0.0 and be.get_local_storage_total() > be.local_storage_capacity * 0.5: voll.append(be)
+	_stau[cid] = voll.size()
+	if voll.is_empty() or lager.is_empty() or ResourceSys.get_free_space() <= 0.0 or _traeger_zahl(cid) >= mini(ceili(voll.size() / 3.0), zahl / 8): return null
+	var beste: BuildingEntity = null; var wert: float = -1.0
+	for l: BuildingEntity in lager:                                       # das Lager mit den meisten vollen Betrieben in der Nähe, möglichst noch ohne Träger
+		var w: float = 0.0
+		for v: BuildingEntity in voll:
+			if DistrictSys.are_linked(l.district_id, v.district_id): w += 1.0 / (2.0 + Vector2(l.tile_x - v.tile_x, l.tile_y - v.tile_y).length())
+		w /= 1.0 + l.assigned_workers.size()
+		if w > wert: wert = w; beste = l
+	return beste if wert > 0.0 else null
 
 func _move_worker_to(be: BuildingEntity, cf: Array, donor_min: int) -> bool:
 	var donor: FerretEntity = null
@@ -359,22 +429,30 @@ func _move_worker_to(be: BuildingEntity, cf: Array, donor_min: int) -> bool:
 	return be.assign_worker(donor)
 
 func _assign_work(cid: int, cf: Array) -> void:
+	if not cf.any(func(f): return f.assigned_building == null): return
+	var satt: Dictionary = _bedarf(cid, cf.size())
 	for f in cf:
 		var fe: FerretEntity = f
 		if fe.assigned_building != null: continue
 		if fe.current_construction_site != null: continue
 		var best: BuildingEntity = null
-		var best_pri: int = -1
+		var best_pri: float = -1.0
 		for b in BuildingSys.buildings:
 			var be: BuildingEntity = b
 			if not be.laeuft(): continue
 			if be.colony_id != cid: continue
 			if be.btype in ["STORAGE","HAPPINESS","DECO","GRAVEYARD","HOUSING"]: continue
 			if be.assigned_workers.size() >= be.get_effective_worker_cap(): continue
-			var pri: int = be.work_priority * 2 + (1 if _is_vital(be) else 0)
+			# v16.52: Priorität zuerst, dann was gebraucht wird. Bei Gleichstand der Betrieb mit den wenigsten Leuten, sonst bekam der zuerst gebaute alle.
+			var ware: String = be.collects_resource if be.collects_resource != "" else be.produces
+			var pri: float = be.work_priority * 10.0 + float(satt.get(ware, 0.0))
+			pri += 3.0 * (1.0 - float(be.assigned_workers.size()) / maxf(1.0, be.get_effective_worker_cap()))
 			if pri > best_pri:
 				best_pri = pri
 				best = be
+		if best == null or best_pri < best.work_priority * 10.0 + 6.0:                                                   # nichts Dringendes: vielleicht fehlt ein Träger
+			var lager: BuildingEntity = _traeger_fehlt(cid, cf.size())
+			if lager != null: best = lager
 		if best != null:
 			best.assign_worker(fe)
 

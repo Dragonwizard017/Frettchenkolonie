@@ -105,7 +105,7 @@ func _ready() -> void:
 	if player != null:
 		innen = InteriorManager.new(); innen.name = "InteriorManager"; add_child(innen); innen.setup(self, player)
 		innen.fertig_gearbeitet.connect(func(w: String, menge: float, guete: float):
-			AchievementSys.report_player_minigame(menge, guete > 0.9, SeasonSys.get_season_name() == "Winter", w)
+			AchievementSys.report_player_minigame(menge, guete > 0.9, SeasonSys.get_season_name() == "Winter", w, innen.spiel.merkname() if innen.spiel != null else "")
 			_on_hud_update())
 		innen.vorkommen_leer.connect(func(): AchievementSys.report_player_node_depleted())
 		innen.gewechselt.connect(func(drinnen: bool):

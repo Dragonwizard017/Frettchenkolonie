@@ -65,6 +65,14 @@ const ACHIEVEMENTS: Dictionary = {
 		"name": "Modernisierer", "desc": "10 Gebäude ausgebaut.",
 		"icon": "🔧", "category": "ECONOMY", "condition_type": "event_flag", "reward": ""
 	},
+	"STUFE_5": {
+		"name": "Goldenes Handwerk", "desc": "Ein Gebäude bis zur höchsten Stufe ausgebaut.",
+		"icon": "✨", "category": "ECONOMY", "condition_type": "event_flag", "reward": ""
+	},
+	"STUFE_5_ZEHN": {
+		"name": "Goldene Stadt", "desc": "10 Gebäude auf der höchsten Stufe.",
+		"icon": "🏙️", "category": "ECONOMY", "condition_type": "stat_threshold", "reward": ""
+	},
 	"SCIENCE_500": {
 		"name": "Gelehrte Kolonie", "desc": "Insgesamt 500 Wissenspunkte in Forschung investiert.",
 		"icon": "📚", "category": "ECONOMY", "condition_type": "tech_progress", "reward": ""
@@ -84,6 +92,14 @@ const ACHIEVEMENTS: Dictionary = {
 	"EPOCH_4": {
 		"name": "Volldampf", "desc": "Die Eisenbahnzeit (Epoche 4) erreicht.",
 		"icon": "🏭", "category": "SURVIVAL", "condition_type": "tech_progress", "reward": ""
+	},
+	"EPOCH_5": {
+		"name": "Goldene Zeiten", "desc": "Die Goldene Zeit (Epoche 5) erreicht.",
+		"icon": "🌟", "category": "SURVIVAL", "condition_type": "tech_progress", "reward": ""
+	},
+	"KRONE": {
+		"name": "Die goldene Krone", "desc": "Den Frettchenbaum ganz ausgebaut.",
+		"icon": "🌳", "category": "SURVIVAL", "condition_type": "event_flag", "reward": ""
 	},
 	"FIRST_EXPEDITION": {
 		"name": "Aufbruch", "desc": "Die erste Expedition erfolgreich abgeschlossen.",
@@ -148,6 +164,18 @@ const ACHIEVEMENTS: Dictionary = {
 	"PLAYER_JOBS_ALL": {
 		"name": "Meister aller Pfoten", "desc": "Jede Arbeit der Kolonie mindestens einmal selbst erledigt.",
 		"icon": "👑", "category": "SPIELER", "condition_type": "stat_threshold", "reward": ""
+	},
+	"PLAYER_KUPPEL": {
+		"name": "Ganz oben", "desc": "Im Frettchenbaum bis in die Sternenkuppel gestiegen.",
+		"icon": "🔭", "category": "SPIELER", "condition_type": "stat_threshold", "reward": ""
+	},
+	"PLAYER_FASSUNGEN_25": {
+		"name": "Spielesammler", "desc": "25 verschiedene Minispiele ausprobiert. Mit jedem Ausbau kommen neue dazu.",
+		"icon": "🎲", "category": "SPIELER", "condition_type": "stat_threshold", "reward": ""
+	},
+	"PLAYER_ANDENKEN_5": {
+		"name": "Meisterstücke", "desc": "5 verschiedene Andenken auf Stufe 5 erspielt.",
+		"icon": "🏆", "category": "SPIELER", "condition_type": "stat_threshold", "reward": ""
 	},
 	"PLAYER_TRAIN_RIDE": {
 		"name": "Fahrgast", "desc": "Im Frettchenmodus zum ersten Mal in einem Zug mitgefahren.",
@@ -230,6 +258,8 @@ var player_minigames_perfect: int = 0
 var player_hard_landings: int = 0
 var player_rooms: Dictionary = {}           # v16.29: Gebäudeart -> true, schon von innen gesehen
 var player_jobs: Dictionary = {}            # v16.29: Ware/Aufgabe -> true, schon selbst gemacht
+var player_etage: int = 0                   # v16.52: höchste Etage, auf der man im Frettchenbaum war
+var player_fassungen: Dictionary = {}       # v16.52: Minispiel mit Ausbaustufe -> true, schon gespielt
 var manual_driver_stops: int = 0   # v16.8: eigene Halte im Zug (Erfolg "Lokführer")
 
 func init() -> void:
@@ -253,6 +283,8 @@ func init() -> void:
 	manual_driver_stops = 0
 	player_rooms = {}
 	player_jobs = {}
+	player_etage = 0
+	player_fassungen = {}
 
 func _ready() -> void:
 	GameState.ferret_born.connect(_on_ferret_born)
@@ -354,6 +386,8 @@ func _on_tech_unlocked(tid: String) -> void:
 		_unlock("FIRST_TECH")
 	if TechTreeSys.get_epoch() >= 4:
 		_unlock("EPOCH_4")
+	if TechTreeSys.get_epoch() >= 5:
+		_unlock("EPOCH_5")
 	if TechTreeSys.total_spent >= 500.0:
 		_unlock("SCIENCE_500")
 	var all_sections_done: bool = true
@@ -390,6 +424,12 @@ func _on_building_rebuilt(_b) -> void:
 	if _fremd(): return
 	rebuilds_completed += 1
 	if rebuilds_completed >= 10: _unlock("TEN_REBUILDS")
+	if _b.btype == "TOWN_HALL":
+		if _b.level > BuildingData.STUFE_MAX: _unlock("KRONE")
+		return
+	var ganz: int = BuildingSys.buildings.filter(func(q): return q.level >= BuildingData.STUFE_MAX and q.btype != "TOWN_HALL" and _eigen(q)).size()
+	if ganz >= 1: _unlock("STUFE_5")
+	if ganz >= 10: _unlock("STUFE_5_ZEHN")
 
 func _on_resource_changed(_resource: String, amount: float) -> void:
 	if amount >= 500.0 and not _fremd(): _unlock("FULL_STORAGE")
@@ -457,10 +497,16 @@ func report_player_room(gebaeude: String) -> void:
 
 ## Nach jedem abgeschlossenen Minispiel (GameController, InteriorManager.fertig_gearbeitet). "reward" = was wirklich gutgeschrieben wurde,
 ## "is_perfect" = fast fehlerfrei, "job" = Ware oder Aufgabe (Schlüssel aus WorkGame.SPIELE).
-func report_player_minigame(reward: float, is_perfect: bool, is_winter: bool, job: String = "") -> void:
+func report_player_minigame(reward: float, is_perfect: bool, is_winter: bool, job: String = "", fassung: String = "") -> void:
 	if job != "": player_jobs[job] = true
 	if player_jobs.size() >= 12: _unlock("PLAYER_JOBS_12")
 	if player_jobs.size() >= WorkGame.SPIELE.size(): _unlock("PLAYER_JOBS_ALL")
+	if fassung != "": player_fassungen[fassung] = true
+	if player_fassungen.size() >= 25: _unlock("PLAYER_FASSUNGEN_25")
+	var andenken: Dictionary = {}
+	for b in BuildingSys.buildings:
+		if _eigen(b): andenken.merge((b as BuildingEntity).andenken)
+	if andenken.size() >= 5: _unlock("PLAYER_ANDENKEN_5")
 	player_minigames_completed += 1
 	player_resources_collected += reward
 	if is_winter: player_winter_resources += reward
@@ -469,6 +515,12 @@ func report_player_minigame(reward: float, is_perfect: bool, is_winter: bool, jo
 	if player_resources_collected >= 500.0: _unlock("PLAYER_RESOURCES_500")
 	if player_winter_resources >= 100.0: _unlock("PLAYER_WINTER_RESOURCES")
 	if player_minigames_perfect >= 20: _unlock("PLAYER_PERFECT_20")
+
+## v16.52: Etage im Frettchenbaum (InteriorManager)
+func report_player_etage(k: int) -> void:
+	if k <= player_etage: return
+	player_etage = k
+	if k >= 5: _unlock("PLAYER_KUPPEL")
 
 func report_player_node_depleted() -> void:
 	player_nodes_depleted += 1
@@ -498,6 +550,8 @@ func serialize() -> Dictionary:
 		"player_hard_landings": player_hard_landings,
 		"player_rooms": player_rooms.duplicate(),
 		"player_jobs": player_jobs.duplicate(),
+		"player_etage": player_etage,
+		"player_fassungen": player_fassungen.duplicate(),
 		"manual_driver_stops": manual_driver_stops,   # v16.8
 	}
 
@@ -525,4 +579,6 @@ func deserialize(data) -> void:
 	player_hard_landings = int(d.get("player_hard_landings", 0))
 	player_rooms = (d.get("player_rooms", {}) as Dictionary).duplicate()
 	player_jobs = (d.get("player_jobs", {}) as Dictionary).duplicate()
+	player_etage = int(d.get("player_etage", 0))
+	player_fassungen = (d.get("player_fassungen", {}) as Dictionary).duplicate()
 	manual_driver_stops = int(d.get("manual_driver_stops", 0))   # v16.8; alte Saves = 0
