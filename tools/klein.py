@@ -70,7 +70,8 @@ ZAHL = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
 MUSTER = 64.0                        # so oft darf sich ein Muster je Teil hoechstens wiederholen
 
 
-def verdichten(pfad):
+def verdichten(pfad, immer=False):
+    """immer: Muster-Lage auch ohne Bild behalten, weil das Spiel das Material spaeter einsetzt (tools/gen_stufen.py)."""
     with open(pfad, "rb") as f:
         b = f.read()
     n = struct.unpack("<I", b[12:16])[0]
@@ -135,7 +136,7 @@ def verdichten(pfad):
             nn = np.round(np.clip(nor, -1, 1) * 127).astype("i1")
             sp = [q.astype("f4"), nn.astype("f4")]
             uv = lesen(at["TEXCOORD_0"]) if "TEXCOORD_0" in at else None
-            muster = uv is not None and "baseColorTexture" in j["materials"][p["material"]].get("pbrMetallicRoughness", {})
+            muster = uv is not None and (immer or j["materials"][p["material"]]["name"][:1] == "H" or "baseColorTexture" in j["materials"][p["material"]].get("pbrMetallicRoughness", {}))
             if muster:
                 uv = np.round(uv * 512) / 512
                 sp.append(uv)

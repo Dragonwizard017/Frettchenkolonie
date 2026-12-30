@@ -32,7 +32,7 @@ const WORTE: Array = [
 	["Maus auf und ab oder Pfeiltasten im Wechsel", "Auf und ab wischen"], ["Maus auf und ab oder Pfeiltasten", "Auf und ab wischen"],
 	["Maus hoch oder Pfeil nach oben", "Nach oben wischen"], ["mit Maus oder Pfeiltasten", "mit Wischen"],
 	["Maus oder Pfeiltasten", "Wischen"], ["Maus oder Pfeile", "Wischen"], ["Pfeiltasten", "Wischen"],
-	["[E] drücken", "E-Knopf drücken"], ["[E] = ", "E-Knopf = "], ["[H]", "?"],
+	["[E] drücken", "E-Knopf drücken"], ["[E] = ", "E-Knopf = "], ["[H]", "?"], ["[G]", "🔄"],
 	["[E] für", "E-Knopf für"], ["mit [E]", "mit dem E-Knopf"], ["dann [E]", "dann E-Knopf drücken"], ["[E], wenn", "E-Knopf drücken, wenn"],
 	["[E] aufdecken", "aufdecken mit dem E-Knopf"], ["[E] absetzen", "absetzen mit dem E-Knopf"], ["[E] stempeln", "stempeln mit dem E-Knopf"],
 	["[E] hochwerfen, wenn", "Mit dem E-Knopf hochwerfen, wenn"], ["drücke [E]", "drücke den E-Knopf"], ["[E]:", "E-Knopf:"], ["[E] ", "E-Knopf: "], ["[E]", "E-Knopf"],

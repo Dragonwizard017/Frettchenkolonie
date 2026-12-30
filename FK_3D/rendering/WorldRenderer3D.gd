@@ -91,66 +91,66 @@ const BUILDING_ROT_OFFSET: float = 0.0
 ## vorhanden. Gebäudetypen, die hier NICHT gelistet sind, nutzen weiterhin
 ## das generische BUILDING_SCENE (building.glb).
 const BUILDING_MODEL_OVERRIDES: Dictionary = {
-	"AQUEDUCT":	{"scene": preload("res://assets/aqueduct.glb"), "raw_h": 1.725, "bottom_off": 0.000},
-	"BATHHOUSE":	{"scene": preload("res://assets/bathhouse.glb"), "raw_h": 2.990, "bottom_off": 0.000},
-	"BERRY_GATHERER":	{"scene": preload("res://assets/berry_gatherer.glb"), "raw_h": 1.725, "bottom_off": 0.000},
-	"BLAST_FURNACE":	{"scene": preload("res://assets/blast_furnace.glb"), "raw_h": 4.025, "bottom_off": 0.000},
-	"COAL_MINE":	{"scene": preload("res://assets/coal_mine.glb"), "raw_h": 2.070, "bottom_off": 0.000},
-	"CONSTRUCTION_OFFICE":	{"scene": preload("res://assets/construction_office.glb"), "raw_h": 3.680, "bottom_off": 0.000},
-	"CONSTRUCTION_YARD_1":	{"scene": preload("res://assets/construction_yard_1.glb"), "raw_h": 2.530, "bottom_off": 0.000},
-	"CONSTRUCTION_YARD_1_ADV":	{"scene": preload("res://assets/construction_yard_1_adv.glb"), "raw_h": 2.990, "bottom_off": 0.000},
-	"CONSTRUCTION_YARD_2":	{"scene": preload("res://assets/construction_yard_2.glb"), "raw_h": 2.990, "bottom_off": 0.000},
-	"COOKHOUSE":	{"scene": preload("res://assets/cookhouse.glb"), "raw_h": 2.300, "bottom_off": 0.000},
-	"DAM":	{"scene": preload("res://assets/dam.glb"), "raw_h": 1.840, "bottom_off": 0.000},
-	"DAM_ADV":	{"scene": preload("res://assets/dam_adv.glb"), "raw_h": 2.300, "bottom_off": 0.000},
-	"DECO_BUSH":	{"scene": preload("res://assets/deco_bush.glb"), "raw_h": 0.805, "bottom_off": 0.000},
-	"DECO_FLOWERS":	{"scene": preload("res://assets/deco_flowers.glb"), "raw_h": 0.460, "bottom_off": 0.000},
-	"DECO_LANTERN":	{"scene": preload("res://assets/deco_lantern.glb"), "raw_h": 0.920, "bottom_off": 0.000},
-	"DECO_MUSHROOM":	{"scene": preload("res://assets/deco_mushroom.glb"), "raw_h": 0.690, "bottom_off": 0.000},
-	"DECO_STONES":	{"scene": preload("res://assets/deco_stones.glb"), "raw_h": 0.575, "bottom_off": 0.000},
+	"AQUEDUCT":	{"scene": "res://assets/aqueduct.glb", "raw_h": 1.725, "bottom_off": 0.000},
+	"BATHHOUSE":	{"scene": "res://assets/bathhouse.glb", "raw_h": 2.990, "bottom_off": 0.000},
+	"BERRY_GATHERER":	{"scene": "res://assets/berry_gatherer.glb", "raw_h": 1.725, "bottom_off": 0.000},
+	"BLAST_FURNACE":	{"scene": "res://assets/blast_furnace.glb", "raw_h": 4.025, "bottom_off": 0.000},
+	"COAL_MINE":	{"scene": "res://assets/coal_mine.glb", "raw_h": 2.070, "bottom_off": 0.000},
+	"CONSTRUCTION_OFFICE":	{"scene": "res://assets/construction_office.glb", "raw_h": 3.680, "bottom_off": 0.000},
+	"CONSTRUCTION_YARD_1":	{"scene": "res://assets/construction_yard_1.glb", "raw_h": 2.530, "bottom_off": 0.000},
+	"CONSTRUCTION_YARD_1_ADV":	{"scene": "res://assets/construction_yard_1_adv.glb", "raw_h": 2.990, "bottom_off": 0.000},
+	"CONSTRUCTION_YARD_2":	{"scene": "res://assets/construction_yard_2.glb", "raw_h": 2.990, "bottom_off": 0.000},
+	"COOKHOUSE":	{"scene": "res://assets/cookhouse.glb", "raw_h": 2.300, "bottom_off": 0.000},
+	"DAM":	{"scene": "res://assets/dam.glb", "raw_h": 1.840, "bottom_off": 0.000},
+	"DAM_ADV":	{"scene": "res://assets/dam_adv.glb", "raw_h": 2.300, "bottom_off": 0.000},
+	"DECO_BUSH":	{"scene": "res://assets/deco_bush.glb", "raw_h": 0.805, "bottom_off": 0.000},
+	"DECO_FLOWERS":	{"scene": "res://assets/deco_flowers.glb", "raw_h": 0.460, "bottom_off": 0.000},
+	"DECO_LANTERN":	{"scene": "res://assets/deco_lantern.glb", "raw_h": 0.920, "bottom_off": 0.000},
+	"DECO_MUSHROOM":	{"scene": "res://assets/deco_mushroom.glb", "raw_h": 0.690, "bottom_off": 0.000},
+	"DECO_STONES":	{"scene": "res://assets/deco_stones.glb", "raw_h": 0.575, "bottom_off": 0.000},
 	# Bahnhof/Depot: raw_w/fit_x begrenzen die Breite, damit sie auch auf hoher Stufe keine Gleise auf der
 	# Nachbarkachel überdecken (siehe _spawn_building()).
-	"DEPOT":	{"scene": preload("res://assets/depot.glb"), "raw_h": 2.070, "bottom_off": 0.000, "raw_w": 1.900, "fit_x": 1.900},
-	"DISTRICT_GATE":	{"scene": preload("res://assets/district_gate.glb"), "raw_h": 3.335, "bottom_off": 0.000},
-	"DYNAMITE_WORKSHOP":	{"scene": preload("res://assets/dynamite_workshop.glb"), "raw_h": 2.300, "bottom_off": 0.000},
-	"ENGINEERS_GUILD":	{"scene": preload("res://assets/engineers_guild.glb"), "raw_h": 3.450, "bottom_off": 0.000},
-	"EXPEDITION_CAMP":	{"scene": preload("res://assets/expedition_camp.glb"), "raw_h": 1.725, "bottom_off": 0.000},
-	"FARMHOUSE":	{"scene": preload("res://assets/farmhouse.glb"), "raw_h": 2.530, "bottom_off": 0.000},
-	"FOOD_STORE":	{"scene": preload("res://assets/food_store.glb"), "raw_h": 2.760, "bottom_off": 0.000},
-	"FORESTER":	{"scene": preload("res://assets/forester.glb"), "raw_h": 2.070, "bottom_off": 0.000},
-	"GARDEN":	{"scene": preload("res://assets/garden.glb"), "raw_h": 0.690, "bottom_off": 0.000},
-	"GARDEN_ADV":	{"scene": preload("res://assets/garden_adv.glb"), "raw_h": 2.415, "bottom_off": 0.000},
-	"GATHERING_PLACE":	{"scene": preload("res://assets/gathering_place.glb"), "raw_h": 1.725, "bottom_off": 0.000},
-	"GRAVEYARD":	{"scene": preload("res://assets/graveyard.glb"), "raw_h": 0.920, "bottom_off": 0.000},
-	"HOUSE":	{"scene": preload("res://assets/house.glb"), "raw_h": 2.855, "bottom_off": 0.000},
-	"HOUSE_ADV":	{"scene": preload("res://assets/house_adv.glb"), "raw_h": 3.450, "bottom_off": 0.000},
-	"HUNTER_HUT":	{"scene": preload("res://assets/hunter_hut.glb"), "raw_h": 2.070, "bottom_off": 0.000},
-	"IRON_MINE":	{"scene": preload("res://assets/iron_mine.glb"), "raw_h": 2.300, "bottom_off": 0.000},
-	"IRRIGATION":	{"scene": preload("res://assets/irrigation.glb"), "raw_h": 0.575, "bottom_off": 0.000},
-	"LARGE_STORAGE":	{"scene": preload("res://assets/large_storage.glb"), "raw_h": 3.220, "bottom_off": 0.000},
-	"LUMBERJACK":	{"scene": preload("res://assets/lumberjack.glb"), "raw_h": 2.070, "bottom_off": 0.000},
-	"MACHINE_FACTORY":	{"scene": preload("res://assets/machine_factory.glb"), "raw_h": 4.370, "bottom_off": 0.000},
-	"NURSERY":	{"scene": preload("res://assets/nursery.glb"), "raw_h": 2.300, "bottom_off": 0.000},
-	"OBSERVATORY":	{"scene": preload("res://assets/observatory.glb"), "raw_h": 3.450, "bottom_off": 0.000},
-	"QUARRY":	{"scene": preload("res://assets/quarry.glb"), "raw_h": 1.380, "bottom_off": 0.000},
-	"QUARRY_ADV":	{"scene": preload("res://assets/quarry_adv.glb"), "raw_h": 1.840, "bottom_off": 0.000},
-	"RESEARCH_HUT":	{"scene": preload("res://assets/research_hut.glb"), "raw_h": 4.025, "bottom_off": 0.000},
-	"RESERVOIR":	{"scene": preload("res://assets/reservoir.glb"), "raw_h": 1.380, "bottom_off": 0.000},
-	"SAWMILL":	{"scene": preload("res://assets/sawmill.glb"), "raw_h": 2.025, "bottom_off": 0.000},
-	"SMELTER":	{"scene": preload("res://assets/smelter.glb"), "raw_h": 3.450, "bottom_off": 0.000},
-	"STATION":	{"scene": preload("res://assets/station.glb"), "raw_h": 1.725, "bottom_off": 0.000, "raw_w": 1.900, "fit_x": 1.900},
-	"STATUE":	{"scene": preload("res://assets/statue.glb"), "raw_h": 4.600, "bottom_off": 0.000},
-	"STORAGE":	{"scene": preload("res://assets/storage_building.glb"), "raw_h": 2.530, "bottom_off": 0.000},
-	"STORAGE_ADV":	{"scene": preload("res://assets/storage_adv.glb"), "raw_h": 2.875, "bottom_off": 0.000},
-	"TAVERN":	{"scene": preload("res://assets/tavern.glb"), "raw_h": 3.220, "bottom_off": 0.000},
-	"THEATER":	{"scene": preload("res://assets/theater.glb"), "raw_h": 4.025, "bottom_off": 0.000},
-	"WAREHOUSE":	{"scene": preload("res://assets/warehouse.glb"), "raw_h": 3.450, "bottom_off": 0.000},
-	"WATERWHEEL":	{"scene": preload("res://assets/waterwheel.glb"), "raw_h": 2.875, "bottom_off": 0.000},
-	"WATER_PUMP":	{"scene": preload("res://assets/water_pump.glb"), "raw_h": 2.530, "bottom_off": 0.000},
-	"WATER_TOWER":	{"scene": preload("res://assets/water_tower.glb"), "raw_h": 4.370, "bottom_off": 0.000},
-	"WELL":	{"scene": preload("res://assets/well_building.glb"), "raw_h": 1.840, "bottom_off": 0.000},
-	"WORKSHOP":	{"scene": preload("res://assets/workshop.glb"), "raw_h": 2.530, "bottom_off": 0.000},
-	"WORKSHOP_ADV":	{"scene": preload("res://assets/workshop_adv.glb"), "raw_h": 2.760, "bottom_off": 0.000},
+	"DEPOT":	{"scene": "res://assets/depot.glb", "raw_h": 2.070, "bottom_off": 0.000, "raw_w": 1.900, "fit_x": 1.900},
+	"DISTRICT_GATE":	{"scene": "res://assets/district_gate.glb", "raw_h": 3.335, "bottom_off": 0.000},
+	"DYNAMITE_WORKSHOP":	{"scene": "res://assets/dynamite_workshop.glb", "raw_h": 2.300, "bottom_off": 0.000},
+	"ENGINEERS_GUILD":	{"scene": "res://assets/engineers_guild.glb", "raw_h": 3.450, "bottom_off": 0.000},
+	"EXPEDITION_CAMP":	{"scene": "res://assets/expedition_camp.glb", "raw_h": 1.725, "bottom_off": 0.000},
+	"FARMHOUSE":	{"scene": "res://assets/farmhouse.glb", "raw_h": 2.530, "bottom_off": 0.000},
+	"FOOD_STORE":	{"scene": "res://assets/food_store.glb", "raw_h": 2.760, "bottom_off": 0.000},
+	"FORESTER":	{"scene": "res://assets/forester.glb", "raw_h": 2.070, "bottom_off": 0.000},
+	"GARDEN":	{"scene": "res://assets/garden.glb", "raw_h": 0.690, "bottom_off": 0.000},
+	"GARDEN_ADV":	{"scene": "res://assets/garden_adv.glb", "raw_h": 2.415, "bottom_off": 0.000},
+	"GATHERING_PLACE":	{"scene": "res://assets/gathering_place.glb", "raw_h": 1.725, "bottom_off": 0.000},
+	"GRAVEYARD":	{"scene": "res://assets/graveyard.glb", "raw_h": 0.920, "bottom_off": 0.000},
+	"HOUSE":	{"scene": "res://assets/house.glb", "raw_h": 2.855, "bottom_off": 0.000},
+	"HOUSE_ADV":	{"scene": "res://assets/house_adv.glb", "raw_h": 3.450, "bottom_off": 0.000},
+	"HUNTER_HUT":	{"scene": "res://assets/hunter_hut.glb", "raw_h": 2.070, "bottom_off": 0.000},
+	"IRON_MINE":	{"scene": "res://assets/iron_mine.glb", "raw_h": 2.300, "bottom_off": 0.000},
+	"IRRIGATION":	{"scene": "res://assets/irrigation.glb", "raw_h": 0.575, "bottom_off": 0.000},
+	"LARGE_STORAGE":	{"scene": "res://assets/large_storage.glb", "raw_h": 3.220, "bottom_off": 0.000},
+	"LUMBERJACK":	{"scene": "res://assets/lumberjack.glb", "raw_h": 2.070, "bottom_off": 0.000},
+	"MACHINE_FACTORY":	{"scene": "res://assets/machine_factory.glb", "raw_h": 4.370, "bottom_off": 0.000},
+	"NURSERY":	{"scene": "res://assets/nursery.glb", "raw_h": 2.300, "bottom_off": 0.000},
+	"OBSERVATORY":	{"scene": "res://assets/observatory.glb", "raw_h": 3.450, "bottom_off": 0.000},
+	"QUARRY":	{"scene": "res://assets/quarry.glb", "raw_h": 1.380, "bottom_off": 0.000},
+	"QUARRY_ADV":	{"scene": "res://assets/quarry_adv.glb", "raw_h": 1.840, "bottom_off": 0.000},
+	"RESEARCH_HUT":	{"scene": "res://assets/research_hut.glb", "raw_h": 4.025, "bottom_off": 0.000},
+	"RESERVOIR":	{"scene": "res://assets/reservoir.glb", "raw_h": 1.380, "bottom_off": 0.000},
+	"SAWMILL":	{"scene": "res://assets/sawmill.glb", "raw_h": 2.025, "bottom_off": 0.000},
+	"SMELTER":	{"scene": "res://assets/smelter.glb", "raw_h": 3.450, "bottom_off": 0.000},
+	"STATION":	{"scene": "res://assets/station.glb", "raw_h": 1.725, "bottom_off": 0.000, "raw_w": 1.900, "fit_x": 1.900},
+	"STATUE":	{"scene": "res://assets/statue.glb", "raw_h": 4.600, "bottom_off": 0.000},
+	"STORAGE":	{"scene": "res://assets/storage_building.glb", "raw_h": 2.530, "bottom_off": 0.000},
+	"STORAGE_ADV":	{"scene": "res://assets/storage_adv.glb", "raw_h": 2.875, "bottom_off": 0.000},
+	"TAVERN":	{"scene": "res://assets/tavern.glb", "raw_h": 3.220, "bottom_off": 0.000},
+	"THEATER":	{"scene": "res://assets/theater.glb", "raw_h": 4.025, "bottom_off": 0.000},
+	"WAREHOUSE":	{"scene": "res://assets/warehouse.glb", "raw_h": 3.450, "bottom_off": 0.000},
+	"WATERWHEEL":	{"scene": "res://assets/waterwheel.glb", "raw_h": 2.875, "bottom_off": 0.000},
+	"WATER_PUMP":	{"scene": "res://assets/water_pump.glb", "raw_h": 2.530, "bottom_off": 0.000},
+	"WATER_TOWER":	{"scene": "res://assets/water_tower.glb", "raw_h": 4.370, "bottom_off": 0.000},
+	"WELL":	{"scene": "res://assets/well_building.glb", "raw_h": 1.840, "bottom_off": 0.000},
+	"WORKSHOP":	{"scene": "res://assets/workshop.glb", "raw_h": 2.530, "bottom_off": 0.000},
+	"WORKSHOP_ADV":	{"scene": "res://assets/workshop_adv.glb", "raw_h": 2.760, "bottom_off": 0.000},
 }
 # Frettchen-Modell: ersetzt die bisherige reine Platzhalter-Kugel.
 const SITE_SCENE: PackedScene = preload("res://assets/baustelle.glb")
@@ -1436,6 +1436,43 @@ func baum_fest(b: BuildingEntity, dauer: float) -> void:
 	t.tween_callback(_fest_aus.bind(fest))
 	t.tween_property(ton, "volume_db", -60.0, 4.0); t.tween_callback(fest.queue_free)
 
+## Modell ohne eigene Stufen (Deko, Straßenteile): auf die Zielhöhe gebracht und auf die Kachel gerückt
+func _grundmodell(b: BuildingEntity, bh: float, col: Color) -> Node3D:
+	var override: Dictionary = BUILDING_MODEL_OVERRIDES.get(b.aussehen, {}) as Dictionary
+	var scene_to_use: PackedScene = (load(str(override["scene"])) if override.has("scene") else BUILDING_SCENE) as PackedScene
+	var raw_h: float = float(override.get("raw_h", BUILDING_MODEL_RAW_HEIGHT))
+	var bottom_off: float = float(override.get("bottom_off", BUILDING_MODEL_BOTTOM_OFFSET))
+	# v16.9: optionale Footprint-Begrenzung siehe BUILDING_MODEL_OVERRIDES
+	# (raw_w = rohe Maximal-Ausdehnung in X/Z, fit_x = Ziel-Footprint in Weltmetern).
+	var raw_w: float = float(override.get("raw_w", 0.0))
+	var fit_x: float = float(override.get("fit_x", 0.0))
+
+	var model: Node3D = scene_to_use.instantiate() as Node3D
+	var scale_factor: float = (bh / raw_h) * BUILDING_MODEL_SCALE_FACTOR
+	# v16.9: flache Logistik-Gebäude (Bahnhof/Depot) würden bei reiner
+	# Höhen-Skalierung einen Footprint von ~3 m bekommen und angrenzende
+	# Gleise überdecken - hier zusätzlich auf fit_x/raw_w begrenzen.
+	if raw_w > 0.0 and fit_x > 0.0:
+		scale_factor = minf(scale_factor, fit_x / raw_w)
+	model.scale      = Vector3.ONE * scale_factor
+	# Bug-Fix (v10.19, "Häuser stehen im Boden"): Modell-Ursprung liegt in
+	# der Mitte des Mesh, nicht am Boden - ohne diesen Offset würde die
+	# untere Hälfte des Modells unter der Tile-Oberfläche versinken.
+	model.position.y = bottom_off * scale_factor
+	model.rotation.y = BUILDING_ROT_OFFSET
+	# Bug-Fix (v15.4): Modelle wie STORAGE/WATER_TOWER/STATUE (v15.2) haben ihren
+	# Mittelpunkt NICHT bei X/Z=0, sondern bei X=5/10/15 (Ausstellungs-Aufstellung
+	# beim Export). Ohne Ausgleich standen sie 3-10 Kacheln neben ihrer Position.
+	# Generisch: Modellmitte (X/Z) aus den Mesh-AABBs bestimmen und auf die Kachel schieben.
+	var ctr_xz: Vector2 = _model_center_xz(scene_to_use, model)
+	model.position.x = -ctr_xz.x * scale_factor
+	model.position.z = -ctr_xz.y * scale_factor
+	# v10.20: färbt nur noch die "Wand"-Fläche statt des gesamten
+	# Modells (siehe _tint_building_wall()) - Dach, Fensterrahmen,
+	# Schornstein, Sockel etc. behalten ihr Original-Aussehen.
+	_tint_building_wall(model, col)
+	return model
+
 func _fest_aus(fest: Node) -> void:
 	for p in fest.get_children():
 		if p is CPUParticles3D: (p as CPUParticles3D).emitting = false
@@ -1448,6 +1485,8 @@ func _spawn_building(b: BuildingEntity) -> void:
 	) as Dictionary
 	var bh:  float = float(vis.get("h",  2.0)) * (1.0 + float(b.level - BuildingData.start_stufe(b.id)) * 0.04)      # höhere Stufen sind etwas größer, passen aber auf ihre Kachel
 	if b.btype == "TOWN_HALL": bh = float(BAUM_HOEHE[clampi(b.level, 1, 5) - 1])
+	var stil: bool = StufenModelle.gibt_es(b.id, b.level)      # v16.46: eigenes Modell je Ausbaustufe, in echten Maßen
+	if stil: bh = StufenModelle.hoehe(b.id, b.level)
 	var col: Color = vis.get("color", Color(0.65, 0.65, 0.65)) as Color
 
 	# ── Root ──
@@ -1483,39 +1522,11 @@ func _spawn_building(b: BuildingEntity) -> void:
 		# v12.8: eigenes Modell verwenden, falls für diesen Gebäudetyp
 		# eins hinterlegt ist (aktuell WELL/STORAGE), sonst generisches
 		# building.glb wie bisher.
-		var override: Dictionary = BUILDING_MODEL_OVERRIDES.get(b.aussehen, {}) as Dictionary
-		var scene_to_use: PackedScene = override.get("scene", BUILDING_SCENE) as PackedScene
-		var raw_h: float = float(override.get("raw_h", BUILDING_MODEL_RAW_HEIGHT))
-		var bottom_off: float = float(override.get("bottom_off", BUILDING_MODEL_BOTTOM_OFFSET))
-		# v16.9: optionale Footprint-Begrenzung siehe BUILDING_MODEL_OVERRIDES
-		# (raw_w = rohe Maximal-Ausdehnung in X/Z, fit_x = Ziel-Footprint in Weltmetern).
-		var raw_w: float = float(override.get("raw_w", 0.0))
-		var fit_x: float = float(override.get("fit_x", 0.0))
-
-		var model := scene_to_use.instantiate()
-		var scale_factor: float = (bh / raw_h) * BUILDING_MODEL_SCALE_FACTOR
-		# v16.9: flache Logistik-Gebäude (Bahnhof/Depot) würden bei reiner
-		# Höhen-Skalierung einen Footprint von ~3 m bekommen und angrenzende
-		# Gleise überdecken - hier zusätzlich auf fit_x/raw_w begrenzen.
-		if raw_w > 0.0 and fit_x > 0.0:
-			scale_factor = minf(scale_factor, fit_x / raw_w)
-		model.scale      = Vector3.ONE * scale_factor
-		# Bug-Fix (v10.19, "Häuser stehen im Boden"): Modell-Ursprung liegt in
-		# der Mitte des Mesh, nicht am Boden - ohne diesen Offset würde die
-		# untere Hälfte des Modells unter der Tile-Oberfläche versinken.
-		model.position.y = bottom_off * scale_factor
-		model.rotation.y = BUILDING_ROT_OFFSET
-		# Bug-Fix (v15.4): Modelle wie STORAGE/WATER_TOWER/STATUE (v15.2) haben ihren
-		# Mittelpunkt NICHT bei X/Z=0, sondern bei X=5/10/15 (Ausstellungs-Aufstellung
-		# beim Export). Ohne Ausgleich standen sie 3-10 Kacheln neben ihrer Position.
-		# Generisch: Modellmitte (X/Z) aus den Mesh-AABBs bestimmen und auf die Kachel schieben.
-		var ctr_xz: Vector2 = _model_center_xz(scene_to_use, model)
-		model.position.x = -ctr_xz.x * scale_factor
-		model.position.z = -ctr_xz.y * scale_factor
-		# v10.20: färbt nur noch die "Wand"-Fläche statt des gesamten
-		# Modells (siehe _tint_building_wall()) - Dach, Fensterrahmen,
-		# Schornstein, Sockel etc. behalten ihr Original-Aussehen.
-		_tint_building_wall(model, col)
+		var model: Node3D
+		if stil:
+			model = StufenModelle.bauen(b.id, b.level); model.rotation.y = BUILDING_ROT_OFFSET
+		else:
+			model = _grundmodell(b, bh, col)
 		var glas: Node = model.find_child("PIV_*_Glas", true, false)   # Glas soll drinnen keinen Schatten werfen
 		if glas != null:
 			for g in glas.find_children("*", "GeometryInstance3D", true, false):
@@ -1683,6 +1694,7 @@ func _start_building_work_anim(root: Node, model: Node, b: BuildingEntity) -> vo
 	var ap: AnimationPlayer = model.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	if ap == null: return
 	var clip: String = b.aussehen + "_Work"
+	if not ap.has_animation(clip): clip = b.id + "_Work"
 	if not ap.has_animation(clip): return
 	var a: Animation = ap.get_animation(clip)
 	if a != null and a.loop_mode == Animation.LOOP_NONE:

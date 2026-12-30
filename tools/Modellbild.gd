@@ -13,7 +13,7 @@ func _ready() -> void:
 	var n: int = a.size() - 4; var rechts := Vector3(1, 0, -1).normalized(); var vorn := Vector3(1, 0, 1).normalized()
 	for i in n:
 		var w: String = a[4 + i]; var weg: String = w.get_slice("-res://", 0) if "-res://" in w else ""
-		var m: Node3D = (load(w.substr(w.find("res://"))) as PackedScene).instantiate(); add_child(m)
+		var pf: String = w.substr(w.find("res://")); var m: Node3D = StufenModelle.laden(pf) if "/stufen/" in pf else (load(pf) as PackedScene).instantiate(); add_child(m)
 		m.position = rechts * d * (i % sp - (mini(sp, n) - 1) * 0.5) + vorn * d * 1.25 * (i / sp - ((n - 1) / sp) * 0.5)
 		var k: Node = m.find_child(weg, true, false) if weg != "" else null
 		if k != null: k.visible = false

@@ -16,6 +16,7 @@ var _scheiben: Array = []
 var _himmel: DirectionalLight3D = null          # weiches Tageslicht aus den Fenstern, gibt Formen eine helle und eine dunkle Seite
 var _arbeiter: Array = []                       # [Frettchen-Knoten, FerretEntity]
 var _t: float = 0.0
+var raeder: Array = []                          # drehende Teile der Schaustücke (InteriorStil)
 
 static func bauen(szene: PackedScene, b: BuildingEntity) -> InteriorRoom:
 	var r := InteriorRoom.new(); r.name = "Innenraum"; r.gebaeude = b
@@ -32,6 +33,7 @@ static func bauen(szene: PackedScene, b: BuildingEntity) -> InteriorRoom:
 	for m in modell.find_children("*", "MeshInstance3D", true, false): r._scheiben_suchen(m as MeshInstance3D)
 	r._himmel = DirectionalLight3D.new(); r._himmel.rotation_degrees = Vector3(-52.0, -38.0, 0.0)
 	r._himmel.light_cull_mask = EBENE; r._himmel.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY; r.add_child(r._himmel)
+	InteriorStil.anwenden(r, modell, b)
 	r._ebene_setzen(r)
 	r._arbeiter_stellen()
 	return r
@@ -124,6 +126,7 @@ func _arbeiter_stellen() -> void:
 ## hell = 0 (Nacht) bis 1 (Tag), abend = 0..1
 func licht(hell: float, abend: float, dt: float) -> void:
 	_t += dt
+	for n in raeder: (n as Node3D).rotation.z = _t * 1.4
 	var c: Color = SCHEIBE_NACHT.lerp(SCHEIBE_TAG.lerp(SCHEIBE_ABEND, abend), hell)
 	_himmel.light_color = c.lerp(Color.WHITE, 0.3); _himmel.light_energy = lerpf(0.18, 0.75, hell) if not _scheiben.is_empty() else 0.30
 	for m in _scheiben:

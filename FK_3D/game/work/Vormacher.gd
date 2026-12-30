@@ -27,7 +27,7 @@ func _init(w: String) -> void: ware = w
 
 ## Muss diese Ware noch gezeigt werden?
 static func noetig(w: String) -> bool:
-	if aus or not WorkAnleitung.ALLE.has(w): return false
+	if aus: return false
 	return not TutorialManager.is_done("spiel_" + w)
 
 static func gesehen(w: String) -> void: TutorialManager.mark_done("spiel_" + w)
@@ -39,7 +39,7 @@ func mitmachen() -> void:
 ## Ein Bild weiter. Das Spiel bekommt nur Zeiger und Druck, genau wie von einem Menschen.
 func schritt(g: WorkGame, dt: float) -> void:
 	if fertig: return
-	var a: Dictionary = WorkAnleitung.ALLE[ware]
+	var a: Dictionary = g.anleitung()
 	if halt > 0.0:
 		halt -= dt
 		if halt > 0.0: return
@@ -61,6 +61,8 @@ func schritt(g: WorkGame, dt: float) -> void:
 
 ## Was ein geübter Spieler jetzt tut: [Zeiger, Druck]
 func zug(g: WorkGame) -> Array:
+	var eigen: Array = g.zug()
+	if not eigen.is_empty(): return eigen
 	match ware:
 		"PLANKS": return [Vector2(-g.linie(g._s + 0.05) / g.WEG, 0), false]
 		"STEW":

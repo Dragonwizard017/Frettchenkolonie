@@ -43,6 +43,7 @@ var boost_radius: float = 10.0
 var boost_factor: float = 0.5
 var waterwheel_boost: float = 0.0
 var level: int = 1
+var andenken: Dictionary = {}                   # Meisterstücke aus den Minispielen der Stufe 5: Ware -> Anzahl, stehen im Raum
 ## Feature (v16.6, Erkundung): Radius (Kacheln), den diese Erkundungsstation bereits aufgedeckt hat.
 var explore_radius_now: float = 0.0
 var _explore_last_r: float = -1.0
@@ -550,7 +551,7 @@ func serialize() -> Dictionary:
 		"id": id, "tile_x": tile_x, "tile_y": tile_y,
 		"is_under_construction": is_under_construction,
 		"construction_progress": construction_progress, "fertigteile": fertigteile,
-		"level": level, "production_progress": production_progress,
+		"level": level, "andenken": andenken, "production_progress": production_progress,
 		"work_priority": work_priority, "placed_day": placed_day,
 		"worker_cap": worker_cap,
 		"local_storage": local_storage.duplicate(),
@@ -616,6 +617,7 @@ static func deserialize(data: Dictionary) -> BuildingEntity:
 ## Ein Upgrade zählt so viel wie ein Ausbau, ein Umbau wird zur Stufe seines Nachfolgers (BuildingData.FRUEHER, macht from_type).
 static func _stufe_laden(b: BuildingEntity, data: Dictionary) -> void:
 	b.is_rebuild = bool(data.get("is_rebuild", false)) and b.is_under_construction
+	for w in (data.get("andenken", {}) as Dictionary): b.andenken[str(w)] = int(data["andenken"][w])
 	if data.has("ziel_stufe"):
 		b.level = clampi(int(data.get("level", 1)), 1, BuildingData.hoechste_stufe(b.id)); b.ziel_stufe = int(data["ziel_stufe"])
 	else:

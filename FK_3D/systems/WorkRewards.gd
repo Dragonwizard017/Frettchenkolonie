@@ -7,6 +7,7 @@ const SEKUNDEN: float = 60.0
 const MINDESTENS: Dictionary = {"MEAT": 8.0, "STEEL": 5.0, "MACHINES": 3.0}
 const LAGER_ANTEIL: float = 1.0 / 3.0           # höchstens ein Drittel des Lagers je Runde
 const MITMACHEN: float = 0.4                    # so viel gibt es fürs Mitmachen, der Rest nach Können
+const MEISTERSTUECK: float = 0.85               # so gut muss die Runde auf Stufe 5 sein, damit das Stück als Andenken im Raum steht
 const ROHSTOFF_ANTEIL: float = 0.5
 const DRAUSSEN: float = 0.5                     # am Baum, Fels oder Ufer gibt es halb so viel wie im Gebäude
 const BAU_ANTEIL: float = 0.5                   # höchstens die halbe Baustelle je Runde
@@ -115,7 +116,13 @@ static func platz(b: BuildingEntity, ware: String) -> float:
 	return maxf(0.0, frei - maxf(0.0, float(i["stored"]) - float(i["capacity"])))
 
 ## Runde abrechnen. guete = Können 0..1, grenze = moeglich()["menge"] beim Start. Gibt {"menge": wirklich eingelagert, "voll": Lager war voll} zurück.
+## Reine Erinnerung ohne Vorteil im Spiel: steht mit Zahl im Raum (rendering/InteriorStil.gd)
+static func _meisterstueck(b: BuildingEntity, ware: String) -> void:
+	b.andenken[ware] = int(b.andenken.get(ware, 0)) + 1
+	GameState.notify("Meisterstück! Im Raum steht jetzt: %s" % str(InteriorStil.ANDENKEN[ware][4]), Color(0.95, 0.78, 0.35))
+
 static func abrechnen(b: BuildingEntity, ware: String, guete: float, grenze: float) -> Dictionary:
+	if b.level >= 5 and guete >= MEISTERSTUECK and InteriorStil.ANDENKEN.has(ware): _meisterstueck(b, ware)
 	if ist_laune(ware): return _laune(b, _mit_bonus(_nach_koennen(guete, grenze)), guete)
 	ware = _echt(ware)
 	if ware == "SEED": return _pflanzen(b, _mit_bonus(_nach_koennen(guete, grenze)))

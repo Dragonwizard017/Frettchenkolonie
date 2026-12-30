@@ -78,9 +78,9 @@ func tueren_pruefen() -> void:
 		if b == gebaeude: _haus_ebene(DoorPortal.EBENE_TUER)        # nach einem Ausbau steht dort ein neues Modell
 		if b == gebaeude and _tueren.has(b): continue              # Tür in Benutzung bleibt, wo sie ist
 		var p: DoorPortal = _tueren.get(b)
-		if p != null and p.art != _tuer_art(b): p.queue_free(); p = null         # umgebaut: anderer Vorbau
+		if p != null and (p.art != _tuer_art(b) or p.stufe != _tuer_stufe(b)): p.queue_free(); p = null         # umgebaut: anderer Vorbau
 		if p == null:
-			p = DoorPortal.new(); p.art = _tuer_art(b); p.name = "Tuer_%d_%d" % [b.tile_x, b.tile_y]; add_child(p); _tueren[b] = p
+			p = DoorPortal.new(); p.art = _tuer_art(b); p.stufe = _tuer_stufe(b); p.name = "Tuer_%d_%d" % [b.tile_x, b.tile_y]; add_child(p); _tueren[b] = p
 		if s == Vector2i.ZERO: continue
 		var o: Vector3 = (gc.get("renderer") as WorldRenderer3D).tile_to_world3d(b.tile_x, b.tile_y)
 		p.treppe((gc.get("renderer") as WorldRenderer3D).tile_to_world3d(b.tile_x + s.x, b.tile_y + s.y).y < o.y - 0.1)
@@ -102,6 +102,8 @@ func _vorstand(b: BuildingEntity, s: Vector2i) -> float:
 	return _vor[key]
 var _vor: Dictionary = {}
 
+## Vorbau im Stil der Stufe, passend zum Haus (rendering/StufenModelle.gd). 2 = wie gebaut
+static func _tuer_stufe(b: BuildingEntity) -> int: return b.level if b.btype != "TOWN_HALL" and StufenModelle.gibt_es(b.id, b.level) else 2
 static func _tuer_art(b: BuildingEntity) -> String: return "BAUM" if b.btype == "TOWN_HALL" else b.aussehen
 
 ## Der Platz um den Frettchenbaum und das Gerüst gehören nicht zur Wand, an der die Tür sitzt.
@@ -365,11 +367,11 @@ func hinweis() -> String:
 	if w == "": return ""
 	var m: Dictionary = WorkRewards.moeglich(gebaeude, w)
 	var icon: String = WorkRewards.zeichen(w)
-	if not (m["fehlt"] as Array).is_empty(): return "%s %s: Es fehlt %s" % [icon, WorkGame.TAETIGKEIT[w], " und ".join(m["fehlt"])]
+	if not (m["fehlt"] as Array).is_empty(): return "%s %s: Es fehlt %s" % [icon, _titel(w), " und ".join(m["fehlt"])]
 	var kosten: PackedStringArray = []
 	var k: Dictionary = WorkRewards.kosten(w, float(m["menge"]))
 	for r in k: kosten.append("%d %s" % [maxi(1, roundi(float(k[r]))), BuildingData.res_name(str(r))])
-	return "[E] %s %s: bis zu %d %s%s" % [icon, WorkGame.TAETIGKEIT[w], roundi(float(m["menge"])), WorkRewards.name_von(w),
+	return "[E] %s %s: bis zu %d %s%s" % [icon, _titel(w), roundi(float(m["menge"])), WorkRewards.name_von(w),
 		_wofuer(w) if kosten.is_empty() else " (braucht bis zu %s)" % " und ".join(kosten)]
 
 ## Beim Mitbauen: wohin geht die Arbeit?
@@ -383,6 +385,32 @@ func _wofuer(w: String) -> String:
 	if s == null: return " als Fertigteile für die nächste Baustelle"
 	return " für die Baustelle %s%s" % [s.name, "" if s.is_fully_supplied() else " (Material fehlt noch)"]
 
+func _titel(w: String) -> String:
+	var g: WorkGame = WorkGame.neu(w, _stufe()) if FASSUNG_TITEL.is_empty() or not FASSUNG_TITEL.has([w, _fassung(w)]) else null
+	if g != null: FASSUNG_TITEL[[w, g.fassung]] = g.titel(); g.free()
+	return str(FASSUNG_TITEL[[w, _fassung(w)]])
+static var FASSUNG_TITEL: Dictionary = {}
+static var gewaehlt: Dictionary = {}            # Ware -> Fassung, die der Spieler mit [G] gewählt hat (gilt bis zum Beenden)
+
+func _stufe() -> int:
+	var b: BuildingEntity = _haus if _haus != null else (gebaeude if _feld == null else null)
+	return b.level if b != null else 1
+
+## Neueste Fassung, die es auf dieser Ausbaustufe gibt, oder die gewählte ältere. Der Ertrag ist derselbe.
+func _fassung(w: String) -> int:
+	var a: Array = WorkGame.auswahl(w, _stufe()); var g: int = int(gewaehlt.get(w, 0))
+	return g if g in a else int(a[0])
+
+func andere_fassung() -> bool: return spiel != null and WorkGame.auswahl(ware, _stufe()).size() > 1
+
+func _fassung_wechseln() -> void:
+	var a: Array = WorkGame.auswahl(ware, _stufe())
+	if a.size() < 2: return
+	gewaehlt[ware] = a[(a.find(spiel.fassung) + 1) % a.size()]
+	if gewaehlt[ware] == a[0]: gewaehlt.erase(ware)                      # die neueste gilt auch nach dem nächsten Ausbau
+	_von_vorn(false)
+	if Vormacher.noetig(spiel.merkname()): _von_vorn(true)
+
 func arbeit_starten() -> bool:
 	var w: String = ziel_ware()
 	if w == "": return false
@@ -391,7 +419,7 @@ func arbeit_starten() -> bool:
 		GameState.notify("Dafür fehlt %s" % " und ".join(m["fehlt"]), Color(0.8, 0.6, 0.2)); return false
 	if not GameState.dev_unlimited_storage and WorkRewards.platz(gebaeude, w) < 1.0:
 		GameState.notify(_voll_text(w), Color(0.8, 0.6, 0.2)); return false
-	spiel = WorkGame.neu(w); raum.add_child(spiel)
+	spiel = WorkGame.neu(w, _fassung(w)); raum.add_child(spiel)
 	spiel.transform = raum.anker["Arbeit_" + w]
 	var auge: Vector3 = spiel.transform.affine_inverse() * (raum.anker["Kamera_" + w] as Transform3D).origin
 	_beginnen(w, float(m["menge"]), auge)
@@ -402,7 +430,7 @@ static func _voll_text(w: String) -> String:
 
 func _beginnen(w: String, grenze: float, auge: Vector3) -> void:
 	ware = w; _grenze = grenze; _auge = auge; _anlauf = 0.0
-	var zeigt: bool = Vormacher.noetig(w)                               # beim ersten Mal
+	var zeigt: bool = Vormacher.noetig(spiel.merkname())                               # beim ersten Mal
 	_aufstellen(zeigt)
 	_weg(false)
 	_blick = spiel.global_transform * spiel.kamera
@@ -412,7 +440,7 @@ func _beginnen(w: String, grenze: float, auge: Vector3) -> void:
 	if _hud == null:
 		_hud = WorkHud.new(); var ui: Node = gc.get_node_or_null("GameUI/UIRoot")
 		(ui if ui != null else self).add_child(_hud)
-	_hud.zeigen(spiel, ware); _fp_anzeige(true); _lehren(zeigt)
+	_hud.zeigen(spiel, ware, andere_fassung()); _fp_anzeige(true); _lehren(zeigt)
 
 func _aufstellen(zeigt: bool) -> void:
 	spiel.name = "Minispiel"; spiel.vorfuehrung = zeigt; _vormacher = Vormacher.new(ware) if zeigt else null
@@ -425,16 +453,16 @@ func _lehren(zeigt: bool) -> void:
 		if _lehrer != null: _lehrer.hide()
 		return
 	if _lehrer == null: _lehrer = WorkLehrer.new(); _lehrer.theme = UITheme.get_theme(); _hud.get_parent().add_child(_lehrer)
-	_lehrer.zeigen(ware, zeigt)
+	_lehrer.zeigen(spiel.anleitung(), zeigt)
 
 ## Dasselbe Spiel noch einmal frisch hinstellen: zum Vormachen ([H]) oder danach für den Spieler. Verbraucht ist dabei nichts.
 func _von_vorn(zeigt: bool) -> void:
 	var alt: WorkGame = spiel; alt.ausklingen(); _klang_aus(); alt.name = "Vorbei"; alt.hide()
-	spiel = WorkGame.neu(ware); spiel.im_freien = alt.im_freien; spiel.am_haus = alt.am_haus
+	spiel = WorkGame.neu(ware, _fassung(ware)); spiel.im_freien = alt.im_freien; spiel.am_haus = alt.am_haus
 	alt.get_parent().add_child(spiel); spiel.transform = alt.transform; alt.queue_free()
 	_aufstellen(zeigt); _anlauf = 0.0 if zeigt else 1.1
 	_zeiger = Vector2.ZERO; _druck = false; _richtung = [0, 0]
-	_hud.zeigen(spiel, ware); _lehren(zeigt)
+	_hud.zeigen(spiel, ware, andere_fassung()); _lehren(zeigt)
 
 func _vormachen(dt: float) -> void:
 	if _druck: _vormacher.mitmachen(); _druck = false
@@ -444,7 +472,7 @@ func _vormachen(dt: float) -> void:
 	if _vormacher.fertig or spiel.fertig: _selbst()
 
 ## Vormachen vorbei oder übersprungen: Jetzt spielt der Spieler
-func _selbst() -> void: Vormacher.gesehen(ware); _von_vorn(false)
+func _selbst() -> void: Vormacher.gesehen(spiel.merkname()); _von_vorn(false)
 
 ## Am echten Gebäude im Freien (Brunnen), ohne Innenraum. Bringt so viel wie ein Arbeitsplatz drinnen.
 func arbeit_am_haus(b: BuildingEntity) -> bool:
@@ -455,7 +483,7 @@ func arbeit_am_haus(b: BuildingEntity) -> bool:
 	if winde == null and b.id == "WELL": return false
 	if WorkRewards.platz(b, w) < 1.0:
 		GameState.notify(_voll_text(w), Color(0.8, 0.6, 0.2)); return false
-	spiel = WorkGame.neu(w); spiel.im_freien = true; spiel.am_haus = winde != null; _haus = b
+	_haus = b; spiel = WorkGame.neu(w, _fassung(w)); spiel.im_freien = true; spiel.am_haus = winde != null
 	_feld = Node3D.new(); _feld.name = "Feldarbeit"; add_child(_feld); _feld.add_child(spiel)
 	if winde == null:                                                    # Garten, Pumpe, Reservoir, Wasserrad, Schleuse: der Arbeitsplatz steht davor
 		_feld.global_transform = _feldplatz(Vector2i(b.tile_x, b.tile_y), spiel.feld_breite); _feld.global_position.y += spiel.feld_hoehe
@@ -666,6 +694,7 @@ func antwort(e: Dictionary) -> void:
 
 func _arbeit_ende() -> void:
 	_klang_aus()
+	if raum != null and gebaeude != null and _feld == null: InteriorStil.nachstellen(raum, gebaeude)
 	if spiel != null: spiel.queue_free()
 	_weg(true)
 	if _feld != null: _feld.queue_free()
@@ -703,6 +732,7 @@ func eingabe(e: InputEvent) -> bool:
 		elif k.keycode == KEY_H and _nachlauf == 0.0 and _gleiten >= 1.0:
 			if _vormacher == null: _von_vorn(true)
 			else: _selbst()
+		elif k.keycode == KEY_G and _nachlauf == 0.0 and _gleiten >= 1.0: _fassung_wechseln()
 		elif k.keycode in [KEY_E, KEY_SPACE, KEY_ENTER]: _druck = true
 	else: return false
 	_zeiger = _zeiger.clamp(-Vector2.ONE, Vector2.ONE)

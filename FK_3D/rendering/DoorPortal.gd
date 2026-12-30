@@ -31,6 +31,7 @@ void fragment() { ALBEDO = mix(schein * 0.55, textureLod(bild, SCREEN_UV, 0.0).r
 const TREPPE: PackedScene = preload("res://assets/innen/treppe.glb")
 
 var art: String = ""                           # Gebäude-ID, vor add_child setzen
+var stufe: int = 2                              # Baustil des Vorbaus, vor add_child setzen
 var raum: InteriorRoom = null
 var offen: float = 0.0                          # 0 = zu, 1 = ganz offen
 var _eingang: Node3D = null
@@ -45,6 +46,7 @@ var _mat: ShaderMaterial = null
 func _ready() -> void:
 	var datei: String = ORDNER + "eingang_%s.glb" % art.to_lower()
 	_eingang = (load(datei if ResourceLoader.exists(datei) else ORDNER + "eingang.glb") as PackedScene).instantiate() as Node3D; add_child(_eingang)
+	StufenModelle.umkleiden(_eingang, stufe)
 	_nur_ebene(_eingang, EBENE_TUER)
 	_angel_aussen = _angel(self, 1.0, 1)
 	var sh := Shader.new(); sh.code = SHADER

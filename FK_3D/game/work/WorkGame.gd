@@ -5,7 +5,7 @@ extends Node3D
 
 signal klang(name: String, hoehe: float)
 
-const REQUISITEN: Array = ["res://assets/innen/requisiten.glb", "res://assets/innen/requisiten_dorf.glb", "res://assets/innen/requisiten_eisen.glb", "res://assets/innen/requisiten_abschluss.glb"]
+const REQUISITEN: Array = ["res://assets/innen/requisiten.glb", "res://assets/innen/requisiten_dorf.glb", "res://assets/innen/requisiten_eisen.glb", "res://assets/innen/requisiten_abschluss.glb", "res://assets/innen/requisiten_stufen.glb"]
 const SPIELE: Dictionary = {
 	"PLANKS": "res://game/work/SawGame.gd",
 	"STEW": "res://game/work/StewGame.gd",
@@ -46,6 +46,10 @@ const SPIELE: Dictionary = {
 	"POLISH": "res://game/work/PolishGame.gd",
 	"SLUICE": "res://game/work/SluiceGame.gd",
 }
+## Spätere Fassungen je Ausbaustufe (v16.46): Ware -> Stufe -> Datei. Fehlt eine Stufe, gilt die nächstkleinere, sonst das Grundspiel.
+const FASSUNGEN: Dictionary = {
+	"WOOD": {2: "res://game/work/stufen/SplitKreis.gd", 3: "res://game/work/stufen/SplitAst.gd", 4: "res://game/work/stufen/SplitDampf.gd", 5: "res://game/work/stufen/SplitRiese.gd"},
+}
 const TAETIGKEIT: Dictionary = {"PLANKS": "Bretter sägen", "STEW": "Eintopf rühren", "BREAD": "Brot backen",
 	"COOKED_MEAT": "Braten drehen", "FOOD": "Bunte Schalen füllen", "IRON": "Erzader erlauschen",
 	"WOOD": "Holz spalten", "STONE": "Keile setzen", "BERRIES": "Reife Beeren fangen", "WATER": "Eimer hochkurbeln",
@@ -56,6 +60,8 @@ const TAETIGKEIT: Dictionary = {"PLANKS": "Bretter sägen", "STEW": "Eintopf rü
 	"HIDE": "Sockenversteck spielen", "SEED": "Samen landen lassen", "CRADLE": "Wiege schaukeln", "SPOT": "Scheinwerfer führen", "STARS": "Sternbilder verbinden", "PLAN": "Rohrplan legen",
 	"SHUNT": "Wagen rangieren", "RINGS": "Ringe werfen", "CANDLE": "Lichter hüten", "POLISH": "Tafel putzen", "SLUICE": "Schleuse regeln"}
 
+var ware: String = ""
+var fassung: int = 1                            # 1 = Grundspiel, sonst die Ausbaustufe, ab der es diese Fassung gibt
 var dauer: float = 25.0
 var zeit: float = 0.0
 var fertig: bool = false
@@ -78,8 +84,33 @@ var _kits: Array = []
 
 static var _ebene_jetzt: int = InteriorRoom.EBENE         # Räume und Kolonie liegen auf verschiedenen Darstellungsebenen
 
-static func neu(ware: String) -> WorkGame:
-	return (load(str(SPIELE[ware])) as GDScript).new() as WorkGame
+## stufe = Ausbaustufe des Gebäudes. Ohne Angabe und im Freien gibt es das Grundspiel.
+static func neu(ware_: String, stufe: int = 1) -> WorkGame:
+	var f: int = fassung_fuer(ware_, stufe)
+	var g: WorkGame = (load(str(FASSUNGEN[ware_][f] if f > 1 else SPIELE[ware_])) as GDScript).new() as WorkGame
+	g.ware = ware_; g.fassung = f
+	return g
+
+static func fassung_fuer(ware_: String, stufe: int) -> int:
+	var f: int = 1
+	for s in FASSUNGEN.get(ware_, {}):
+		if int(s) <= stufe: f = maxi(f, int(s))
+	return f
+
+## Alle Fassungen, die man auf dieser Stufe spielen kann, die neueste zuerst
+static func auswahl(ware_: String, stufe: int) -> Array:
+	var a: Array = [1]
+	for s in FASSUNGEN.get(ware_, {}):
+		if int(s) <= stufe: a.append(int(s))
+	a.sort(); a.reverse()
+	return a
+
+func titel() -> String: return str(TAETIGKEIT[ware])
+func anleitung() -> Dictionary: return WorkAnleitung.ALLE[ware]
+## Unter diesem Namen merkt sich das Spiel, dass die Anleitung schon gezeigt wurde.
+func merkname() -> String: return ware if fassung == 1 else "%s_%d" % [ware, fassung]
+## Was ein geübter Spieler jetzt tut: [Zeiger, Druck]. Leer = steht in Vormacher.zug()
+func zug() -> Array: return []
 
 func starten() -> void:
 	_ebene_jetzt = 1 if im_freien else InteriorRoom.EBENE
@@ -162,6 +193,21 @@ func bewegung() -> Tween:
 	var t: Tween = create_tween()
 	if vorfuehrung: t.set_speed_scale(Vormacher.LUPE)
 	return t
+
+## Ein Frettchen, das mitmacht. dreh = 0 schaut zum Betrachter.
+func helfer(ort: Vector3, dreh: float, clip: String, aussehen: int = 5) -> Node3D:
+	var n: Node3D = WorldRenderer3D.FERRET_SCENE.instantiate() as Node3D; n.position = ort; n.rotation.y = dreh; n.scale = Vector3.ONE * WorldRenderer3D.FERRET_MODEL_SCALE
+	add_child(n); FerretLook.anziehen(n, FerretLook.aus_zahl(aussehen)); ebene(n); regung(n, clip)
+	return n
+
+## Bewegung eines Helfers, von vorn
+func regung(n: Node3D, clip: String, tempo_: float = 1.0) -> void:
+	var ap: AnimationPlayer = n.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	if ap == null or not ap.has_animation(clip): return
+	FerretAnimUtil.ensure_loops(ap); ap.stop(); ap.play(clip, -1, tempo_ * (Vormacher.LUPE if vorfuehrung else 1.0)); FerretTools.setzen(n, clip); ebene(n)
+
+func blick(auge: Vector3, hin: Vector3) -> void:
+	blickpunkt = hin; kamera = Transform3D(Basis(), auge).looking_at(hin, Vector3.UP)
 
 ## Kleiner Hüpfer von a nach b (Bogen), danach Aufruf von ende.
 func werfen(n: Node3D, ziel: Vector3, hoch: float, sek: float, ende: Callable = Callable()) -> void:

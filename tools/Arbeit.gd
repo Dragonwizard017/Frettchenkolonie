@@ -43,6 +43,8 @@ func _ready() -> void:
 	DayNight.time = DayNight.day_length * 0.3
 	if ordner == "" and (a.size() < 2 or a[1] == "regeln"): await _regeln()
 	if a.size() > 1 and a[1] == "vormachen": await _vormachen(); await _anleitung_im_raum(); print("[TEST] FERTIG - %d Fehler" % fehler); get_tree().quit(1 if fehler > 0 else 0); return
+	if a.size() > 1 and a[1] == "fassungen": await _fassungen_im_raum(); print("[TEST] FERTIG - %d Fehler" % fehler); get_tree().quit(1 if fehler > 0 else 0); return
+	if ordner == "" and a.size() < 2: await _fassungen_im_raum()
 	if ordner == "" and a.size() < 2: await _vormachen(); await _anleitung_im_raum()
 	GameState.dev_unlimited_storage = true
 	for r in ResourceSys.resources: ResourceSys.resources[r] = maxf(200.0, ResourceSys.resources[r])
@@ -76,36 +78,46 @@ func haus(id: String) -> BuildingEntity:
 	return null
 
 # ── Regeln ohne Raum ────────────────────────────────────────────────────────
+## Alle Spiele in allen Fassungen: [Ware, Stufe]. Zweites Wort auf der Befehlszeile: nur diese Waren
+func fassungen() -> Array:
+	var aus: Array = []; var a := OS.get_cmdline_user_args(); var nur: PackedStringArray = a[2].split(",") if a.size() > 2 and a[2] != "film" else PackedStringArray()
+	for w in WorkGame.SPIELE:
+		if not nur.is_empty() and not w in nur: continue
+		aus.append([w, 1])
+		for f in WorkGame.FASSUNGEN.get(w, {}): aus.append([w, int(f)])
+	return aus
+
 func _regeln() -> void:
 	for id in InteriorData.RAUM: ok(InteriorData.WAREN.has(id), "%s hat mindestens ein Spiel" % id)
-	for w in WorkGame.SPIELE:
+	for wf in fassungen():
+		var w: String = wf[0]; var name_: String = "%s@%d" % wf
 		var werte: Dictionary = {}
 		for art in ["gut", "planlos", "nichts"]:
 			var summe: float = 0.0
 			for lauf in 3:
-				var g: WorkGame = WorkGame.neu(w); g.zufall.seed = 100 + lauf; add_child(g); g.starten()
+				var g: WorkGame = WorkGame.neu(w, wf[1]); g.zufall.seed = 100 + lauf; add_child(g); g.starten()
 				_v = Vormacher.new(""); seed(lauf)
 				var n: int = 0
 				while not g.fertig and n < 4000:
 					n += 1
 					var e: Array = gut(g, w) if art == "gut" else (planlos(g) if art == "planlos" else [Vector2.ZERO, false])
 					g.spielen(1.0 / 30.0, e[0], e[1])
-				if lauf == 0: ok(g.fertig and g.zeit < 40.0, "%s (%s) endet nach %.0f s" % [w, art, g.zeit])
+				if lauf == 0: ok(g.fertig and g.zeit < 40.0, "%s (%s) endet nach %.0f s" % [name_, art, g.zeit])
 				summe += g.guete() / 3.0; g.queue_free()
 			werte[art] = summe
 			await get_tree().process_frame
-		ok(float(werte["gut"]) > 0.8, "%s: Könner schaffen %.2f" % [w, werte["gut"]])
-		ok(float(werte["planlos"]) < 0.6 and float(werte["nichts"]) < 0.45, "%s: planlos %.2f, nichts tun %.2f" % [w, werte["planlos"], werte["nichts"]])
+		ok(float(werte["gut"]) > 0.8, "%s: Könner schaffen %.2f" % [name_, werte["gut"]])
+		ok(float(werte["planlos"]) < 0.6 and float(werte["nichts"]) < 0.45, "%s: planlos %.2f, nichts tun %.2f" % [name_, werte["planlos"], werte["nichts"]])
 	_ertrag()
 
 ## Anleitungen (v16.41): Jedes Spiel macht sich vor. Es darf nur zeigen, was die Tafel ankündigt, und muss dabei selbst gut spielen.
 func _vormachen() -> void:
-	for w in WorkGame.SPIELE:
-		ok(WorkAnleitung.ALLE.has(w), "%s hat eine Anleitung" % w)
-		if not WorkAnleitung.ALLE.has(w): continue
-		var a: Dictionary = WorkAnleitung.ALLE[w]; var schlecht: Array = []; var lang: float = 0.0; var kurz_: float = 99.0; var arten: Dictionary = {}; var werte: Array = []
+	for wf in fassungen():
+		var w: String = wf[0]; var name_: String = "%s@%d" % wf; var probe: WorkGame = WorkGame.neu(w, wf[1])
+		ok(not probe.anleitung().is_empty() and (wf[1] == 1 or (probe.titel() != WorkGame.TAETIGKEIT[w] and probe.anleitung() != WorkAnleitung.ALLE[w])), "%s hat eine eigene Anleitung" % name_)
+		var a: Dictionary = probe.anleitung(); probe.free(); var schlecht: Array = []; var lang: float = 0.0; var kurz_: float = 99.0; var arten: Dictionary = {}; var werte: Array = []
 		for lauf in 4:
-			var g: WorkGame = WorkGame.neu(w); g.zufall.seed = 500 + lauf; g.vorfuehrung = true; add_child(g); g.starten(); seed(lauf)
+			var g: WorkGame = WorkGame.neu(w, wf[1]); g.zufall.seed = 500 + lauf; g.vorfuehrung = true; add_child(g); g.starten(); seed(lauf)
 			var letzter: float = -9.0; var gezaehlt: int = 0; var leer: int = 0; var da: Vector2 = Vector2.INF
 			var v := Vormacher.new(w); var t: float = 0.0; var vor: Vector2 = Vector2.ZERO; var wege: Vector2 = Vector2.ZERO
 			while not v.fertig and t < 60.0:
@@ -125,7 +137,7 @@ func _vormachen() -> void:
 			lang = maxf(lang, t); kurz_ = minf(kurz_, t); werte.append("%.2f/%d" % [g.guete(), v.druecke]); g.queue_free()
 		for s in a["s"]:
 			if s[0] == "e" and not a["e"]: schlecht.append("Schritt mit E, der nie kommt")
-		ok(schlecht.is_empty() and kurz_ > 5.0 and lang < 40.0, "%s: Vormachen passt zur Tafel (%.0f bis %.0f s, Können/Drücke %s) %s" % [w, kurz_, lang, " ".join(werte), ", ".join(schlecht)])
+		ok(schlecht.is_empty() and kurz_ > 5.0 and lang < 40.0, "%s: Vormachen passt zur Tafel (%.0f bis %.0f s, Können/Drücke %s) %s" % [name_, kurz_, lang, " ".join(werte), ", ".join(schlecht)])
 		await get_tree().process_frame
 
 ## Anleitung im echten Raum: kommt beim ersten Mal, [E] macht bei „Jetzt!“ mit, [H] überspringt und zeigt noch einmal, gebucht wird dabei nichts
@@ -141,7 +153,7 @@ func _anleitung_im_raum() -> void:
 	var vor: int = im._vormacher.druecke; taste(KEY_E); await get_tree().process_frame; await get_tree().process_frame
 	ok(im._vormacher != null and im._vormacher.druecke == vor + 1, "Anleitung: E bei „Jetzt!“ macht mit und bricht nicht ab")
 	var alt: WorkGame = im.spiel; taste(KEY_H); await get_tree().process_frame; await get_tree().process_frame
-	ok(im._vormacher == null and im.spiel != alt and not im.spiel.vorfuehrung and im._lehrer.visible and TutorialManager.is_done("spiel_WOOD"), "Anleitung: H überspringt, frisches Spiel, Tafel bleibt")
+	ok(im._vormacher == null and im.spiel != alt and not im.spiel.vorfuehrung and im._lehrer.visible and TutorialManager.is_done("spiel_" + im.spiel.merkname()), "Anleitung: H überspringt, frisches Spiel, Tafel bleibt")
 	ok(im.raum.find_children("*", "WorkGame", true, false).size() <= 1 and im.spiel.zeit < 0.2, "Anleitung: altes Spiel ist weg")
 	taste(KEY_H); await get_tree().process_frame; ok(im._vormacher != null, "Anleitung: H zeigt sie noch einmal")
 	for i in 4000:
@@ -156,6 +168,39 @@ func _anleitung_im_raum() -> void:
 	taste(KEY_E); await get_tree().process_frame
 	ok(im.arbeitet() and im._vormacher == null and not im._lehrer.visible, "Anleitung: beim zweiten Mal geht es gleich los")
 	im.abbrechen(true); im.fertig_gearbeitet.disconnect(zaehl); Vormacher.aus = true
+
+## Ausbaustufe 5: Man bekommt das neueste Spiel, [G] geht reihum durch die älteren, der Ertrag bleibt. Ein sehr gutes Meisterstück bleibt im Raum.
+func _fassungen_im_raum() -> void:
+	GameState.dev_unlimited_storage = true; var im: InteriorManager = gc.innen
+	for r in ResourceSys.resources: ResourceSys.resources[r] = maxf(200.0, ResourceSys.resources[r])
+	for w in WorkGame.FASSUNGEN:
+		var id: String = ""
+		for k in InteriorData.WAREN:
+			if w in InteriorData.WAREN[k]: id = str(k); break
+		var b: BuildingEntity = haus(id)
+		if b == null: ok(false, "%s: kein Gebäude" % w); continue
+		b.level = 5; b.werte_anwenden(); gc.renderer.add_building(b); await _hin_und_los(b.aussehen, w)
+		if not im.arbeitet(): ok(false, "%s: Spiel startet auf Stufe 5 nicht" % w); continue
+		var alle: Array = WorkGame.auswahl(w, 5); var weg: Array = [im.spiel.fassung]; var ertrag: float = im._grenze
+		for i in 200:
+			if im._gleiten >= 1.0: break
+			await get_tree().process_frame
+		for i in alle.size():
+			taste(KEY_G); await get_tree().process_frame; await get_tree().process_frame; weg.append(im.spiel.fassung)
+			ok(im._hud.visible and im._grenze == ertrag, "%s Fassung %d: gleicher Ertrag" % [w, im.spiel.fassung])
+		ok(weg == alle + [alle[0]], "%s: G geht reihum %s" % [w, str(weg)])
+		var vor: int = int(b.andenken.get(w, 0)); im.spiel.set("_punkte", 999.0)
+		im.spiel.fertig = true
+		for i in 600:
+			await get_tree().process_frame
+			if not im.arbeitet(): break
+		ok(not im.arbeitet(), "%s: Spiel endet" % w)
+		if InteriorStil.ANDENKEN.has(w):
+			ok(int(b.andenken.get(w, 0)) == vor + 1, "%s: Meisterstück gemerkt" % w)
+			var neu: BuildingEntity = BuildingEntity.deserialize(b.serialize()); ok(neu.andenken == b.andenken, "%s: Meisterstück wird gespeichert" % w)
+		ok(im.raum.has_meta("andenken_" + w) or not InteriorStil.ANDENKEN.has(w), "%s: Meisterstück steht im Raum" % w)
+		im._wechseln(false)
+		for i in 5: await get_tree().process_frame
 
 func _hin_und_los(id: String, w: String) -> void:
 	nur_los = true; await _im_raum(id, w); nur_los = false

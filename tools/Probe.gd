@@ -15,12 +15,12 @@ func bilder(n: int) -> void:
 
 func bild(n: String) -> void:
 	if ordner == "": return
-	await bilder(20); await RenderingServer.frame_post_draw
+	await bilder(18); await _zeichnen(3)
 	get_viewport().get_texture().get_image().save_jpg(ordner + n + ".jpg", 0.93)
 
 func _ready() -> void:
 	var a: PackedStringArray = OS.get_cmdline_user_args()
-	if a.size() > 0: ordner = a[0]; GraphicsSettings.set_realistic(false)
+	if a.size() > 0: ordner = a[0]; RenderingServer.render_loop_enabled = false; GraphicsSettings.set_realistic(false)
 	await bilder(1)
 	main = (load("res://scenes/Main.tscn") as PackedScene).instantiate(); add_child(main)
 	await bilder(5); main.get("_intro").skip(); await bilder(10)
@@ -38,6 +38,10 @@ func _ready() -> void:
 	main.call("_on_probe", v); await _warten(); _inhalt(v)
 	GameState.set_state(GameState.State.MAIN_MENU); await bilder(3)
 	print("[TEST] FERTIG - %d Fehler" % fehler); get_tree().quit(1 if fehler > 0 else 0)
+
+## Zeichnet nur auf Zuruf, dann gehen Bilder auch bei ausgeschaltetem Bildschirm
+func _zeichnen(n: int) -> void:
+	for i in n: await get_tree().process_frame; RenderingServer.force_draw(false, 0.05)
 
 func _warten() -> void:
 	await bilder(6)
