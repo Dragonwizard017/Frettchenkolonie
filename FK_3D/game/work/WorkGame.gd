@@ -5,7 +5,7 @@ extends Node3D
 
 signal klang(name: String, hoehe: float)
 
-const REQUISITEN: Array = ["res://assets/innen/requisiten.glb", "res://assets/innen/requisiten_dorf.glb", "res://assets/innen/requisiten_eisen.glb", "res://assets/innen/requisiten_abschluss.glb", "res://assets/innen/requisiten_stufen.glb", "res://assets/innen/requisiten_ernte.glb"]
+const REQUISITEN: Array = ["res://assets/innen/requisiten.glb", "res://assets/innen/requisiten_dorf.glb", "res://assets/innen/requisiten_eisen.glb", "res://assets/innen/requisiten_abschluss.glb", "res://assets/innen/requisiten_stufen.glb", "res://assets/innen/requisiten_ernte.glb", "res://assets/innen/requisiten_metall.glb"]
 const SPIELE: Dictionary = {
 	"PLANKS": "res://game/work/SawGame.gd",
 	"STEW": "res://game/work/StewGame.gd",
@@ -65,6 +65,11 @@ const FASSUNGEN: Dictionary = {
 	"COOKED_MEAT": {4: "res://game/work/stufen/BratenLasur.gd"},
 	"WHEAT": {3: "res://game/work/stufen/WeizenMuehle.gd", 4: "res://game/work/stufen/WeizenDresch.gd", 5: "res://game/work/stufen/WeizenStroh.gd"},
 	"MEAT": {4: "res://game/work/stufen/JagdEnten.gd", 5: "res://game/work/stufen/JagdRinge.gd"},
+	"IRON": {4: "res://game/work/stufen/ErzMaulwurf.gd", 5: "res://game/work/stufen/ErzSpiegel.gd"},
+	"COAL": {4: "res://game/work/stufen/KohleKorb.gd", 5: "res://game/work/stufen/KohleFahrt.gd"},
+	"IRON_BARS": {4: "res://game/work/stufen/BarrenKugel.gd", 5: "res://game/work/stufen/BarrenGlocke.gd"},
+	"STEEL": {5: "res://game/work/stufen/StahlDraht.gd"},
+	"DYNAMITE": {4: "res://game/work/stufen/PulverSchnur.gd", 5: "res://game/work/stufen/PulverRakete.gd"},
 	"BEETE": {3: "res://game/work/stufen/BeetBienen.gd", 5: "res://game/work/stufen/BeetHecke.gd"},
 }
 const TAETIGKEIT: Dictionary = {"PLANKS": "Bretter sägen", "STEW": "Eintopf rühren", "BREAD": "Brot backen",

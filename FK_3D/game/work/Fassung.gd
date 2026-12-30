@@ -39,6 +39,20 @@ func kugel(r: float, c: Color, ort: Vector3, eltern: Node3D = null, leuchten: fl
 	var m := SphereMesh.new(); m.radius = r; m.height = r * 2.0; m.radial_segments = 16; m.rings = 8
 	return form(m, stoff(c, leuchten), ort, eltern)
 
+## Rundes Seil oder Rohr durch die Punkte
+func schlauch(pts: PackedVector3Array, r: float, c: Color, eltern: Node3D = null, leuchten: float = 0.0) -> MeshInstance3D:
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var k: int = 8; var n: int = pts.size()
+	for i in n:
+		var t: Vector3 = (pts[mini(i + 1, n - 1)] - pts[maxi(i - 1, 0)]).normalized()
+		var a: Vector3 = t.cross(Vector3(0.31, 0.12, 0.94)).normalized(); var b: Vector3 = t.cross(a)
+		for j in k: var d: Vector3 = a * cos(j * TAU / k) + b * sin(j * TAU / k); st.set_normal(d); st.add_vertex(pts[i] + d * r)
+	for i in n - 1:
+		for j in k:
+			var q: int = (j + 1) % k
+			for v in [i * k + j, (i + 1) * k + j, i * k + q, i * k + q, (i + 1) * k + j, (i + 1) * k + q]: st.add_index(v)
+	var m: StandardMaterial3D = stoff(c, leuchten); m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return form(st.commit(), m, Vector3.ZERO, eltern)
+
 func farbe(n: MeshInstance3D, c: Color, leuchten: float = -1.0) -> void:
 	var m: StandardMaterial3D = n.material_override as StandardMaterial3D; m.albedo_color = c
 	if m.emission_enabled or leuchten > 0.0: m.emission_enabled = true; m.emission = c

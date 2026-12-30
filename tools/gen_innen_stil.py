@@ -408,6 +408,88 @@ def ernte_tiere():
     t("Blechente", ente)
 
 
+def requisiten_metall():
+    """Minen, Schmelze, Hochofen und Dynamit (Phase 4c)"""
+    def maulwurf():                                                     # faehrt nach +x
+        rod(0.062, 0.13, (-0.015, 0, 0), "M_Kupfer", "x", 14, 0.012)
+        for x in (-0.06, 0.03):
+            rod(0.066, 0.014, (x, 0, 0), "M_Messing", "x", 14, 0.003)
+        ball(0.030, (-0.02, 0.0, 0.055), "M_Glas", 0.6, 11)
+        rod(0.034, 0.012, (-0.02, 0, 0.052), "M_Messing", "z", 14, 0.002)
+        rod(0.014, 0.06, (-0.045, 0.075, 0), "M_Dunkel", "y", 9, 0.003)
+        for q in (-1, 1):
+            rod(0.030, 0.022, (-0.045, -0.055, q * 0.045), "M_Dunkel", "z", 11, 0.004)
+            rod(0.030, 0.022, (0.020, -0.055, q * 0.045), "M_Dunkel", "z", 11, 0.004)
+        teile = [lathe([(0.058, 0), (0.044, 0.030), (0.046, 0.034), (0.026, 0.068), (0.028, 0.072), (0, 0.105)], (0, 0, 0), "M_Metall", 9, 0.002, rot=(0, 0, -90))]
+        teile += [box((0.075, 0.010, 0.014), (0.035, 0.036 * math.cos(i * 2 * P / 3), 0.036 * math.sin(i * 2 * P / 3)), "M_Dunkel", 0.002, 1) for i in range(3)]
+        pivot("Bohrer", (0.055, 0, 0), teile)
+    t("Dampfmaulwurf", maulwurf)
+    for i, m in enumerate(("M_Erde", "M_Balken", "M_Diele", "M_Wasser")):
+        t("Erdblock_%d" % (i + 1), lambda: box((0.168, 0.168, 0.15), (0, 0, 0), m, 0.028, 2))
+    t("Erzknolle", lambda: [ball(r, (x, y, 0.070), "M_Erz", 0.9, 8) for x, y, r in ((0, 0, 0.052), (0.044, 0.026, 0.030), (-0.036, 0.034, 0.028), (-0.018, -0.042, 0.032))])
+    t("Spiegelkristall", lambda: (box((0.27, 0.050, 0.10), (0, 0, 0), "M_Kristall", 0.018, 1), box((0.21, 0.056, 0.05), (0, 0, 0.012), "M_Glas", 0.010, 1), [ball(0.026, (q * 0.135, 0, 0), "M_Messing", 1.0, 9) for q in (-1, 1)]))
+    def grubenlampe():
+        rod(0.055, 0.10, (0, 0, 0), "M_Messing", "x", 14, 0.010)
+        rod(0.066, 0.022, (0.05, 0, 0), "M_Kupfer", "x", 14, 0.004)
+        ball(0.046, (0.05, 0, 0), "M_Gelb", 0.8, 11)
+        box((0.03, 0.10, 0.03), (-0.02, -0.08, 0), "M_Dunkel", 0.006, 1)
+    t("Grubenlampe", grubenlampe)
+    t("Kristalldruse", lambda: (ball(0.13, (0, 0.02, 0), "M_FelsDunkel", 0.45, 11), gi.kristall(0, 0.05, 0, 0.17, "M_Kristall", 20)))
+    def korb_():
+        box((0.33, 0.022, 0.20), (0, 0, 0), "M_Hellholz", 0.005, 1)
+        box((0.33, 0.026, 0.20), (0, 0.255, 0), "M_Rot", 0.008, 1)
+        for x in (-0.155, 0.155):
+            for z in (-0.09, 0.09):
+                rod(0.009, 0.25, (x, 0.13, z), "M_Messing", "y", 8, 0)
+        lathe([(0.03, 0), (0.012, 0.05)], (0, 0.265, 0), "M_Messing", 10)
+    t("Foerderkorb", korb_)
+    t("Foerderrad", lambda: (rohr([(0.115 * math.cos(2 * P * i / 28), 0.115 * math.sin(2 * P * i / 28), 0) for i in range(29)], 0.014, "M_Rot", 7), rod(0.026, 0.05, (0, 0, 0), "M_Messing", "z", 11, 0.003), [box((0.22, 0.016, 0.012), (0, 0, 0), "M_Rot", 0.003, 1, rot=(0, 0, i * 60)) for i in range(3)]))
+    t("Kohlesack", lambda: (lathe([(0.055, 0), (0.075, 0.03), (0.072, 0.09), (0.048, 0.13), (0.056, 0.15)], (0, 0, 0), "M_Sack", 11, 0.004), [ball(0.026, (0.030 * math.cos(i * 1.6), 0.150, 0.030 * math.sin(i * 1.6)), "M_Kohle", 0.8, 7) for i in range(4)], ball(0.030, (0, 0.158, 0), "M_Kohle", 0.8, 7)))
+    def fahrer():
+        frettchen(0, 0, 0, 0.30, "M_Hellholz")
+        lathe([(0.062, 0), (0.060, 0.028), (0.036, 0.052), (0, 0.058)], (0, 0.250, 0.008), "M_Gelb", 13, 0.003)
+        rod(0.016, 0.02, (0, 0.272, 0.066), "M_Creme", "z", 10, 0.002)
+    t("Lorenfahrer", fahrer)
+    diamant = lambda: lathe([(0, 0), (0.095, 0.095), (0.062, 0.135), (0, 0.135)], (0, -0.07, 0), "M_Kristall", 8)
+    t("Rohdiamant", diamant)
+    t("Glocke", lambda: (lathe([(0.03, 0), (0.075, -0.02), (0.098, -0.10), (0.115, -0.22), (0.165, -0.32), (0.170, -0.34), (0.145, -0.34), (0.09, -0.22), (0, -0.05)], (0, 0, 0), "M_Messing", 20, 0.003), rod(0.022, 0.05, (0, 0.015, 0), "M_Dunkel", "y", 9, 0.003), rod(0.010, 0.25, (0, -0.22, 0), "M_Dunkel", "y", 7, 0), ball(0.036, (0, -0.355, 0), "M_Dunkel", 1.0, 10)))
+    t("Schmiedehammer_klein", lambda: (rod(0.011, 0.30, (0, 0, 0), "M_Hellholz", "y", 8, 0), rod(0.034, 0.11, (0, 0.15, 0), "M_Kupfer", "x", 12, 0.006)))
+    def rakete(m, k):
+        rod(0.042, 0.17, (0, 0.13, 0), m, "y", 12, 0.004)
+        for y in (0.07, 0.19):
+            rod(0.044, 0.018, (0, y, 0), k, "y", 12, 0.002)
+        lathe([(0.056, 0), (0, 0.095)], (0, 0.215, 0), k, 12, 0.002)
+        for i in range(3):
+            a = i * 2 * P / 3
+            box((0.050, 0.070, 0.008), (0.056 * math.cos(a), 0.055, 0.056 * math.sin(a)), k, 0.003, 1, rot=(0, -120 * i, 0), top=0.4)
+    t("Rakete", lambda: rakete("M_Rot", "M_Gelb"))
+    t("Blechdose", lambda: (rod(0.055, 0.11, (0, 0.055, 0), "M_Metall", "y", 13, 0.004), rod(0.057, 0.045, (0, 0.055, 0), "M_Blau", "y", 13, 0.002), box((0.08, 0.004, 0.07), (0.045, 0.125, 0), "M_Metall", 0.002, 1, rot=(0, 0, 35))))
+    t("Zuendholz", lambda: (rod(0.006, 0.13, (0, 0.03, 0), "M_Hellholz", "y", 6, 0), ball(0.015, (0, -0.035, 0), "M_Glut", 1.2, 8)))
+    t("Feuerwerksrohr", lambda: (lathe([(0.075, 0), (0.062, 0.02), (0.060, 0.15), (0.066, 0.16), (0.050, 0.16), (0.048, 0.06), (0, 0.06)], (0, 0, 0), "M_DachWerk", 14, 0.003), rod(0.064, 0.016, (0, 0.05, 0), "M_Messing", "y", 14, 0.002)))
+    # Meisterstuecke
+    t("Leuchtdruse", lambda: (ball(0.15, (0, 0.05, 0), "M_FelsDunkel", 0.55, 11), gi.kristall(0, 0.09, 0, 0.24, "M_Kristall", 20)))
+    t("Grubendiamant", lambda: (lathe([(0.10, 0), (0.07, 0.03), (0.045, 0.07), (0.055, 0.09)], (0, 0, 0), "M_Gold", 12, 0.003), gi.gross((0, 0.21, 0), 0, diamant, 1.6)))
+    def glockenstuhl():
+        for q in (-1, 1):
+            box((0.035, 0.42, 0.05), (q * 0.15, 0.21, 0), "M_Balken", 0.008, 1)
+        box((0.38, 0.04, 0.06), (0, 0.43, 0), "M_Balken", 0.008, 1)
+        lathe([(0.02, 0), (0.05, -0.013), (0.065, -0.07), (0.077, -0.15), (0.11, -0.22), (0.112, -0.235), (0.09, -0.23), (0, -0.04)], (0, 0.40, 0), "M_Gold", 18, 0.002)
+        ball(0.022, (0, 0.155, 0), "M_Dunkel", 1.0, 9)
+    t("Glockenstuhl", glockenstuhl)
+    def drahtfrettchen():                                               # aus einem Stueck Stahldraht gebogen
+        p = [(-0.20, 0.02), (-0.24, 0.10), (-0.17, 0.13), (-0.12, 0.06), (-0.10, 0.18), (-0.06, 0.27), (-0.07, 0.36), (-0.03, 0.39), (0.0, 0.36), (0.04, 0.39), (0.075, 0.36), (0.13, 0.31), (0.08, 0.27), (0.06, 0.20), (0.12, 0.17), (0.06, 0.13), (0.08, 0.03), (0.13, 0.01), (-0.02, 0.01), (-0.12, 0.01)]
+        q = []
+        for i in range(len(p) - 1):
+            a, b, c, d = p[max(0, i - 1)], p[i], p[i + 1], p[min(len(p) - 1, i + 2)]
+            for k in range(5):
+                u = k / 5
+                q.append(tuple(0.5 * (2 * b[j] + (c[j] - a[j]) * u + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * u * u + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * u ** 3) for j in (0, 1)))
+        rohr([(x, y + 0.02, 0) for x, y in q], 0.014, "M_Metall", 7)
+        ball(0.014, (0.045, 0.345, 0), "M_Gold", 1.0, 8)
+    t("Drahtfrettchen", drahtfrettchen)
+    t("Goldrakete", lambda: gi.gross((0, 0.02, 0), 0, lambda: rakete("M_Gold", "M_Rot"), 1.35))
+
+
 def beere(r, m):
     ball(r, (0, 0, 0), m, 1.0, 13)
     for i in range(5):
@@ -653,6 +735,6 @@ def holz():
 
 
 if __name__ == "__main__":
-    fertig = (sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []) or ["stil", "requisiten_stufen", "requisiten_ernte"]
-    gi.KLEIN = tuple(gi.KLEIN) + ("stil", "requisiten_stufen", "requisiten_ernte")
+    fertig = (sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []) or ["stil", "requisiten_stufen", "requisiten_ernte", "requisiten_metall"]
+    gi.KLEIN = tuple(gi.KLEIN) + ("stil", "requisiten_stufen", "requisiten_ernte", "requisiten_metall")
     gi.bauen(fertig, globals())

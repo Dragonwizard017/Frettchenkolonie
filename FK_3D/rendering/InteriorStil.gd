@@ -13,11 +13,17 @@ const STOFF: Dictionary = {
 }
 const LAMPE: Dictionary = {1: Color(1.0, 0.70, 0.42), 2: Color(1.0, 0.82, 0.56), 3: Color(1.0, 0.80, 0.54), 4: Color(1.0, 0.86, 0.66), 5: Color(1.0, 0.92, 0.76)}
 
+## Stollen haben keine glatten Wände. So groß ist der freie Raum darin (gen_innen.py stollen(), ohne die Felsbrocken).
+const FELS: Dictionary = {"IRON_MINE": Vector3(10.3, 3.9, 8.2), "COAL_MINE": Vector3(11.1, 4.1, 8.6)}
+
 static func anwenden(r: InteriorRoom, modell: Node3D, b: BuildingEntity) -> void:
 	if b == null or not BuildingData.hat_stufen(b.id): stoffe(modell, 0); return
 	var s: int = clampi(b.level, 1, 5)
 	stoffe(modell, 0 if s == BuildingData.start_stufe(b.id) and s > 1 else s)
+	if FELS.has(b.aussehen): r.anker["Huelle"] = Transform3D(Basis().scaled(FELS[b.aussehen]), Vector3(0.0, 3.4, -(float(FELS[b.aussehen].z) + 1.4) * 0.5))
 	if not r.anker.has("Huelle"): return
+	if FELS.has(b.aussehen):                                             # unter Tage hängt nichts an den Wänden, nur die Andenken stehen da
+		nachstellen(r, b); return
 	var kit: Node = (load(KIT) as PackedScene).instantiate()
 	_rand(r, kit, s); _wandbild(r, kit, b, s); _prunk(r, kit, s); _andenken(r, kit, b)
 	kit.free()
@@ -67,6 +73,8 @@ static func _wandbild(r: InteriorRoom, kit: Node, b: BuildingEntity, s: int) -> 
 
 const STUFEN_KIT: String = "res://assets/innen/requisiten_stufen.glb"
 const ERNTE_KIT: String = "res://assets/innen/requisiten_ernte.glb"
+const METALL_KIT: String = "res://assets/innen/requisiten_metall.glb"
+const EISEN_KIT: String = "res://assets/innen/requisiten_eisen.glb"
 ## Gebäude -> [Datei, Teil, Größe, Drehung, Höhe]
 const ERINNERUNG: Dictionary = {
 	"LUMBERJACK": [STUFEN_KIT, "Holzaxt", 0.9, 0.7, -0.02],
@@ -81,6 +89,11 @@ const ERINNERUNG: Dictionary = {
 	"HUNTER_HUT": ["res://assets/innen/requisiten_dorf.glb", "Pfeil", 0.8, 0.5, 0.0],
 	"WATER_TOWER": ["res://assets/innen/requisiten.glb", "Eimer", 0.8, 0.1, 0.0],
 	"FOOD_STORE": ["res://assets/innen/requisiten.glb", "Laib", 0.75, 0.1, -0.03],
+	"IRON_MINE": ["res://assets/innen/requisiten.glb", "Hacke", 0.7, 0.5, 0.0],
+	"COAL_MINE": [EISEN_KIT, "Kohlebrocken", 1.5, 0.2, 0.0],
+	"SMELTER": [EISEN_KIT, "Tiegel", 0.6, 0.1, 0.0],
+	"BLAST_FURNACE": [METALL_KIT, "Schmiedehammer_klein", 1.1, 0.6, -0.05],
+	"DYNAMITE_WORKSHOP": [EISEN_KIT, "Pulverloeffel", 0.8, 0.4, 0.0],
 	"GARDEN": ["res://assets/innen/requisiten_dorf.glb", "Giesskanne", 0.7, 0.1, -0.06],
 }
 
@@ -125,6 +138,11 @@ const ANDENKEN: Dictionary = {
 	"WHEAT": [ERNTE_KIT, "Strohfrettchen", 0.85, 0.0, "Strohfrettchen"],
 	"MEAT": [ERNTE_KIT, "Goldscheibe", 0.95, 0.0, "Goldene Scheibe"],
 	"PUMP": [ERNTE_KIT, "Riesenradmodell", 0.85, 0.0, "Kleines Wasserriesenrad"],
+	"IRON": [METALL_KIT, "Leuchtdruse", 0.95, 0.0, "Leuchtende Kristalldruse"],
+	"COAL": [METALL_KIT, "Grubendiamant", 0.95, 0.0, "Grubendiamant"],
+	"IRON_BARS": [METALL_KIT, "Glockenstuhl", 0.9, 0.0, "Goldene Glocke"],
+	"STEEL": [METALL_KIT, "Drahtfrettchen", 0.95, 0.0, "Drahtfrettchen"],
+	"DYNAMITE": [METALL_KIT, "Goldrakete", 0.9, 0.0, "Goldene Rakete"],
 	"BEETE": [ERNTE_KIT, "Heckenfrettchen", 0.95, 0.0, "Heckenfrettchen"],
 }
 
